@@ -386,7 +386,7 @@ Skill tool: skill="fx-review", args="with local — <Scope Brief>"
 
 **There is exactly ONE local reviewer.** The reviewer roster for this SDLC is exactly the resolved local reviewer, then Copilot and — where its GitHub App is installed — CodeRabbit at the PR level (Step 6.3). There is no local CodeRabbit pass (the `cr` CLI is not used anywhere in this SDLC), and no in-session review pass: do not run `/code-review`, `/simplify`, or a general-purpose reviewing sub-agent as an SDLC gate. The user may still invoke those directly; they are not part of this lifecycle.
 
-The local reviewer's CLI takes the scope as its review prompt, so this pass is the one where a missing brief is most expensive — it will confidently report every deliberate omission. If the resolved CLI is unavailable or not authenticated, report it once and proceed without this pass — never substitute the session's own family. NEVER run `codex login` or `claude login`.
+The local reviewer's CLI takes the scope as its review prompt, so this pass is the one where a missing brief is most expensive — it will confidently report every deliberate omission. If the resolved CLI is unavailable or not authenticated, report it once and proceed without this pass; a refused or missing review *model* is not that case — fall back to an equivalent model per `fx-review` and run the pass — never substitute the session's own family. NEVER run `codex login` or `claude login`.
 
 #### Remediation and Delta Verification
 

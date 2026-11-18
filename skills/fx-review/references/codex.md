@@ -224,7 +224,8 @@ The ERROR exit code is deliberately not a fixed set — branch on `STATUS=`, whi
 **The exit code and the `STATUS=` line answer different questions**: the exit code says how the *runner* died, `STATUS=` says whether the *review* finished. A signal that arrives after the review completed — while the runner is still writing the `tee` warning, the `CODEX_EXIT=` line and the sentinel itself — gives `STATUS=COMPLETED` at exit 143, because the findings are already in the log. Read them; do not re-run. `143` plus `STATUS=COMPLETED` is a well-formed outcome, not a contradiction, and it is the one case where the exit code is not codex's own — which is why you report `CODEX_EXIT=`. The one exception is the recording statement itself: a signal landing there still reports `STATUS=ERROR` for a review that had, in fact, finished — see the `ERROR` row above.
 
 The script has **no timeout**: Codex is one-shot and its runtime is its own. It
-exits 3 on a usage error (missing or empty scope prompt, `codex` not on PATH) —
+exits 3 on a usage error (missing or empty scope prompt, `codex` not on PATH) or
+when every model candidate is refused (see the model fallback below) —
 deliberately not 1 or 2, which `codex` itself uses, so "the reviewer failed" never
 looks like "the reviewer had opinions".
 
@@ -262,12 +263,13 @@ user's config (see the MCP section — same reasoning).
 The script applies these defaults itself. Override per run via env:
 
 ```bash
-CODEX_REVIEW_MODEL=gpt-5.6-terra CODEX_REVIEW_EFFORT=high \
+CODEX_REVIEW_MODEL=gpt-6.2-terra CODEX_REVIEW_EFFORT=high \
   bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh /tmp/scope-prompt.md
 ```
 
-**Default to `gpt-5.6-terra` at `medium`** — roughly a tenth of the wall clock of
-a `sol`/`xhigh` default, and still substantive. Do not trade down to `luna` for
+**Default to `gpt-6.2-terra` at `medium`** — the newest `terra`; the tier is
+the choice, the version is not. `terra` at `medium` takes roughly a tenth of the
+wall clock of a `sol`/`xhigh` default and is still substantive. Do not trade down to `luna` for
 the extra speed: it reported "no blocking defect" on a branch where `terra` at
 `medium` found a genuine P1, and a reviewer that finishes fast by finding nothing
 is not faster. Reach for `terra`/`high` when you want every site of a class
@@ -278,7 +280,37 @@ convergence loop unaffordable long before the iteration bound.
 The measurements behind this choice are in the commit that made it
 (`git log -S gpt-5.6-terra`), not
 here: they are one branch on one machine at one point in time, and they date the
-moment the models change.
+moment the models change. They were taken on `gpt-5.6-terra`; `gpt-6.2-terra` is
+that tier's successor and has not been re-measured.
+
+### ⛔ A refused or missing model is a fallback, never a skipped review
+
+Model ids churn faster than this file. The default will at some point be refused
+by the API, absent from an older `codex`'s catalog, or unavailable to the user's
+account — and **none of those is grounds to skip the pass.** Keep the effort and
+find an equivalent model for it. The script does this itself before the review:
+it probes each candidate with a one-line read-only `codex exec` at the requested
+effort and reviews with the first one accepted, in this order:
+
+1. `CODEX_REVIEW_MODEL` (default above).
+2. Same-tier models in `codex debug models` (same last `-` segment, e.g.
+   `-terra`), newest first.
+3. The catalog's own `upgrade.model` successors of those.
+4. The model in the user's codex config, with only the effort overridden.
+
+Candidates the catalog lists without the requested effort are skipped unprobed. A
+model *absent* from the catalog is still probed — the catalog can be stale, and a
+stale catalog is not a refusal. The order never steps down a tier on its own,
+which is the "do not trade down to `luna`" rule above.
+
+A substitution prints `MODEL_FALLBACK: requested <a>, reviewing with <b>.` —
+**report it with the findings**, so a reader knows which model produced them.
+Only when step 4 is refused too does the script stop with `STATUS=ERROR` (exit 3):
+at that point the problem is auth or network, not the model, and the
+unauthenticated rule below applies.
+
+Running by hand instead of through the script is no excuse to skip: on a
+model error, pick the equivalent the same way and re-run.
 
 ### Flags and availability
 
@@ -290,6 +322,7 @@ moment the models change.
 - Requires `codex` installed and already authenticated. If it is not, STOP and
   report to the user — never run `codex login`.
 - If the CLI is unavailable or unauthenticated, report once and skip this pass.
+  A refused or missing *model* is not this case — see the fallback above.
 
 ## The BLOCKING block — carried in every prompt
 

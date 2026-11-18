@@ -118,6 +118,15 @@ the adversarial pass into a self-review that looks like one. A caller that
 records the skipped pass as a permitted degradation (`dev` Step 4.5) does so
 under the resolved tool's name.
 
+**A refused or missing model is not a missing CLI.** When the CLI runs but its
+configured review model is refused, absent from its catalog, or lacks the
+requested effort, switch to an equivalent model of the same family at the same
+effort and review — never skip the pass for it. For `codex`, `references/codex.md`
+§ A refused or missing model says how; `claude` passes no model unless
+`CLAUDE_REVIEW_MODEL` is set, so drop that override and re-run on the user's
+default. Only a refusal of every candidate, the user's own configured model
+included, counts as unavailable.
+
 **`with codex` and `with claude` stay literal.** Naming a tool always runs that
 tool, on any host; only `with local` consults the table.
 

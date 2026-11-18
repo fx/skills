@@ -22,6 +22,21 @@
 # reviewer that finishes fast by finding nothing is not faster. Raise effort to
 # `high` when you want every site of a class enumerated and can afford ~3x the wait.
 #
+# A REFUSED OR MISSING MODEL IS A FALLBACK, NEVER A SKIPPED REVIEW. Model ids churn
+# faster than this file, so the default WILL eventually be refused, absent from an
+# older codex's catalog, or unavailable to the user's account. Before the review the
+# script probes each candidate with a one-line `codex exec` at the requested EFFORT
+# and reviews with the first one accepted — effort stays fixed, the model moves:
+#   1. CODEX_REVIEW_MODEL itself
+#   2. same-tier catalog models (same last `-` segment, e.g. `-terra`), newest first
+#   3. the catalog's own `upgrade.model` successors of those
+#   4. the model in the user's codex config, with only the effort overridden
+# Candidates the catalog lists without the requested effort are skipped unprobed. A
+# model ABSENT from the catalog is still probed — a stale catalog is not a refusal.
+# The order never steps down a tier on its own, which is the "do not trade down"
+# rule above. Only when step 4 is refused too does the run stop, as ERROR: at that
+# point the problem is auth or network, not the model.
+#
 # ⛔ NO TIMEOUT. Codex is one-shot and a real branch review takes many minutes; it
 #    also buffers, so the output file stays empty until it finishes. Run this in the
 #    BACKGROUND (`run_in_background: true`) and let the completion notification wake
@@ -105,8 +120,9 @@
 # which. 3 and 4 are this script's own codes and are never codex's.
 #
 # Exit 3 covers exactly: a usage error, `codex` missing from PATH, an unreadable or
-# empty scope prompt, a failed MCP enumeration, and a disable-override set that codex
-# rejects or that leaves a server enabled. Deliberately not 1 or 2 — those
+# empty scope prompt, a failed MCP enumeration, a disable-override set that codex
+# rejects or that leaves a server enabled, and every model candidate refused —
+# including the user's configured model. Deliberately not 1 or 2 — those
 # are reserved by `codex` itself, and conflating them would make "the reviewer
 # failed" look like "the reviewer had opinions".
 #
@@ -165,7 +181,7 @@
 set -euo pipefail
 
 # See the header: these are per-invocation overrides of the user's config.
-CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-gpt-5.6-terra}"
+CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-gpt-6.2-terra}"
 CODEX_REVIEW_EFFORT="${CODEX_REVIEW_EFFORT:-medium}"
 
 PROMPT_SRC="${1:-}"
@@ -495,14 +511,101 @@ fi
 # Codex may also expose its own hosted tools not declared in config.toml; those
 # survive this and are expected to. The hazard is the locally-configured servers.
 
-MODEL_OPTS=(-c "model=${CODEX_REVIEW_MODEL}" -c "model_reasoning_effort=${CODEX_REVIEW_EFFORT}")
-echo "Model: ${CODEX_REVIEW_MODEL}  Effort: ${CODEX_REVIEW_EFFORT}"
+# ── Resolve the review model: refused or missing falls back, never skips ──────
+# See the header for the candidate order and why it never steps down a tier.
+# `@config` stands for "the model in the user's codex config" — no `model=` override.
+CONFIG_MODEL="@config"
+
+# The catalog only orders candidates; it is never the authority on availability. A
+# failed fetch or parse leaves the list at the requested model plus @config, which
+# is still a working fallback — so neither failure is fatal.
+MODEL_CANDIDATES=("$CODEX_REVIEW_MODEL")
+MODEL_SKIPPED=()
+if catalog=$(codex "${MCP_OFF[@]}" debug models 2>/dev/null) \
+    && printf '%s' "$catalog" | jq -e '.models | type == "array"' >/dev/null 2>&1; then
+    effort_ok() {
+        printf '%s' "$catalog" | jq -e --arg m "$1" --arg e "$CODEX_REVIEW_EFFORT" '
+            [.models[] | select(.slug == $m)] as $hit
+            | ($hit | length == 0)
+              or any($hit[].supported_reasoning_levels[]?; (.effort // .) == $e)' >/dev/null 2>&1
+    }
+    tier="${CODEX_REVIEW_MODEL##*-}"
+    same_tier=$(printf '%s' "$catalog" | jq -r --arg t "-$tier" --arg want "$CODEX_REVIEW_MODEL" '
+        .models[] | select(.visibility == "list" and .slug != $want and (.slug | endswith($t)))
+        | .slug' 2>/dev/null | sort -rV || true)
+    upgrades=$(printf '%s' "$catalog" | jq -r --arg t "-$tier" --arg want "$CODEX_REVIEW_MODEL" '
+        .models[] | select(.slug == $want or (.slug | endswith($t)))
+        | .upgrade.model? // empty' 2>/dev/null | sort -urV || true)
+    for m in $same_tier $upgrades; do
+        if [[ " ${MODEL_CANDIDATES[*]} " != *" $m "* ]]; then MODEL_CANDIDATES+=("$m"); fi
+    done
+    filtered=()
+    for m in "${MODEL_CANDIDATES[@]}"; do
+        if effort_ok "$m"; then filtered+=("$m"); else MODEL_SKIPPED+=("$m"); fi
+    done
+    # `${a[@]+...}`: bash before 4.4 calls an empty array unbound under `set -u`.
+    MODEL_CANDIDATES=(${filtered[@]+"${filtered[@]}"})
+else
+    echo "NOTE: could not read \`codex debug models\`; fallback is limited to your codex config's model."
+fi
+MODEL_CANDIDATES+=("$CONFIG_MODEL")
+
+model_opts_for() {
+    MODEL_OPTS=(-c "model_reasoning_effort=${CODEX_REVIEW_EFFORT}")
+    if [[ "$1" != "$CONFIG_MODEL" ]]; then MODEL_OPTS=(-c "model=$1" "${MODEL_OPTS[@]}"); fi
+}
+
+if (( ${#MODEL_SKIPPED[@]} > 0 )); then
+    echo "Skipped (catalog lists no '${CODEX_REVIEW_EFFORT}' effort): ${MODEL_SKIPPED[*]}"
+fi
 
 if [[ -n "${CODEX_REVIEW_DRY_RUN:-}" ]]; then
+    model_opts_for "${MODEL_CANDIDATES[0]}"
+    echo "Model candidates (unprobed, in order): ${MODEL_CANDIDATES[*]}  Effort: ${CODEX_REVIEW_EFFORT}"
     echo ""
-    echo "DRY RUN — resolved command:"
+    echo "DRY RUN — resolved command (first candidate; a real run probes them in order):"
     echo "  codex review ${MCP_OFF[*]} ${MODEL_OPTS[*]} <SCOPE_PROMPT (${#SCOPE_PROMPT} chars)>"
     finish DRY_RUN
+fi
+
+# Probe with the review's own MCP overrides, read-only and ephemeral, so the probe
+# can neither hang on a server nor leave a session behind. Bounded where `timeout`
+# exists: a one-line reply that takes minutes is a refusal for this purpose, and
+# the review itself stays unbounded as the header requires.
+PROBE_TIMEOUT=()
+if command -v timeout >/dev/null 2>&1; then PROBE_TIMEOUT=(timeout 180); fi
+
+REVIEW_MODEL=""
+REFUSED=()
+for m in "${MODEL_CANDIDATES[@]}"; do
+    model_opts_for "$m"
+    if probe_err=$(${PROBE_TIMEOUT[@]+"${PROBE_TIMEOUT[@]}"} codex exec "${MCP_OFF[@]}" "${MODEL_OPTS[@]}" \
+            --ephemeral --skip-git-repo-check -s read-only "Reply with exactly: OK" \
+            </dev/null 2>&1 >/dev/null); then
+        REVIEW_MODEL="$m"
+        break
+    fi
+    REFUSED+=("$m")
+    echo "Model refused: $m — $(printf '%s\n' "$probe_err" | grep -v '^[[:space:]]*$' | tail -n 1)"
+done
+
+if [[ -z "$REVIEW_MODEL" ]]; then
+    echo "Error: every model candidate was refused at effort '${CODEX_REVIEW_EFFORT}'," >&2
+    echo "including your codex config's own model — that is auth or network, not the" >&2
+    echo "model choice. Last error:" >&2
+    printf '%s\n' "$probe_err" | grep -v '^[[:space:]]*$' | tail -n 5 | sed 's/^/  /' >&2
+    finish ERROR
+fi
+
+model_opts_for "$REVIEW_MODEL"
+if [[ "$REVIEW_MODEL" == "$CONFIG_MODEL" ]]; then
+    echo "Model: your codex config's model  Effort: ${CODEX_REVIEW_EFFORT}"
+else
+    echo "Model: ${REVIEW_MODEL}  Effort: ${CODEX_REVIEW_EFFORT}"
+fi
+if (( ${#REFUSED[@]} > 0 )) || [[ "$REVIEW_MODEL" != "$CODEX_REVIEW_MODEL" ]]; then
+    echo "MODEL_FALLBACK: requested ${CODEX_REVIEW_MODEL}, reviewing with ${REVIEW_MODEL}." \
+         "Report the substitution with the findings."
 fi
 
 echo ""
