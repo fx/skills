@@ -34,8 +34,9 @@
 # Candidates the catalog lists without the requested effort are skipped unprobed. A
 # model ABSENT from the catalog is still probed — a stale catalog is not a refusal.
 # The order never steps down a tier on its own, which is the "do not trade down"
-# rule above. Only when step 4 is refused too does the run stop, as ERROR: at that
-# point the problem is auth or network, not the model.
+# rule above. Only when step 4 is refused too does the run stop, as ERROR, with each
+# refusal's reason printed: auth, network, or no model on this account supports the
+# requested effort.
 #
 # ⛔ NO TIMEOUT. Codex is one-shot and a real branch review takes many minutes; it
 #    also buffers, so the output file stays empty until it finishes. Run this in the
@@ -530,12 +531,16 @@ if catalog=$(codex "${MCP_OFF[@]}" debug models 2>/dev/null) \
               or any($hit[].supported_reasoning_levels[]?; (.effort // .) == $e)' >/dev/null 2>&1
     }
     tier="${CODEX_REVIEW_MODEL##*-}"
+    # Newest first by the slug's numeric parts, in jq: `sort -V` is missing from
+    # older macOS `sort`, and `|| true` would turn that into an empty list silently.
     same_tier=$(printf '%s' "$catalog" | jq -r --arg t "-$tier" --arg want "$CODEX_REVIEW_MODEL" '
-        .models[] | select(.visibility == "list" and .slug != $want and (.slug | endswith($t)))
-        | .slug' 2>/dev/null | sort -rV || true)
+        [.models[] | select(.visibility == "list" and .slug != $want and (.slug | endswith($t)))
+         | .slug]
+        | sort_by([scan("[0-9]+") | tonumber]) | reverse | .[]' 2>/dev/null || true)
     upgrades=$(printf '%s' "$catalog" | jq -r --arg t "-$tier" --arg want "$CODEX_REVIEW_MODEL" '
-        .models[] | select(.slug == $want or (.slug | endswith($t)))
-        | .upgrade.model? // empty' 2>/dev/null | sort -urV || true)
+        [.models[] | select(.slug == $want or (.slug | endswith($t)))
+         | .upgrade.model? // empty]
+        | unique | sort_by([scan("[0-9]+") | tonumber]) | reverse | .[]' 2>/dev/null || true)
     for m in $same_tier $upgrades; do
         if [[ " ${MODEL_CANDIDATES[*]} " != *" $m "* ]]; then MODEL_CANDIDATES+=("$m"); fi
     done
@@ -591,9 +596,12 @@ done
 
 if [[ -z "$REVIEW_MODEL" ]]; then
     echo "Error: every model candidate was refused at effort '${CODEX_REVIEW_EFFORT}'," >&2
-    echo "including your codex config's own model — that is auth or network, not the" >&2
-    echo "model choice. Last error:" >&2
-    printf '%s\n' "$probe_err" | grep -v '^[[:space:]]*$' | tail -n 5 | sed 's/^/  /' >&2
+    echo "including your codex config's own model. The 'Model refused:' lines above say" >&2
+    echo "why: auth or network, or no model available to this account at that effort." >&2
+    echo "Last error:" >&2
+    # `|| true`: an empty probe_err makes grep exit 1, and pipefail would abort to
+    # the trap's exit 4 instead of this path's documented exit 3.
+    printf '%s\n' "$probe_err" | grep -v '^[[:space:]]*$' | tail -n 5 | sed 's/^/  /' >&2 || true
     finish ERROR
 fi
 

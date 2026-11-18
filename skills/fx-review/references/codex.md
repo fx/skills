@@ -305,9 +305,11 @@ which is the "do not trade down to `luna`" rule above.
 
 A substitution prints `MODEL_FALLBACK: requested <a>, reviewing with <b>.` —
 **report it with the findings**, so a reader knows which model produced them.
-Only when step 4 is refused too does the script stop with `STATUS=ERROR` (exit 3):
-at that point the problem is auth or network, not the model, and the
-unauthenticated rule below applies.
+Only when step 4 is refused too does the script stop with `STATUS=ERROR` (exit 3),
+printing a `Model refused: <model> — <reason>` line per candidate. Read them: the
+cause is auth or network, or no model on this account supports the requested
+effort. Either way no review ran — report that cause to the user once and skip
+the pass, as the unavailable rule below says; never report it as a clean pass.
 
 Running by hand instead of through the script is no excuse to skip: on a
 model error, pick the equivalent the same way and re-run.
