@@ -357,7 +357,7 @@ the response to a count throws away the `pageInfo` `--paginate` needs to reach p
 
 ```bash
 jq '[.[] | select(.isResolved == false
-       and .comments.nodes[0].author.login == "copilot-pull-request-reviewer")]
+       and (.comments.nodes[0].author.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")))]
     | length' <<< "$ALL_THREADS"
 ```
 

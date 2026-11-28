@@ -99,9 +99,15 @@ if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/rev
          elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
       | "\(.id) \(.commit_id) \($v)"'); then
   read -r REVIEW_ID REVIEWED VERDICT <<< "$NEWEST"
-  [[ -n "$REVIEWED" && "$REVIEWED" == "$HEAD_SHA" ]] \
-    && echo "COPILOT_COVERAGE=covered head=$HEAD_SHA review=$REVIEW_ID verdict=$VERDICT" \
-    || echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
+  if [[ -z "$REVIEWED" || "$REVIEWED" != "$HEAD_SHA" ]]; then
+    echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
+  # Threads that review opened, resolved or not: a reply-resolved review still opened them.
+  elif OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments" \
+      | jq --argjson id "$REVIEW_ID" '[.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length'); then
+    echo "COPILOT_COVERAGE=covered head=$HEAD_SHA review=$REVIEW_ID verdict=$VERDICT opened=$OPENED"
+  else
+    echo "COPILOT_COVERAGE=unknown (the opened-thread read failed)"
+  fi
 else
   echo "COPILOT_COVERAGE=unknown (the reviews read failed)"
 fi
@@ -117,13 +123,13 @@ Branch on the `COPILOT_COVERAGE=` line: `unknown` is a failed read — retry onc
 then hand it back — never `not-covered`. Report Copilot as exactly one:
 
 - **`clean on head <sha>`** — covered, zero unresolved Copilot threads, and the
-  newest head review opened no threads and is *Approval recommended* or *Needs a
+  newest head review has `opened=0` and is *Approval recommended* or *Needs a
   closer look* (`verdict` above; `none` only once its body is judged clean per
-  `fx-review` → `references/copilot.md` Step 2b; its opened threads per `fx-review` → `references/copilot.md` Step 4). A
+  `fx-review` → `references/copilot.md` Step 2b). A
   *Needs a closer look* verdict with zero threads is clean, and a suppressed
   block never makes it otherwise.
 - **`settled, re-review due on <sha> after review <id>`** — covered, but that
-  newest review opened threads, was *Changes recommended*, or had no recognised
+  newest review opened threads (`opened` > 0), was *Changes recommended*, or had no recognised
   headline not judged clean (Step 2b), and this round
   settled it without a push. Settling is not Copilot agreeing: next action
   "re-request Copilot on `<sha>` after review `<id>`" (`fx-review` →

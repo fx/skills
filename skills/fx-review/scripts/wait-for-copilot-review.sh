@@ -465,18 +465,27 @@ review_verdict() {
 
 # Threads ONE review opened — resolved or not. Resolving a thread by reply leaves the
 # unresolved count at 0 while the review that opened it was never clean, so this count,
-# not the unresolved one, is what says the newest review found nothing. Every page:
-# `--jq` emits one line per top-level comment of the review, counted afterwards.
+# not the unresolved one, is what says the newest review found nothing. Every page,
+# slurped and counted once. FAILS CLOSED like count_copilot_threads: a failed page
+# (gh exits non-zero) or a body that is not an array of comment arrays is `unknown`.
 opened_thread_count() {
-    local id="$1" cap out
+    local id="$1" cap pages out
     cap=$(diag_cap)
     if (( cap <= 0 )); then echo "unknown"; return; fi
-    if ! out=$(timeout "$cap" gh api --paginate "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments?per_page=100" \
-        --jq ".[] | select(.pull_request_review_id == ${id} and .in_reply_to_id == null) | .id" 2>/dev/null); then
+    if ! pages=$(timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments?per_page=100" 2>/dev/null); then
         echo "unknown"
         return
     fi
-    if [[ -z "$out" ]]; then echo 0; else printf '%s\n' "$out" | wc -l | tr -d ' '; fi
+    if ! out=$(jq -er --argjson id "$id" \
+        'if type == "array" and length > 0 and all(.[]; type == "array")
+         then [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length
+         else error("not an array of comment pages") end' <<< "$pages" 2>/dev/null) \
+        || ! [[ "$out" =~ ^[0-9]+$ ]]; then
+        echo "  Opened-thread read for review ${id} returned an unexpected shape." >&2
+        echo "unknown"
+        return
+    fi
+    echo "$out"
 }
 
 # The commit of the newest Copilot review of ANY commit. Diagnostic only — used to
@@ -523,18 +532,24 @@ request_review_nudge() {
 # follows pageInfo.endCursor until hasNextPage is false, all inside one capped call;
 # the pages are accumulated and counted once. A count of 0 alone does NOT mean the
 # review was clean (D4) — the verdict and opened threads gate too.
+#
+# FAILS CLOSED per github → references/graphql-patterns.md § Pagination Pattern: a
+# failed call, an `errors` array in any page, a body without the connection on every
+# page, or a flattened node count that differs from totalCount prints `unknown`.
+# Any JSON is not a complete read — a partial one would count as a clean zero.
 count_copilot_threads() {
-    local owner repo result
+    local owner repo pages result
     owner="${REPO_NWO%%/*}"
     repo="${REPO_NWO##*/}"
     local dcap; dcap=$(diag_cap)
     if (( dcap <= 0 )); then echo "unknown"; return; fi
     # $endCursor is declared and left unbound on purpose: --paginate supplies it.
-    if ! result=$(timeout "$dcap" gh api graphql --paginate --slurp -f query="
+    if ! pages=$(timeout "$dcap" gh api graphql --paginate --slurp -f query="
     query(\$endCursor: String) {
       repository(owner: \"$owner\", name: \"$repo\") {
         pullRequest(number: $PR_NUMBER) {
           reviewThreads(first: 100, after: \$endCursor) {
+            totalCount
             pageInfo { hasNextPage endCursor }
             nodes {
               isResolved
@@ -547,10 +562,36 @@ count_copilot_threads() {
           }
         }
       }
-    }" 2>/dev/null | jq --arg login "$COPILOT_LOGIN" \
-        '[.[].data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false and .comments.nodes[0].author.login == $login)] | length' 2>/dev/null); then
+    }" 2>/dev/null); then
         echo "unknown"
         return
+    fi
+    if jq -e 'any(.[]?; type == "object" and has("errors"))' <<< "$pages" > /dev/null 2>&1; then
+        echo "  Thread read returned GraphQL errors." >&2
+        echo "unknown"
+        return
+    fi
+    if ! jq -e 'type == "array" and length > 0
+            and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
+                     and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number")' \
+            <<< "$pages" > /dev/null 2>&1; then
+        echo "  Thread read returned no reviewThreads pages." >&2
+        echo "unknown"
+        return
+    fi
+    # Count over the whole flattened set, or `short` when it is not everything the
+    # server says exists (a short read or a concurrent change — re-read, never proceed).
+    if ! result=$(jq -r --arg login "$COPILOT_LOGIN" \
+        '[.[].data.repository.pullRequest.reviewThreads.nodes[]] as $all
+         | if ($all | length) != .[0].data.repository.pullRequest.reviewThreads.totalCount then "short"
+           else [$all[] | select(.isResolved == false
+                  and (.comments.nodes[0].author.login | IN($login, $login + "[bot]")))] | length
+           end' <<< "$pages" 2>/dev/null); then
+        echo "unknown"
+        return
+    fi
+    if [[ "$result" == "short" ]]; then
+        echo "  Thread read is short of totalCount (short read or concurrent change)." >&2
     fi
     if [[ "$result" =~ ^[0-9]+$ ]]; then
         echo "$result"
@@ -581,14 +622,38 @@ report_terminal() {
     fi
 
     # Gate reads first, so a slow body fetch cannot spend the shared tail they need.
-    # Then re-read the newest review id of the head: these reads take seconds, and a
-    # review Copilot submits meanwhile supersedes the one being judged. If it moved,
-    # judge the newer one. Bounded by the shared tail (and a hard cap of 3); a failed
-    # or budget-expired re-read leaves newest_ok=0, which fails closed below.
+    # Then, after EVERY per-review read, re-read the newest review id of the head:
+    # these reads take seconds, and a review Copilot submits meanwhile supersedes the
+    # one being judged. If it moved, reload everything for the newer one. Nothing
+    # below reads the network again, so this is the last look before the gate.
+    # Bounded by the shared tail (and a hard cap of 3); a failed, budget-expired or
+    # still-moving re-read leaves newest_ok=0, which fails closed below.
     for rejudge in 1 2 3; do
         verdict=$(review_verdict "$review_id")
         opened=$(opened_thread_count "$review_id")
         thread_count=$(count_copilot_threads)
+
+        # THREE states, not two (D5). `gh`'s exit status — never the emptiness of its
+        # output — decides whether the suppressed-comments check actually ran:
+        #   fetch OK + block present -> 1
+        #   fetch OK + no block      -> 0
+        #   fetch FAILED             -> unknown   (never 0: that reads as "clean")
+        # A genuinely empty review body is legal and observed, so inferring failure
+        # from empty output would false-alarm on clean reviews and inferring success
+        # from it would certify a review nobody fetched. Only the status separates them.
+        fetch_ok=1
+        if bodies=$(review_bodies "$reviewed_sha"); then
+            if printf '%s' "$bodies" | grep -qi 'Suppressed comments'; then
+                suppressed=1
+            else
+                suppressed=0
+            fi
+        else
+            fetch_ok=0
+            bodies=""
+            suppressed="unknown"
+        fi
+
         newest_rc=0
         newest=$(check_review_submitted "$reviewed_sha" diag_cap) || newest_rc=$?
         if (( newest_rc != 0 )) || [[ -z "$newest" ]]; then break; fi
@@ -597,26 +662,6 @@ report_terminal() {
         review_id="${newest%% *}"
         state="${newest#* }"
     done
-
-    # THREE states, not two (D5). `gh`'s exit status — never the emptiness of its
-    # output — decides whether the suppressed-comments check actually ran:
-    #   fetch OK + block present -> 1
-    #   fetch OK + no block      -> 0
-    #   fetch FAILED             -> unknown   (never 0: that reads as "clean")
-    # A genuinely empty review body is legal and observed, so inferring failure from
-    # empty output would false-alarm on clean reviews and inferring success from it
-    # would certify a review nobody fetched. Only the status separates the two.
-    if bodies=$(review_bodies "$reviewed_sha"); then
-        if printf '%s' "$bodies" | grep -qi 'Suppressed comments'; then
-            suppressed=1
-        else
-            suppressed=0
-        fi
-    else
-        fetch_ok=0
-        bodies=""
-        suppressed="unknown"
-    fi
 
     echo ""
     echo "Copilot review ${review_id} received for ${reviewed_sha:0:7} (state: ${state})"
