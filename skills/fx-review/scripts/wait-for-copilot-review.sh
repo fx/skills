@@ -64,7 +64,7 @@
 #
 # On a settled review, stdout also carries machine-readable
 #     REVIEWED_COMMIT_ID=<sha>
-#     PR_HEAD_SHA=<sha>
+#     PR_HEAD_SHA=<sha|unknown>     the last head read, taken after the gate reads
 #     REVIEW_ID=<id>                the newest Copilot review of the head — the one judged
 #     VERDICT=approval|closer-look|changes|none|unknown
 #     SUPPRESSED_COMMENTS=1|0|unknown
@@ -168,8 +168,10 @@
 #     matched *any* Copilot review on the PR exited 0 immediately after a fix was
 #     pushed, reporting a review of the PREVIOUS commit as coverage for the new
 #     one. Every check below is scoped to the current head SHA, the head is
-#     re-read on every poll, and a match is re-confirmed against a fresh head read
-#     before success is declared.
+#     re-read on every poll, a match is re-confirmed against a fresh head read
+#     before it is judged, and the head is read once more after every verdict and
+#     thread read: PR_HEAD_SHA is that last read, and a head that moved (or could
+#     not be read) by then fails closed rather than passing on the old commit.
 #
 #     That re-confirmation FAILS CLOSED. `current_head_sha` swallows errors and
 #     returns empty on a failed API read, so empty means "unknown", never
@@ -372,9 +374,12 @@ fi
 # return still means unknown — never "the head is unchanged" — so callers must keep
 # failing closed on it. Collapsing all three into "empty" is what let a budget
 # expiry be reported as a broken setup.
+#
+# The optional argument names the cap: `wait_cap` while waiting (default), `diag_cap`
+# for the final head re-read report_terminal takes after the wait is over.
 current_head_sha() {
     # Cap computed ONCE and zero rejected before use — see the budget block above.
-    local cap rc=0 out; cap=$(wait_cap)
+    local capfn="${1:-wait_cap}" cap rc=0 out; cap=$("$capfn")
     if (( cap <= 0 )); then return 2; fi
     out=$(timeout "$cap" gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid' 2>/dev/null) || rc=$?
     if (( rc == 124 )); then return 2; fi
@@ -624,8 +629,8 @@ report_terminal() {
     # Gate reads first, so a slow body fetch cannot spend the shared tail they need.
     # Then, after EVERY per-review read, re-read the newest review id of the head:
     # these reads take seconds, and a review Copilot submits meanwhile supersedes the
-    # one being judged. If it moved, reload everything for the newer one. Nothing
-    # below reads the network again, so this is the last look before the gate.
+    # one being judged. If it moved, reload everything for the newer one. Only the
+    # final head re-read below follows it before the gate.
     # Bounded by the shared tail (and a hard cap of 3); a failed, budget-expired or
     # still-moving re-read leaves newest_ok=0, which fails closed below.
     for rejudge in 1 2 3; do
@@ -662,6 +667,20 @@ report_terminal() {
         review_id="${newest%% *}"
         state="${newest#* }"
     done
+
+    # The reads above take seconds, and a push meanwhile moves the PR to a head no
+    # review covers — while every check above stays scoped to the old one. Re-read
+    # the head as the very last network read and require it still equals the
+    # reviewed commit; a moved, failed or budget-expired read fails closed below.
+    # PR_HEAD_SHA is this read, the freshest one, or `unknown` when it failed.
+    local final_head final_head_rc=0 head_ok=0
+    final_head=$(current_head_sha diag_cap) || final_head_rc=$?
+    if (( final_head_rc != 0 )) || [[ -z "$final_head" ]]; then
+        final_head="unknown"
+    elif [[ "$final_head" == "$reviewed_sha" ]]; then
+        head_ok=1
+    fi
+    head_now="$final_head"
 
     echo ""
     echo "Copilot review ${review_id} received for ${reviewed_sha:0:7} (state: ${state})"
@@ -712,7 +731,18 @@ report_terminal() {
     # each fails closed exactly as the head re-confirmation does. Only `approval` and
     # `closer-look` reach TERMINAL_PASS; any other verdict falls to the last branch.
     local rerun="then re-request: after a push, re-run as usual; on an unchanged head, re-run with COPILOT_AFTER_REVIEW_ID=${review_id}."
-    if (( newest_ok == 0 )); then
+    if (( head_ok == 0 )); then
+        echo ""
+        if [[ "$head_now" == "unknown" ]]; then
+            echo "Could not re-confirm the PR head after judging review ${review_id} (the read"
+            echo "failed or ran out of budget), so ${reviewed_sha:0:7} may no longer be current."
+        else
+            echo "The PR head moved to ${head_now:0:7} while review ${review_id} of ${reviewed_sha:0:7}"
+            echo "was being judged; the new head is unreviewed."
+        fi
+        echo "Failing closed: re-run the waiter for the new head."
+        finish TERMINAL_FAIL
+    elif (( newest_ok == 0 )); then
         echo ""
         echo "Could not re-confirm that review ${review_id} is still the newest Copilot review of"
         echo "${reviewed_sha:0:7} (the re-read failed, ran out of budget, or kept moving)."
