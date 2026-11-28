@@ -391,13 +391,17 @@ and the threads it opened. A failed read is `UNKNOWN`, never a pass:
 set -o pipefail   # a failed gh read must fail the pipeline, never print a clean result
 if HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq '.headRefOid') && [[ -n "$HEAD_SHA" ]] \
    && REVIEW_ID=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews" \
-      | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))
-               | select(.commit_id == $head)] | max_by(.id) // empty | .id'); then
+      | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+               | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))
+               | select(.commit_id == $head)] | max_by(.id) // empty | .id') \
+   && [[ -z "$REVIEW_ID" || "$REVIEW_ID" =~ ^[0-9]+$ ]]; then
   if [[ -z "$REVIEW_ID" ]]; then
     echo "NOT covered — no Copilot review of head $HEAD_SHA"
   elif BODY=$(gh api "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews/${REVIEW_ID}" --jq '.body // ""') \
      && OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/comments" \
-        | jq --argjson id "$REVIEW_ID" '[.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length'); then
+        | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+          | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
+     && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
     HEADLINE=$(grep -m1 -iE '^#{1,6} .*(approval recommended|needs a closer look|changes recommended)' <<< "$BODY" | tr '[:upper:]' '[:lower:]' || true)
     case "$HEADLINE" in
       *"approval recommended"*) VERDICT=approval ;; *"needs a closer look"*) VERDICT=closer-look ;;
@@ -405,10 +409,10 @@ if HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq '.headRefOid') && [[
     esac
     echo "REVIEW_ID=$REVIEW_ID HEAD=$HEAD_SHA VERDICT=$VERDICT OPENED=$OPENED"
   else
-    echo "UNKNOWN — a read failed; not evidence either way"
+    echo "UNKNOWN — a read failed or was malformed; not evidence either way"
   fi
 else
-  echo "UNKNOWN — a read failed; not evidence either way"
+  echo "UNKNOWN — a read failed or was malformed; not evidence either way"
 fi
 ```
 
@@ -461,7 +465,8 @@ set -o pipefail   # a failed gh read must fail the pipeline, never print an empt
 # Every page, then the newest review OF THE HEAD by id: --jq would pick per page, and
 # a delayed review of an older commit can carry a higher id than the head's.
 if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
+    | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+      | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
       | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
       | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
          elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
@@ -471,7 +476,7 @@ if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/rev
     && echo "covered: $HEAD_SHA REVIEW_ID=$REVIEW_ID VERDICT=$VERDICT" \
     || echo "NOT covered — head=$HEAD_SHA reviewed=${REVIEWED:-none} REVIEW_ID=${REVIEW_ID:-none} VERDICT=${VERDICT:-none}"
 else
-  echo "UNKNOWN — the reviews read failed; not evidence either way"   # never read as NOT covered
+  echo "UNKNOWN — the reviews read failed or was malformed; not evidence either way"   # never read as NOT covered
 fi
 ```
 

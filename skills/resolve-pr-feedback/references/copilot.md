@@ -93,7 +93,8 @@ HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
 
 set -o pipefail   # a failed read must not look like "no review"
 if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
+    | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+      | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
       | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
       | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
          elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
@@ -103,13 +104,15 @@ if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/rev
     echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
   # Threads that review opened, resolved or not: a reply-resolved review still opened them.
   elif OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments" \
-      | jq --argjson id "$REVIEW_ID" '[.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length'); then
+      | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+        | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
+      && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
     echo "COPILOT_COVERAGE=covered head=$HEAD_SHA review=$REVIEW_ID verdict=$VERDICT opened=$OPENED"
   else
-    echo "COPILOT_COVERAGE=unknown (the opened-thread read failed)"
+    echo "COPILOT_COVERAGE=unknown (the opened-thread read failed or was malformed)"
   fi
 else
-  echo "COPILOT_COVERAGE=unknown (the reviews read failed)"
+  echo "COPILOT_COVERAGE=unknown (the reviews read failed or was malformed)"
 fi
 ```
 
