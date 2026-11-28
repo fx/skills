@@ -137,7 +137,7 @@ produces a fresh commit for it to comment on. Push fixes for blocking findings;
 reply-and-resolve the rest without a commit. The one exception is the review-rules
 entry for a misread convention (`fx-review` Step 6) — required work, and its
 commit is expected. Reply-only settling saves the commit, not the re-review: any
-review that opened threads or recommended changes costs one re-request either way
+review that was not clean (Step 2b) costs one re-request either way
 (Step 5).
 
 **A half-closed class costs a wait cycle per sibling.** The class sweep in
@@ -148,7 +148,7 @@ class halfway spends a full Copilot wait to be told about the other half.
 
 - After creating a PR (SDLC Step 6.3)
 - **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped.
-- After settling any Copilot review that opened threads or recommended changes, push or not
+- After settling any Copilot review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (Step 2b) — push or not
 - Before merging any PR (team coordinator merge gate), against the head commit being merged
 
 ## Parallel With Other Reviewers
@@ -248,7 +248,8 @@ threads:
   and handle the threads normally, then Step 5.
 - **No recognised headline** (`VERDICT=none`) → the script fails closed. Read the
   body and judge it as the verdict: clean only if it says so in substance and
-  opened no threads; otherwise handle it as **Changes recommended**.
+  opened no threads; otherwise it is not clean — handle it as **Changes
+  recommended**: settle it, then re-request (Step 5).
 - **Changes recommended with zero threads** → its body is the finding. Triage
   what it recommends against the Scope Brief like any other finding (`fx-review`
   Steps 1–2), fix what blocks, then go to **Step 5** and re-request. Step 3 has no
@@ -369,8 +370,9 @@ The gate is passed when **all three** hold:
 
 1. A Copilot review exists whose `commit_id` equals the PR's current `headRefOid`.
 2. Zero unresolved Copilot threads remain.
-3. The **newest** Copilot review of the head opened 0 threads and is not
-   **Changes recommended**.
+3. The **newest** Copilot review of the head opened 0 threads and is
+   **Approval recommended** or **Needs a closer look** — an unrecognised headline
+   (`VERDICT=none`) only once its body is judged clean (Step 2b).
 
 A zero thread count on its own is not enough — condition (1) is what makes it mean
 anything, because zero threads on a superseded commit says nothing about the code
@@ -423,8 +425,9 @@ either holds:
 - **The head SHA changed** since the review in Step 2. Those commits are
   **unreviewed**, and Copilot will not look at them by itself. Run the waiter as
   usual; it re-scopes to the new head, so no baseline is needed.
-- **The newest review of the head was not clean** — it opened threads or was
-  **Changes recommended** — and you settled it without a push. Run the waiter with
+- **The newest review of the head was not clean** — it opened threads, was
+  **Changes recommended**, or had an unrecognised headline not judged clean
+  (Step 2b) — and you settled it without a push. Run the waiter with
   `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` from that review: a plain re-run is
   satisfied at once by the review already on the head and re-reads nothing.
 
@@ -476,7 +479,7 @@ fi
 
 This skill is complete when ALL of:
 - ✅ Copilot review has been received (script exited 0) **for the current head commit** — `REVIEWED_COMMIT_ID` equals `PR_HEAD_SHA`, checked by you, not for an earlier commit
-- ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look**, never **Changes recommended**
+- ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look** (an unrecognised headline only once judged clean per Step 2b), never **Changes recommended**
 - ✅ All Copilot threads resolved (0 unresolved, **filtered to the Copilot login**)
 - ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push, but the review that raised them still owes a re-request (Step 5)
 

@@ -87,7 +87,7 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 |------|-------------|-----------|
 | CI checks ALL green | `gh pr checks <NUMBER>` — every check must show `pass` | ⛔ YES |
 | Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate | ⛔ YES |
-| Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
+| Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
 | Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — human threads are out of scope and must never be touched | ⛔ YES |
 | CodeRabbit review attempted (if GitHub App configured) | Prefer a received review; explicit `skipped (rate-limited)` is acceptable | Optional when rate-limited |
 | CodeRabbit comments resolved (if received) | Resolve **every** thread CodeRabbit already posted, rate limit or not. Throttling waives the review passes that never ran, never a thread already on the PR | ⛔ YES for delivered threads |
@@ -546,7 +546,7 @@ the result. The only sound signal is a review whose `commit_id` equals the PR's
 current `headRefOid`; see `fx-review` → `references/copilot.md` ("Known GitHub API Behaviour",
 D1–D3) and use `fx-review with copilot`, which wraps this together with a head-SHA-aware waiter.
 
-**Do this again after every push to the PR branch, and after settling any review that opened threads or recommended changes, push or not.** Copilot will not reliably look at new commits on its own, a stale review must never be read as coverage for the current head, and only a newer review says settled feedback came back clean.
+**Do this again after every push to the PR branch, and after settling any review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (`fx-review` → `references/copilot.md` Step 2b) — push or not.** Copilot will not reliably look at new commits on its own, a stale review must never be read as coverage for the current head, and only a newer review says settled feedback came back clean.
 
 Other ways a review can be triggered, none of which replace the request above:
 

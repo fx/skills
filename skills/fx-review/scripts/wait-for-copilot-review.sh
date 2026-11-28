@@ -33,9 +33,9 @@
 # Read the STATUS line; it is the primary signal.
 #
 #   STATUS=TERMINAL_PASS   exit 0  The newest Copilot review of the current head is
-#                                  clean: it opened no threads, its verdict is not
-#                                  "Changes recommended", and no Copilot thread is
-#                                  unresolved.
+#                                  clean: it opened no threads, its verdict is
+#                                  "Approval recommended" or "Needs a closer
+#                                  look", and no Copilot thread is unresolved.
 #   STATUS=TERMINAL_FAIL   exit 1  The newest review of the current head is not
 #                                  clean — threads open or opened, verdict
 #                                  "Changes recommended", no recognised headline

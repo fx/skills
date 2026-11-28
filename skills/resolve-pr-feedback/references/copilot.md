@@ -117,12 +117,14 @@ Branch on the `COPILOT_COVERAGE=` line: `unknown` is a failed read — retry onc
 then hand it back — never `not-covered`. Report Copilot as exactly one:
 
 - **`clean on head <sha>`** — covered, zero unresolved Copilot threads, and the
-  newest head review opened no threads and is not *Changes recommended* (`verdict`
-  above; its opened threads per `fx-review` → `references/copilot.md` Step 4). A
+  newest head review opened no threads and is *Approval recommended* or *Needs a
+  closer look* (`verdict` above; `none` only once its body is judged clean per
+  `fx-review` → `references/copilot.md` Step 2b; its opened threads per `fx-review` → `references/copilot.md` Step 4). A
   *Needs a closer look* verdict with zero threads is clean, and a suppressed
   block never makes it otherwise.
 - **`settled, re-review due on <sha> after review <id>`** — covered, but that
-  newest review opened threads or was *Changes recommended*, and this round
+  newest review opened threads, was *Changes recommended*, or had no recognised
+  headline not judged clean (Step 2b), and this round
   settled it without a push. Settling is not Copilot agreeing: next action
   "re-request Copilot on `<sha>` after review `<id>`" (`fx-review` →
   `references/copilot.md` Step 5).
