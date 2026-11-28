@@ -38,8 +38,10 @@
 #                                  unresolved.
 #   STATUS=TERMINAL_FAIL   exit 1  The newest review of the current head is not
 #                                  clean — threads open or opened, verdict
-#                                  "Changes recommended", or a count or verdict
-#                                  that could not be read (never a pass). Settle
+#                                  "Changes recommended", no recognised headline
+#                                  (VERDICT=none: read the body and judge it), or
+#                                  a count or verdict that could not be read
+#                                  (never a pass). Settle
 #                                  its findings, then re-request: a push re-scopes
 #                                  the wait by itself; on an unchanged head re-run
 #                                  with COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>. Do not
@@ -87,8 +89,11 @@
 # opened, and every unresolved Copilot thread. It once reflected the thread count
 # alone, so a "Changes recommended" review whose threads were all reply-resolved
 # reported TERMINAL_PASS — and a PR converged on a review that was never clean.
-# VERDICT=none (fetched, no recognised headline) passes; `unknown` (fetch failed)
-# does not.
+# Only `approval` and `closer-look` can pass. VERDICT=none (fetched, no recognised
+# headline) and `unknown` (fetch failed) both fail closed: an unrecognised headline
+# is not a clean one. Every read the gate uses follows every page, and the newest
+# review id is re-read just before the verdict, so a review that lands while an
+# older one is being judged is judged instead.
 #
 # ─────────────────────────────────────────────────────────────────────────────
 # KNOWN GITHUB API BEHAVIOUR (empirically confirmed — do not "fix" these back)
@@ -142,6 +147,8 @@
 #       "Changes recommended"                          -> never passes: settle it,
 #                                                        then re-request until a
 #                                                        newer review is clean
+#       no recognised headline (VERDICT=none)          -> never passes: read the
+#                                                        body and judge it
 #
 # D5. The suppressed-comments check has THREE outcomes, and a failed fetch is not 0.
 #     `review_bodies` used to end in `|| true`, so a transient `gh api` error
@@ -391,9 +398,12 @@ current_head_sha() {
 # stdout: without the distinction, an API error is indistinguishable from "no
 # review yet", so a run whose every poll failed would report PENDING as though it
 # had genuinely watched for a review. Callers MUST branch on the status.
+#
+# The optional second argument names the cap: `wait_cap` while waiting (default),
+# `diag_cap` for the re-read report_terminal takes after the wait is over.
 check_review_submitted() {
-    local sha="$1" cap rc=0 out
-    cap=$(wait_cap)
+    local sha="$1" capfn="${2:-wait_cap}" cap rc=0 out
+    cap=$("$capfn")
     if (( cap <= 0 )); then return 2; fi
     out=$(timeout "$cap" gh api --paginate "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" --jq \
         ".[] | select(.user.login | IN(\"${COPILOT_LOGIN}\", \"${COPILOT_LOGIN}[bot]\")) | select(.commit_id == \"${sha}\" and .id > ${AFTER_REVIEW_ID}) | \"\\(.id) \\(.state // \"UNKNOWN\")\"" \
@@ -421,8 +431,12 @@ review_bodies() {
     local sha="$1" cap
     cap=$(diag_cap)
     if (( cap <= 0 )); then return 1; fi   # tail spent; `timeout 0` would uncap
-    timeout "$cap" gh api "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" --jq \
-        "[.[] | select(.user.login | IN(\"${COPILOT_LOGIN}\", \"${COPILOT_LOGIN}[bot]\")) | select(.commit_id == \"${sha}\") | .body] | join(\"\n\n----- (next Copilot review of this same commit) -----\n\n\")"
+    # Every page, joined once: `--jq` would run per page, so the judged review's body
+    # could sit on a page it never joins. `--slurp` refuses `--jq`, hence the pipe;
+    # pipefail (set above) keeps a failed `gh` the function's exit status.
+    timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+        | jq -r --arg sha "$sha" --arg login "$COPILOT_LOGIN" \
+            '[.[][] | select(.user.login | IN($login, $login + "[bot]")) | select(.commit_id == $sha) | .body // ""] | join("\n\n----- (next Copilot review of this same commit) -----\n\n")'
 }
 
 # The verdict of ONE review — the newest of the head, the one the gate judges — read
@@ -483,8 +497,10 @@ opened_thread_count() {
 latest_review_commit() {
     local cap; cap=$(diag_cap)
     if (( cap <= 0 )); then return 1; fi
-    timeout "$cap" gh api "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" --jq \
-        "[.[] | select(.user.login | IN(\"${COPILOT_LOGIN}\", \"${COPILOT_LOGIN}[bot]\")) | .commit_id] | last // empty"
+    # Every page, newest by id — `--jq` with `last` would pick per page.
+    timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+        | jq -r --arg login "$COPILOT_LOGIN" \
+            '[.[][] | select(.user.login | IN($login, $login + "[bot]"))] | max_by(.id) // empty | .commit_id'
 }
 
 # Best-effort nudge. See D1: the response is discarded on purpose. Issued because
@@ -502,19 +518,24 @@ request_review_nudge() {
     echo "  Issued a Copilot review request (its response proves nothing — see D1)."
 }
 
-# Count unresolved Copilot review threads via GraphQL. Reported for context only:
-# a count of 0 does NOT mean the review was clean (D4).
+# Count unresolved Copilot review threads via GraphQL, across EVERY page: a thread
+# past the first 100 is still open, and missing it would pass the gate. `--paginate`
+# follows pageInfo.endCursor until hasNextPage is false, all inside one capped call;
+# the pages are accumulated and counted once. A count of 0 alone does NOT mean the
+# review was clean (D4) — the verdict and opened threads gate too.
 count_copilot_threads() {
     local owner repo result
     owner="${REPO_NWO%%/*}"
     repo="${REPO_NWO##*/}"
     local dcap; dcap=$(diag_cap)
     if (( dcap <= 0 )); then echo "unknown"; return; fi
-    if ! result=$(timeout "$dcap" gh api graphql -f query="
-    query {
+    # $endCursor is declared and left unbound on purpose: --paginate supplies it.
+    if ! result=$(timeout "$dcap" gh api graphql --paginate --slurp -f query="
+    query(\$endCursor: String) {
       repository(owner: \"$owner\", name: \"$repo\") {
         pullRequest(number: $PR_NUMBER) {
-          reviewThreads(first: 100) {
+          reviewThreads(first: 100, after: \$endCursor) {
+            pageInfo { hasNextPage endCursor }
             nodes {
               isResolved
               comments(first: 1) {
@@ -526,7 +547,8 @@ count_copilot_threads() {
           }
         }
       }
-    }" --jq "[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false and .comments.nodes[0].author.login == \"${COPILOT_LOGIN}\")] | length" 2>/dev/null); then
+    }" 2>/dev/null | jq --arg login "$COPILOT_LOGIN" \
+        '[.[].data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false and .comments.nodes[0].author.login == $login)] | length' 2>/dev/null); then
         echo "unknown"
         return
     fi
@@ -551,6 +573,7 @@ report_terminal() {
     # The wait is over; everything below is REPORTING. Arm the one shared tail.
     arm_diagnostic_budget
     local bodies thread_count suppressed fetch_ok=1 verdict opened
+    local newest newest_rc newest_ok=0 rejudge
 
     if [[ -z "$head_now" ]]; then
         echo "Internal error: refusing to emit a SHA pair from an unconfirmed head read" >&2
@@ -558,8 +581,22 @@ report_terminal() {
     fi
 
     # Gate reads first, so a slow body fetch cannot spend the shared tail they need.
-    verdict=$(review_verdict "$review_id")
-    opened=$(opened_thread_count "$review_id")
+    # Then re-read the newest review id of the head: these reads take seconds, and a
+    # review Copilot submits meanwhile supersedes the one being judged. If it moved,
+    # judge the newer one. Bounded by the shared tail (and a hard cap of 3); a failed
+    # or budget-expired re-read leaves newest_ok=0, which fails closed below.
+    for rejudge in 1 2 3; do
+        verdict=$(review_verdict "$review_id")
+        opened=$(opened_thread_count "$review_id")
+        thread_count=$(count_copilot_threads)
+        newest_rc=0
+        newest=$(check_review_submitted "$reviewed_sha" diag_cap) || newest_rc=$?
+        if (( newest_rc != 0 )) || [[ -z "$newest" ]]; then break; fi
+        if [[ "${newest%% *}" == "$review_id" ]]; then newest_ok=1; break; fi
+        echo "Copilot review ${newest%% *} of ${reviewed_sha:0:7} arrived while review ${review_id} was being judged; judging it instead."
+        review_id="${newest%% *}"
+        state="${newest#* }"
+    done
 
     # THREE states, not two (D5). `gh`'s exit status — never the emptiness of its
     # output — decides whether the suppressed-comments check actually ran:
@@ -618,8 +655,8 @@ report_terminal() {
     echo "The gate judges the NEWEST review of this commit (REVIEW_ID=${review_id}):"
     echo "  'Approval recommended' / 'Needs a closer look' -> PASS if it opened no threads and none is open"
     echo "  'Changes recommended'                          -> never PASS: settle it, then re-request"
+    echo "  no recognised headline (VERDICT=none)          -> never PASS: read the body above and judge it"
 
-    thread_count=$(count_copilot_threads)
     echo ""
     echo "UNRESOLVED_THREADS=${thread_count}"
 
@@ -627,9 +664,16 @@ report_terminal() {
     # review whose threads were reply-resolved, or whose verdict is "Changes
     # recommended", was not clean, and only a NEWER review of the head can be. Every
     # `unknown` is NOT a zero or a pass — an unread fact cannot certify a clean PR, so
-    # each fails closed exactly as the head re-confirmation does.
+    # each fails closed exactly as the head re-confirmation does. Only `approval` and
+    # `closer-look` reach TERMINAL_PASS; any other verdict falls to the last branch.
     local rerun="then re-request: after a push, re-run as usual; on an unchanged head, re-run with COPILOT_AFTER_REVIEW_ID=${review_id}."
-    if [[ "$thread_count" == "unknown" ]]; then
+    if (( newest_ok == 0 )); then
+        echo ""
+        echo "Could not re-confirm that review ${review_id} is still the newest Copilot review of"
+        echo "${reviewed_sha:0:7} (the re-read failed, ran out of budget, or kept moving)."
+        echo "Failing closed: re-run the waiter to judge the newest review."
+        finish TERMINAL_FAIL
+    elif [[ "$thread_count" == "unknown" ]]; then
         echo ""
         echo "The unresolved-thread read FAILED, so this script cannot confirm the PR is clean."
         echo "Failing closed: verify the threads yourself before any merge gate."
@@ -648,8 +692,14 @@ report_terminal() {
         echo "Review ${review_id} was not clean (opened ${opened} thread(s), verdict: ${verdict})."
         echo "Settle its findings, ${rerun}"
         finish TERMINAL_FAIL
-    else
+    elif [[ "$verdict" == "approval" || "$verdict" == "closer-look" ]]; then
         finish TERMINAL_PASS
+    else
+        echo ""
+        echo "Review ${review_id} has no recognised verdict headline (VERDICT=${verdict}), so this"
+        echo "script cannot call it clean. Read the body printed above and judge it as the"
+        echo "verdict (copilot.md Step 2b); if it is not clean, settle it, ${rerun}"
+        finish TERMINAL_FAIL
     fi
 }
 

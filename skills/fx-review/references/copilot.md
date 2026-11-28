@@ -35,6 +35,7 @@ read, and it decides whether there is any work to do at all:
 | **Approval recommended** | **PASS** — provided there are no non-suppressed comments |
 | **Needs a closer look** | **PASS** — provided there are no non-suppressed comments. It is a request for human attention on a large or subtle change, not a finding. Do not treat it as one, do not manufacture work to answer it, and do not loop |
 | **Changes recommended** | **Never passes** — triage its comments per `fx-review`, fix what blocks, reply-and-resolve the rest, then re-request until a newer review of the head comes back clean (Step 5) |
+| None of the above | **Not a pass on its own** — the waiter fails closed (`VERDICT=none`); read the body and judge it as the verdict (Step 2b) |
 
 "Non-suppressed comments" means review threads Copilot actually opened. Those are
 the findings. A **pass** verdict on its own is never a finding; **Changes
@@ -217,8 +218,8 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | The newest review of the current head is clean — it opened no threads, its verdict is not **Changes recommended**, and no Copilot thread is open → **Step 2b**, then Step 4 to confirm. |
-| `TERMINAL_FAIL` | 1 | The newest review of the current head is not clean — threads open or opened, verdict **Changes recommended**, or a count or verdict that could not be read → **Step 2b**, then Step 3; with `UNRESOLVED_THREADS=0` and `VERDICT=changes` there is nothing for Step 3 to settle, so triage the body (Step 2b) and go to **Step 5** to re-request. Settled for that review — do not re-run on it for a better answer. Where the count could not be read, Step 3's paginated read is the check; if it fails too, after one retry, hand back "Copilot threads unreadable on head `<sha>`" — never a zero, never another wait. |
+| `TERMINAL_PASS` | 0 | The newest review of the current head is clean — it opened no threads, its verdict is **Approval recommended** or **Needs a closer look**, and no Copilot thread is open → **Step 2b**, then Step 4 to confirm. |
+| `TERMINAL_FAIL` | 1 | The newest review of the current head is not clean — threads open or opened, verdict **Changes recommended**, no recognised headline (`VERDICT=none`), or a count, verdict or newest review id that could not be read → **Step 2b**, then Step 3; with `UNRESOLVED_THREADS=0` and `VERDICT=changes` (or `none` judged not clean) there is nothing for Step 3 to settle, so triage the body (Step 2b) and go to **Step 5** to re-request. Settled for that review — do not re-run on it for a better answer. Where the count could not be read, Step 3's paginated read is the check; if it fails too, after one retry, hand back "Copilot threads unreadable on head `<sha>`" — never a zero, never another wait. |
 | `PENDING` | 2 | No review of the current head arrived within 900 s. **Not a failure and not a clean result.** Re-running is safe. If it still has not arrived, STOP and report — a hand-back to the user, never Step 3: "Copilot review has not arrived for PR #N head `<sha>`. Cannot merge without it." **Never** record this as "no findings". |
 | `NOT_CONFIGURED` | 3 | **Never returned by this script.** Whether Copilot is "configured" has no answerable form — `requested_reviewers` does not work at all (**D1/D3**). Do not branch on it, and do not reinstate any "request again, then re-run" recovery keyed to it. |
 | `ERROR` | 4 | Bad arguments, `gh` too old, PR head unresolvable → report to the user — a hand-back, never Step 3. The wait never started. |
@@ -228,7 +229,7 @@ than branching on STATUS alone:
 
 - `REVIEWED_COMMIT_ID=<sha>` and `PR_HEAD_SHA=<sha>` — **verify they match yourself**. This is the one line that genuinely gates: a review of a superseded commit is not coverage.
 - `REVIEW_ID=<id>` — the newest Copilot review of the head, the one the gate judges. It is the baseline Step 5 passes back as `COPILOT_AFTER_REVIEW_ID` when that review was not clean.
-- `VERDICT=approval|closer-look|changes|none|unknown` — that review's headline. `none` means the body was fetched and carries no recognised headline, and passes; `unknown` means the fetch **failed**, and fails closed.
+- `VERDICT=approval|closer-look|changes|none|unknown` — that review's headline. Only `approval` and `closer-look` pass. `none` means the body was fetched and carries no recognised headline: it fails closed, so read the printed body and judge it as the verdict (Step 2b). `unknown` means the fetch **failed**, and fails closed.
 - `OPENED_THREADS=<n|unknown>` — threads that review opened, resolved or not. Above 0 is not clean even once every thread is resolved; `unknown` fails closed.
 - `UNRESOLVED_THREADS=<n|unknown>` — `unknown` means the read **failed**, not that there are none. The script fails closed on it and reports `TERMINAL_FAIL`; verify the threads yourself.
 - `SUPPRESSED_COMMENTS=1|0|unknown` — **informational only** (**D4**). `1` means a block is present, `0` means the fetch succeeded and found none, `unknown` means the fetch failed so the script cannot say. None of the three blocks the gate. Do not open the block as a matter of routine, and do not re-run the waiter merely to turn `unknown` into a number.
@@ -245,6 +246,9 @@ threads:
   reply to.
 - **Changes recommended**, or any headline accompanied by threads → go to Step 3
   and handle the threads normally, then Step 5.
+- **No recognised headline** (`VERDICT=none`) → the script fails closed. Read the
+  body and judge it as the verdict: clean only if it says so in substance and
+  opened no threads; otherwise handle it as **Changes recommended**.
 - **Changes recommended with zero threads** → its body is the finding. Triage
   what it recommends against the Scope Brief like any other finding (`fx-review`
   Steps 1–2), fix what blocks, then go to **Step 5** and re-request. Step 3 has no
@@ -406,8 +410,8 @@ else
 fi
 ```
 
-It passes only with `OPENED=0` and `VERDICT` other than `changes`. `NOT covered`
-fails condition (1): go to Step 1.
+It passes only with `OPENED=0` and `VERDICT` `approval` or `closer-look`; judge
+`none` from the body (Step 2b). `NOT covered` fails condition (1): go to Step 1.
 
 ### Step 5: Re-request Until a Review Comes Back Clean
 
