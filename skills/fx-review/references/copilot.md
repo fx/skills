@@ -16,12 +16,12 @@ Request, wait for, and resolve GitHub Copilot's PR review on a pull request.
 
 **A Copilot review must be REQUESTED. Do not assume one will appear.** Some repos have a ruleset that auto-requests a review when a PR opens, which makes the first review look automatic — but that is a per-repo setting you cannot count on, and it is **not** the same as re-reviewing later pushes.
 
-**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit.
+**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit. **A re-request must produce a NEW review.** On an unchanged head the review already there satisfies a plain re-run at once, so pass the waiter `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` (Step 5).
 
 - **A review of an earlier commit is NOT coverage for the current one.** Coverage is per-head-SHA. `wait-for-copilot-review.sh` enforces this: it only accepts a review whose `commit_id` equals the PR's current `headRefOid`, and it keeps waiting (then reports `STATUS=PENDING`) when the newest review is for an older commit.
 - **"No new feedback appeared" is NOT evidence that code is clean.** Only a *received* review whose `commit_id` equals the head SHA is evidence. Note the converse trap too: because the request API is inert (**D1**), you can never confirm a review "was requested" — so *never* gate your conclusion on that question, and never conclude "not requested, therefore nothing to wait for". Wait for the review itself. This is the single most common way this gate gets falsely reported as passed.
 - Copilot review is **completely independent of CI**. They are separate systems. CI passing has NOTHING to do with Copilot.
-- You MUST NOT merge ANY PR until Copilot has reviewed **the commit you intend to merge** and all feedback is resolved.
+- You MUST NOT merge ANY PR until Copilot's **newest** review of **the commit you intend to merge** is clean and all feedback is resolved.
 - No exceptions — not for "first PRs", not for "small PRs", not because "CI isn't set up yet", not because "nothing is configured yet".
 - **NEVER hand-roll `gh api repos/.../reviews` or a GraphQL polling loop to check Copilot status.** Use the script provided by this skill. Hand-rolled loops reliably get two things wrong: they accept a review belonging to a superseded commit, and they re-derive the broken `requested_reviewers` readiness check (**D1/D3**).
 
@@ -34,10 +34,13 @@ read, and it decides whether there is any work to do at all:
 |---|---|
 | **Approval recommended** | **PASS** — provided there are no non-suppressed comments |
 | **Needs a closer look** | **PASS** — provided there are no non-suppressed comments. It is a request for human attention on a large or subtle change, not a finding. Do not treat it as one, do not manufacture work to answer it, and do not loop |
-| **Changes recommended** | **Handle normally** — triage its comments per `fx-review`, fix what blocks, reply-and-resolve the rest |
+| **Changes recommended** | **Never passes** — triage its comments per `fx-review`, fix what blocks, reply-and-resolve the rest, then re-request until a newer review of the head comes back clean (Step 5) |
+| None of the above | **Not a pass on its own** — the waiter fails closed (`VERDICT=none`); read the body and judge it as the verdict (Step 2b) |
 
 "Non-suppressed comments" means review threads Copilot actually opened. Those are
-the findings. A verdict headline on its own is never a finding.
+the findings. A **pass** verdict on its own is never a finding; **Changes
+recommended** is never a pass, because settling its feedback is not the same as
+Copilot agreeing it is settled — only a newer review of the head says that.
 
 **Suppressed comments are ignored by default.** A review body may carry a
 `<details><summary>Suppressed comments (N)</summary>` block. Copilot suppressed
@@ -133,7 +136,9 @@ it. Copilot's `[nitpick]` prefix is an input to that judgment, never a verdict.
 produces a fresh commit for it to comment on. Push fixes for blocking findings;
 reply-and-resolve the rest without a commit. The one exception is the review-rules
 entry for a misread convention (`fx-review` Step 6) — required work, and its
-commit is expected.
+commit is expected. Reply-only settling saves the commit, not the re-review: any
+review that was not clean (Step 2b) costs one re-request either way
+(Step 5).
 
 **A half-closed class costs a wait cycle per sibling.** The class sweep in
 `fx-review` Step 4 pays for itself more here than anywhere else: closing a
@@ -143,6 +148,7 @@ class halfway spends a full Copilot wait to be told about the other half.
 
 - After creating a PR (SDLC Step 6.3)
 - **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped.
+- After settling any Copilot review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (Step 2b) — push or not
 - Before merging any PR (team coordinator merge gate), against the head commit being merged
 
 ## Parallel With Other Reviewers
@@ -212,8 +218,8 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | A review covers the current head and no Copilot thread is open → **Step 2b**, then Step 4 to confirm. |
-| `TERMINAL_FAIL` | 1 | A review covers the current head and threads remain open (or the count could not be read) → **Step 2b**, then Step 3. Settled — do not re-run for a better answer. Where the count could not be read, Step 3's paginated read is the check; if it fails too, after one retry, hand back "Copilot threads unreadable on head `<sha>`" — never a zero, never another wait. |
+| `TERMINAL_PASS` | 0 | The newest review of the current head is clean — it opened no threads, its verdict is **Approval recommended** or **Needs a closer look**, and no Copilot thread is open → **Step 2b**, then Step 4 to confirm. |
+| `TERMINAL_FAIL` | 1 | The newest review of the current head is not clean — threads open or opened, verdict **Changes recommended**, no recognised headline (`VERDICT=none`), or a count, verdict or newest review id that could not be read; or the head moved, or could not be re-read, after the review was judged (re-run for the new head) → **Step 2b**, then Step 3; with `UNRESOLVED_THREADS=0` and `VERDICT=changes` (or `none` judged not clean) there is nothing for Step 3 to settle, so triage the body (Step 2b) and go to **Step 5** to re-request. Settled for that review — do not re-run on it for a better answer. Where the count could not be read, Step 3's paginated read is the check; if it fails too, after one retry, hand back "Copilot threads unreadable on head `<sha>`" — never a zero, never another wait. |
 | `PENDING` | 2 | No review of the current head arrived within 900 s. **Not a failure and not a clean result.** Re-running is safe. If it still has not arrived, STOP and report — a hand-back to the user, never Step 3: "Copilot review has not arrived for PR #N head `<sha>`. Cannot merge without it." **Never** record this as "no findings". |
 | `NOT_CONFIGURED` | 3 | **Never returned by this script.** Whether Copilot is "configured" has no answerable form — `requested_reviewers` does not work at all (**D1/D3**). Do not branch on it, and do not reinstate any "request again, then re-run" recovery keyed to it. |
 | `ERROR` | 4 | Bad arguments, `gh` too old, PR head unresolvable → report to the user — a hand-back, never Step 3. The wait never started. |
@@ -222,23 +228,32 @@ On a settled review the script also prints machine-readable lines; read them rat
 than branching on STATUS alone:
 
 - `REVIEWED_COMMIT_ID=<sha>` and `PR_HEAD_SHA=<sha>` — **verify they match yourself**. This is the one line that genuinely gates: a review of a superseded commit is not coverage.
+- `REVIEW_ID=<id>` — the newest Copilot review of the head, the one the gate judges. It is the baseline Step 5 passes back as `COPILOT_AFTER_REVIEW_ID` when that review was not clean.
+- `VERDICT=approval|closer-look|changes|none|unknown` — that review's headline. Only `approval` and `closer-look` pass. `none` means the body was fetched and carries no recognised headline: it fails closed, so read the printed body and judge it as the verdict (Step 2b). `unknown` means the fetch **failed**, and fails closed.
+- `OPENED_THREADS=<n|unknown>` — threads that review opened, resolved or not. Above 0 is not clean even once every thread is resolved; `unknown` fails closed.
 - `UNRESOLVED_THREADS=<n|unknown>` — `unknown` means the read **failed**, not that there are none. The script fails closed on it and reports `TERMINAL_FAIL`; verify the threads yourself.
 - `SUPPRESSED_COMMENTS=1|0|unknown` — **informational only** (**D4**). `1` means a block is present, `0` means the fetch succeeded and found none, `unknown` means the fetch failed so the script cannot say. None of the three blocks the gate. Do not open the block as a matter of routine, and do not re-run the waiter merely to turn `unknown` into a number.
-- The review body is printed too. **Read its verdict headline** and note whether Copilot opened any threads — that pair is what decides the outcome (see **Reading Copilot's Verdict**). STATUS reflects the mechanical thread gate only.
+- The review bodies are printed too. **Read the newest one's verdict headline** and note whether Copilot opened any threads — that pair is what decides the outcome (see **Reading Copilot's Verdict**), and STATUS reflects both.
 
 ### Step 2b: Read the Verdict, Not the Suppressed Block
 
 The waiter prints every review body for the reviewed commit. Read the **verdict
-headline** and check whether Copilot opened any review threads:
+headline** of the newest one (`REVIEW_ID`) and check whether it opened any review
+threads:
 
 - **Approval recommended** or **Needs a closer look**, with no threads → the gate
-  is passed. Go to Step 4 and confirm the thread count is zero. There is nothing
-  to fix and nothing to reply to.
+  is passed. Go to Step 4 and confirm it. There is nothing to fix and nothing to
+  reply to.
 - **Changes recommended**, or any headline accompanied by threads → go to Step 3
-  and handle the threads normally. **Changes recommended with zero threads** has
-  nothing to work through — the threads are the findings — so Step 3 settles
-  nothing and Step 4 passes it on conditions 1–2; do not re-run for a thread that
-  was never opened.
+  and handle the threads normally, then Step 5.
+- **No recognised headline** (`VERDICT=none`) → the script fails closed. Read the
+  body and judge it as the verdict: clean only if it says so in substance and
+  opened no threads; otherwise it is not clean — handle it as **Changes
+  recommended**: settle it, then re-request (Step 5).
+- **Changes recommended with zero threads** → its body is the finding. Triage
+  what it recommends against the Scope Brief like any other finding (`fx-review`
+  Steps 1–2), fix what blocks, then go to **Step 5** and re-request. Step 3 has no
+  thread to settle for it.
 
 **Do not open the suppressed-comments block as a matter of routine** (**D4**).
 `SUPPRESSED_COMMENTS=1` is context, not an instruction; it holds nothing open. Act
@@ -261,10 +276,11 @@ gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
   || echo "READ FAILED: reviews — not evidence"
 ```
 
-**Do not narrow that to `| last`.** Two Copilot reviews of a single commit are
-routine — the waiter nudges on every head move and this skill re-runs it up to 3
-times — and the newest is not necessarily the one carrying the verdict you are
-reading. Take all bodies for the commit.
+**Do not narrow that to `| last` here.** Two Copilot reviews of a single commit are
+routine — the waiter nudges on every head move, and Step 5 re-requests on an
+unchanged head — and an older body of the same commit is still context for what
+the newest one says. But only context: the gate reads the **newest** review
+(`REVIEW_ID`) alone, and an older review's verdict neither passes nor fails it.
 
 ### Step 3: Resolve Feedback
 
@@ -296,7 +312,7 @@ unresolved Copilot thread on the head, triages each one you did not dispose of,
 and replies to and resolves every Copilot thread. Under a coordinator it returns
 the blocking set unfixed for the coordinator's one batched fix; run standalone,
 it fixes the blocking set once and pushes once. **It settles only Copilot's
-threads, runs one round, and never nudges, waits or re-requests** (its § One round) — Steps 4–5 below are the loop, and the re-request its report names after a push is this skill's Step 5. CodeRabbit's
+threads, runs one round, and never nudges, waits or re-requests** (its § One round) — Steps 4–5 below are the loop, and the re-request its report names — after a push, or after settling a review that was not clean without one — is this skill's Step 5. CodeRabbit's
 threads are `references/coderabbit.md`'s.
 
 ### Step 4: Confirm Resolution
@@ -341,7 +357,7 @@ the response to a count throws away the `pageInfo` `--paginate` needs to reach p
 
 ```bash
 jq '[.[] | select(.isResolved == false
-       and .comments.nodes[0].author.login == "copilot-pull-request-reviewer")]
+       and (.comments.nodes[0].author.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")))]
     | length' <<< "$ALL_THREADS"
 ```
 
@@ -350,51 +366,117 @@ total across pages exactly as a per-page `group_by` would. And a `0` from a
 truncated read is indistinguishable from a genuine `0`: it passes condition (2)
 below with unresolved Copilot threads still open.
 
-The gate is passed when **both** hold:
+The gate is passed when **all three** hold:
 
 1. A Copilot review exists whose `commit_id` equals the PR's current `headRefOid`.
 2. Zero unresolved Copilot threads remain.
+3. The **newest** Copilot review of the head opened 0 threads and is
+   **Approval recommended** or **Needs a closer look** — an unrecognised headline
+   (`VERDICT=none`) only once its body is judged clean (Step 2b).
 
 A zero thread count on its own is not enough — condition (1) is what makes it mean
 anything, because zero threads on a superseded commit says nothing about the code
-being merged. If the count is > 0, re-invoke `resolve-pr-feedback` with `sources: copilot`. The verdict
-headline does not add a third condition: **Needs a closer look** with zero threads
-passes exactly as **Approval recommended** with zero threads does.
+being merged. And condition (3) is what makes the review mean anything: resolving
+a review's threads by reply drives (2) to zero without Copilot ever coming back
+clean, which is exactly how a PR converged on a review that still recommended
+changes. If the count is > 0, re-invoke `resolve-pr-feedback` with `sources: copilot`; if (3) fails, go to
+Step 5. **Needs a closer look** with zero threads still passes exactly as
+**Approval recommended** with zero threads does.
 
-### Step 5: If Fixes Were Pushed, Start Over
-
-Resolving feedback usually means pushing commits. Those commits are **unreviewed**, and Copilot will not look at them by itself.
-
-**If the head SHA changed** since the review in Step 2, go back to **Step 1** —
-nudge, wait (Step 2), read the verdict (Step 2b), resolve. The loop, its bound and
-its escalation triggers are `fx-review` Step 7; every iteration here costs a
-full Copilot wait cycle, so fix causes rather than instances.
-
-**If it did not change, do not restart.** Resolving an immaterial thread by reply
-creates no commit, so the head has not moved and a review of it already exists —
-nudging again spends a wait cycle to re-read code nobody changed. **Only a push
-restarts this loop**, which is why only blocking findings should produce one.
-
-Convergence here adds one Copilot-specific condition to the ledger test: every
-thread resolved **on a reviewed head**. A verdict of **Needs a closer look** does
-not extend the loop, and neither does a suppressed block — treating either as
-unfinished business is how this gate turns into an endless cycle over wording nits
-that Copilot had already declined to raise as threads.
+Check (3) — the newest review **of the head** (selected by `commit_id` first, so a
+delayed review of an older commit with a higher id cannot mask it), its verdict
+and the threads it opened. A failed read is `UNKNOWN`, never a pass:
 
 ```bash
-# The gate is only passed when the newest Copilot review covers the current head.
+set -o pipefail   # a failed gh read must fail the pipeline, never print a clean result
+if HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq '.headRefOid') && [[ -n "$HEAD_SHA" ]] \
+   && REVIEW_ID=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews" \
+      | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+               | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))
+               | select(.commit_id == $head)] | max_by(.id) // empty | .id') \
+   && [[ -z "$REVIEW_ID" || "$REVIEW_ID" =~ ^[0-9]+$ ]]; then
+  if [[ -z "$REVIEW_ID" ]]; then
+    echo "NOT covered — no Copilot review of head $HEAD_SHA"
+  elif BODY=$(gh api "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews/${REVIEW_ID}" --jq '.body // ""') \
+     && OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/comments" \
+        | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array" and all(.[]; type == "object" and (.id | type) == "number")) then . else error("not an array of pages") end
+          | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
+     && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
+    HEADLINE=$(grep -m1 -iE '^#{1,6} .*(approval recommended|needs a closer look|changes recommended)' <<< "$BODY" | tr '[:upper:]' '[:lower:]' || true)
+    case "$HEADLINE" in
+      *"approval recommended"*) VERDICT=approval ;; *"needs a closer look"*) VERDICT=closer-look ;;
+      *"changes recommended"*)  VERDICT=changes ;;  *) VERDICT=none ;;
+    esac
+    echo "REVIEW_ID=$REVIEW_ID HEAD=$HEAD_SHA VERDICT=$VERDICT OPENED=$OPENED"
+  else
+    echo "UNKNOWN — a read failed or was malformed; not evidence either way"
+  fi
+else
+  echo "UNKNOWN — a read failed or was malformed; not evidence either way"
+fi
+```
+
+It passes only with `OPENED=0` and `VERDICT` `approval` or `closer-look`; judge
+`none` from the body (Step 2b). `NOT covered` fails condition (1): go to Step 1.
+
+### Step 5: Re-request Until a Review Comes Back Clean
+
+Settling a review — by a pushed fix or by reply alone — is not Copilot agreeing it
+is settled. Only a **newer** review of the head says that, so restart from
+**Step 1** (nudge, wait in Step 2, read the verdict in Step 2b, resolve) whenever
+either holds:
+
+- **The head SHA changed** since the review in Step 2. Those commits are
+  **unreviewed**, and Copilot will not look at them by itself. Run the waiter as
+  usual; it re-scopes to the new head, so no baseline is needed.
+- **The newest review of the head was not clean** — it opened threads, was
+  **Changes recommended**, or had an unrecognised headline not judged clean
+  (Step 2b) — and you settled it without a push. Run the waiter with
+  `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` from that review: a plain re-run is
+  satisfied at once by the review already on the head and re-reads nothing.
+
+```bash
+COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \
+  bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh <PR_NUMBER> \
+  > [AGENT_DIR]/team/waits/copilot-<PR_NUMBER>.log 2>&1
+```
+
+**Stop only when the newest review of the head is clean** (Step 4, all three
+conditions). The loop, its bound and its escalation triggers — including the same
+disagreement in successive passes — are `fx-review` Step 7; every iteration here
+costs a full Copilot wait cycle, so fix causes rather than instances. `PENDING`
+twice on an unchanged head means the API nudge is not reaching Copilot: hand back
+to the user to press the re-request button in the PR's Reviewers panel (`github`
+§ Request Copilot to Review a PR), then re-run with the same baseline.
+
+Convergence here adds one Copilot-specific condition to the ledger test: every
+thread resolved **on a reviewed head**, and that head's newest review clean. A
+verdict of **Needs a closer look** does not extend the loop, and neither does a
+suppressed block — treating either as unfinished business is how this gate turns
+into an endless cycle over wording nits that Copilot had already declined to raise
+as threads.
+
+```bash
+# The gate is only passed when a Copilot review covers the current head; its newest one is judged.
 PR_NUMBER=$(gh pr view --json number --jq '.number')          # or set it explicitly: PR_NUMBER=123
 REPO_NWO=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
 HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
 set -o pipefail   # a failed gh read must fail the pipeline, never print an empty "none found"
-# Every page, then `last`: --jq would take the last review of each page.
-if REVIEWED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | .commit_id] | last // empty'); then
+# Every page, then the newest review OF THE HEAD by id: --jq would pick per page, and
+# a delayed review of an older commit can carry a higher id than the head's.
+if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
+    | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+      | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
+      | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
+      | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
+         elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
+      | "\(.id) \(.commit_id) \($v)"'); then
+  read -r REVIEW_ID REVIEWED VERDICT <<< "$NEWEST"
   [[ -n "$REVIEWED" && "$REVIEWED" == "$HEAD_SHA" ]] \
-    && echo "covered: $HEAD_SHA" \
-    || echo "NOT covered — head=$HEAD_SHA reviewed=${REVIEWED:-none}"
+    && echo "covered: $HEAD_SHA REVIEW_ID=$REVIEW_ID VERDICT=$VERDICT" \
+    || echo "NOT covered — head=$HEAD_SHA reviewed=${REVIEWED:-none} REVIEW_ID=${REVIEW_ID:-none} VERDICT=${VERDICT:-none}"
 else
-  echo "UNKNOWN — the reviews read failed; not evidence either way"   # never read as NOT covered
+  echo "UNKNOWN — the reviews read failed or was malformed; not evidence either way"   # never read as NOT covered
 fi
 ```
 
@@ -402,9 +484,9 @@ fi
 
 This skill is complete when ALL of:
 - ✅ Copilot review has been received (script exited 0) **for the current head commit** — `REVIEWED_COMMIT_ID` equals `PR_HEAD_SHA`, checked by you, not for an earlier commit
-- ✅ Its verdict headline was read: **Approval recommended** and **Needs a closer look** both pass with no open threads; **Changes recommended** was worked through
+- ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look** (an unrecognised headline only once judged clean per Step 2b), never **Changes recommended**
 - ✅ All Copilot threads resolved (0 unresolved, **filtered to the Copilot login**)
-- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push, so they owe no further pass
+- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push, but the review that raised them still owes a re-request (Step 5)
 
 A suppressed-comments block does **not** appear in that list, in any state
 (**D4**). It is not a criterion, and neither `SUPPRESSED_COMMENTS=1` nor `unknown`

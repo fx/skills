@@ -92,13 +92,27 @@ REPO_NWO=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
 HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
 
 set -o pipefail   # a failed read must not look like "no review"
-if REVIEWED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | .commit_id] | last // empty'); then
-  [[ -n "$REVIEWED" && "$REVIEWED" == "$HEAD_SHA" ]] \
-    && echo "COPILOT_COVERAGE=covered head=$HEAD_SHA" \
-    || echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
+if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
+    | jq -r --arg head "$HEAD_SHA" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+      | [.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
+      | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
+      | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
+         elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
+      | "\(.id) \(.commit_id) \($v)"'); then
+  read -r REVIEW_ID REVIEWED VERDICT <<< "$NEWEST"
+  if [[ -z "$REVIEWED" || "$REVIEWED" != "$HEAD_SHA" ]]; then
+    echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
+  # Threads that review opened, resolved or not: a reply-resolved review still opened them.
+  elif OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments" \
+      | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array" and all(.[]; type == "object" and (.id | type) == "number")) then . else error("not an array of pages") end
+        | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
+      && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
+    echo "COPILOT_COVERAGE=covered head=$HEAD_SHA review=$REVIEW_ID verdict=$VERDICT opened=$OPENED"
+  else
+    echo "COPILOT_COVERAGE=unknown (the opened-thread read failed or was malformed)"
+  fi
 else
-  echo "COPILOT_COVERAGE=unknown (the reviews read failed)"
+  echo "COPILOT_COVERAGE=unknown (the reviews read failed or was malformed)"
 fi
 ```
 
@@ -111,9 +125,18 @@ whether a request happened is not a determinable fact (`fx-review` → `referenc
 Branch on the `COPILOT_COVERAGE=` line: `unknown` is a failed read — retry once,
 then hand it back — never `not-covered`. Report Copilot as exactly one:
 
-- **`clean on head <sha>`** — covered, and zero unresolved Copilot threads. A
-  *Needs a closer look* verdict with zero open threads is clean, and a suppressed
+- **`clean on head <sha>`** — covered, zero unresolved Copilot threads, and the
+  newest head review has `opened=0` and is *Approval recommended* or *Needs a
+  closer look* (`verdict` above; `none` only once its body is judged clean per
+  `fx-review` → `references/copilot.md` Step 2b). A
+  *Needs a closer look* verdict with zero threads is clean, and a suppressed
   block never makes it otherwise.
+- **`settled, re-review due on <sha> after review <id>`** — covered, but that
+  newest review opened threads (`opened` > 0), was *Changes recommended*, or had no recognised
+  headline not judged clean (Step 2b), and this round
+  settled it without a push. Settling is not Copilot agreeing: next action
+  "re-request Copilot on `<sha>` after review `<id>`" (`fx-review` →
+  `references/copilot.md` Step 5).
 - **Threads settled, re-review due** — this round pushed `<sha>`. Copilot does not
   re-review a push on its own: next action "request and wait for Copilot on
   `<sha>`" (`fx-review` → `references/copilot.md` Step 5 → Steps 1–2; `dev` 6.3 per-reviewer step 4).
