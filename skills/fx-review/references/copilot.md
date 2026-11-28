@@ -399,7 +399,7 @@ if HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq '.headRefOid') && [[
     echo "NOT covered — no Copilot review of head $HEAD_SHA"
   elif BODY=$(gh api "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews/${REVIEW_ID}" --jq '.body // ""') \
      && OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/comments" \
-        | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+        | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array" and all(.[]; type == "object" and (.id | type) == "number")) then . else error("not an array of pages") end
           | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
      && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
     HEADLINE=$(grep -m1 -iE '^#{1,6} .*(approval recommended|needs a closer look|changes recommended)' <<< "$BODY" | tr '[:upper:]' '[:lower:]' || true)

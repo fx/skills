@@ -104,7 +104,7 @@ if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/rev
     echo "COPILOT_COVERAGE=not-covered head=$HEAD_SHA reviewed=${REVIEWED:-none}"
   # Threads that review opened, resolved or not: a reply-resolved review still opened them.
   elif OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/comments" \
-      | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array") then . else error("not an array of pages") end
+      | jq -e --argjson id "$REVIEW_ID" 'if type == "array" and length > 0 and all(.[]; type == "array" and all(.[]; type == "object" and (.id | type) == "number")) then . else error("not an array of pages") end
         | [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length') \
       && [[ "$OPENED" =~ ^[0-9]+$ ]]; then
     echo "COPILOT_COVERAGE=covered head=$HEAD_SHA review=$REVIEW_ID verdict=$VERDICT opened=$OPENED"

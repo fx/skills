@@ -395,8 +395,7 @@ current_head_sha() {
 # the AFTER_REVIEW_ID baseline: that review is the one the gate judges, because a
 # re-request on an unchanged head adds a second review of the same commit and only
 # the newer one says whether the settled feedback came back clean. Every page is
-# read — `--jq` runs per page, which is sound here because it emits one line per
-# matching review and the maximum is taken over all of them afterwards.
+# read and shape-checked by read_reviews, and the maximum is taken over all of them.
 #
 # RETURNS NON-ZERO WHEN THE READ FAILED, and empty-with-zero when the read
 # succeeded and found nothing. Those are different facts that look identical on
@@ -407,17 +406,40 @@ current_head_sha() {
 # The optional second argument names the cap: `wait_cap` while waiting (default),
 # `diag_cap` for the re-read report_terminal takes after the wait is over.
 check_review_submitted() {
-    local sha="$1" capfn="${2:-wait_cap}" cap rc=0 out
-    cap=$("$capfn")
-    if (( cap <= 0 )); then return 2; fi
-    out=$(timeout "$cap" gh api --paginate "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" --jq \
-        ".[] | select(.user.login | IN(\"${COPILOT_LOGIN}\", \"${COPILOT_LOGIN}[bot]\")) | select(.commit_id == \"${sha}\" and .id > ${AFTER_REVIEW_ID}) | \"\\(.id) \\(.state // \"UNKNOWN\")\"" \
-        2>/dev/null) || rc=$?
-    if (( rc == 124 )); then return 2; fi
-    if (( rc != 0 )); then return 1; fi
+    local sha="$1" capfn="${2:-wait_cap}" rc=0 pages out
+    pages=$(read_reviews "$capfn") || rc=$?
+    if (( rc != 0 )); then return "$rc"; fi
+    out=$(jq -r --arg sha "$sha" --arg login "$COPILOT_LOGIN" --argjson after "$AFTER_REVIEW_ID" \
+        '.[][] | select(.user != null and (.user.login | IN($login, $login + "[bot]")))
+         | select(.commit_id == $sha and .id > $after) | "\(.id) \(.state // "UNKNOWN")"' \
+        <<< "$pages" 2>/dev/null) || return 1
     if [[ -n "$out" ]]; then
         printf '%s\n' "$out" | sort -n -k1,1 | tail -n 1
     fi
+}
+
+# Every page of the PR's reviews, slurped, printed only when EVERY element has the
+# shape the reads above and below rely on: an object with a numeric `id`, a string
+# `commit_id`, and a `user` that is null (a deleted account, never Copilot) or an
+# object with a string `login`. A malformed element is a FAILED read, never "no
+# match": `[{}]` would otherwise filter to nothing and read as "no review yet".
+# Returns 2 when the budget is spent or the call timed out, 1 on any other failure.
+read_reviews() {
+    local capfn="${1:-wait_cap}" cap rc=0 pages
+    cap=$("$capfn")
+    if (( cap <= 0 )); then return 2; fi
+    pages=$(timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
+        2>/dev/null) || rc=$?
+    if (( rc == 124 )); then return 2; fi
+    if (( rc != 0 )); then return 1; fi
+    if ! jq -e 'type == "array" and all(.[]; type == "array" and all(.[];
+            type == "object" and (.id | type) == "number" and (.commit_id | type) == "string"
+            and (.user == null or ((.user | type) == "object" and (.user.login | type) == "string"))))' \
+            <<< "$pages" > /dev/null 2>&1; then
+        echo "  Reviews read returned an unexpected shape." >&2
+        return 1
+    fi
+    printf '%s\n' "$pages"
 }
 
 # The bodies of ALL Copilot reviews of a specific commit, concatenated — printed as
@@ -433,15 +455,13 @@ check_review_submitted() {
 # on whether the output is empty: an empty body is a LEGAL, observed Copilot
 # result, so emptiness cannot distinguish "no findings" from "never fetched".
 review_bodies() {
-    local sha="$1" cap
-    cap=$(diag_cap)
-    if (( cap <= 0 )); then return 1; fi   # tail spent; `timeout 0` would uncap
+    local sha="$1" pages
     # Every page, joined once: `--jq` would run per page, so the judged review's body
-    # could sit on a page it never joins. `--slurp` refuses `--jq`, hence the pipe;
-    # pipefail (set above) keeps a failed `gh` the function's exit status.
-    timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
-        | jq -r --arg sha "$sha" --arg login "$COPILOT_LOGIN" \
-            '[.[][] | select(.user.login | IN($login, $login + "[bot]")) | select(.commit_id == $sha) | .body // ""] | join("\n\n----- (next Copilot review of this same commit) -----\n\n")'
+    # could sit on a page it never joins. A failed or malformed read fails here.
+    pages=$(read_reviews diag_cap) || return 1
+    jq -r --arg sha "$sha" --arg login "$COPILOT_LOGIN" \
+        '[.[][] | select(.user != null and (.user.login | IN($login, $login + "[bot]"))) | select(.commit_id == $sha) | .body // ""] | join("\n\n----- (next Copilot review of this same commit) -----\n\n")' \
+        <<< "$pages"
 }
 
 # The verdict of ONE review — the newest of the head, the one the gate judges — read
@@ -472,7 +492,9 @@ review_verdict() {
 # unresolved count at 0 while the review that opened it was never clean, so this count,
 # not the unresolved one, is what says the newest review found nothing. Every page,
 # slurped and counted once. FAILS CLOSED like count_copilot_threads: a failed page
-# (gh exits non-zero) or a body that is not an array of comment arrays is `unknown`.
+# (gh exits non-zero) or a body that is not an array of comment arrays is `unknown`,
+# and so is any comment that is not an object with a numeric `id`, a numeric-or-null
+# `pull_request_review_id` and a numeric-or-absent `in_reply_to_id`.
 opened_thread_count() {
     local id="$1" cap pages out
     cap=$(diag_cap)
@@ -482,7 +504,10 @@ opened_thread_count() {
         return
     fi
     if ! out=$(jq -er --argjson id "$id" \
-        'if type == "array" and length > 0 and all(.[]; type == "array")
+        'if type == "array" and length > 0 and all(.[]; type == "array" and all(.[];
+                type == "object" and (.id | type) == "number"
+                and ((.pull_request_review_id | type) | IN("number", "null"))
+                and ((.in_reply_to_id | type) | IN("number", "null"))))
          then [.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length
          else error("not an array of comment pages") end' <<< "$pages" 2>/dev/null) \
         || ! [[ "$out" =~ ^[0-9]+$ ]]; then
@@ -509,12 +534,12 @@ opened_thread_count() {
 # `timeout` exiting non-zero lands in the caller's "read failed" branch, which
 # already says the answer is UNKNOWN — the correct thing to say.
 latest_review_commit() {
-    local cap; cap=$(diag_cap)
-    if (( cap <= 0 )); then return 1; fi
+    local pages
     # Every page, newest by id — `--jq` with `last` would pick per page.
-    timeout "$cap" gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews?per_page=100" \
-        | jq -r --arg login "$COPILOT_LOGIN" \
-            '[.[][] | select(.user.login | IN($login, $login + "[bot]"))] | max_by(.id) // empty | .commit_id'
+    pages=$(read_reviews diag_cap) || return 1
+    jq -r --arg login "$COPILOT_LOGIN" \
+        '[.[][] | select(.user != null and (.user.login | IN($login, $login + "[bot]")))] | max_by(.id) // empty | .commit_id' \
+        <<< "$pages"
 }
 
 # Best-effort nudge. See D1: the response is discarded on purpose. Issued because
@@ -540,7 +565,9 @@ request_review_nudge() {
 #
 # FAILS CLOSED per github → references/graphql-patterns.md § Pagination Pattern: a
 # failed call, an `errors` array in any page, a body without the connection on every
-# page, or a flattened node count that differs from totalCount prints `unknown`.
+# page, a node that is not an object with a boolean `isResolved` and a first comment
+# whose author is null (a deleted account, not Copilot) or has a string `login`, or a
+# flattened node count that differs from totalCount prints `unknown`.
 # Any JSON is not a complete read — a partial one would count as a clean zero.
 count_copilot_threads() {
     local owner repo pages result
@@ -578,9 +605,15 @@ count_copilot_threads() {
     fi
     if ! jq -e 'type == "array" and length > 0
             and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
-                     and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number")' \
+                     and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number"
+                     and all(.data.repository.pullRequest.reviewThreads.nodes[];
+                         type == "object" and (.isResolved | type) == "boolean"
+                         and (.comments.nodes | type) == "array" and (.comments.nodes | length) > 0
+                         and (.comments.nodes[0] | type) == "object"
+                         and (.comments.nodes[0].author == null
+                              or (.comments.nodes[0].author.login | type) == "string")))' \
             <<< "$pages" > /dev/null 2>&1; then
-        echo "  Thread read returned no reviewThreads pages." >&2
+        echo "  Thread read returned no reviewThreads pages, or a malformed thread node." >&2
         echo "unknown"
         return
     fi
