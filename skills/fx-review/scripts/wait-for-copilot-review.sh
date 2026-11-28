@@ -666,8 +666,11 @@ if (( head_rc != 0 )) || [[ -z "$head_sha" ]]; then
 fi
 echo "Head commit: ${head_sha:0:7}"
 
-# Immediate check: this commit may already have been reviewed. Passing head_sha as
-# the head is sound here — it came from the read above, which was verified non-empty.
+# Immediate check: this commit may already have been reviewed. A push can land
+# between the head read above and the reviews read below, so a review found here
+# is re-confirmed against a FRESH head read before it is reported, exactly as the
+# poll loop does: otherwise a clean review of the old head would be emitted as
+# REVIEWED_COMMIT_ID == PR_HEAD_SHA while the new head is unreviewed.
 read_rc=0
 submitted=$(check_review_submitted "$head_sha") || read_rc=$?
 if (( read_rc == 2 )); then
@@ -680,7 +683,22 @@ if (( read_rc != 0 )); then
     finish ERROR
 fi
 if [[ -n "$submitted" ]]; then
-    report_terminal "$head_sha" "${submitted%% *}" "${submitted#* }" "$head_sha"
+    confirm_rc=0
+    confirm_head=$(current_head_sha) || confirm_rc=$?
+    if (( confirm_rc == 2 )); then
+        echo "Budget expired before the head could be re-confirmed — nothing was observed."
+        finish PENDING
+    fi
+    if (( confirm_rc != 0 )) || [[ -z "$confirm_head" ]]; then
+        # Fails closed: an unconfirmed match is not reported; the poll loop retries.
+        echo "Found a review of ${head_sha:0:7} but the head re-read FAILED, so the match is"
+        echo "unconfirmed. Not declaring success on an unverifiable head; waiting."
+    elif [[ "$confirm_head" == "$head_sha" ]]; then
+        report_terminal "$head_sha" "${submitted%% *}" "${submitted#* }" "$confirm_head"
+    else
+        echo "Found a review of ${head_sha:0:7} but head is now ${confirm_head:0:7}; waiting for the new head"
+        head_sha="$confirm_head"
+    fi
 fi
 
 # Not reviewed yet. Nudge, then wait. Note there is deliberately NO "is it

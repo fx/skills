@@ -93,7 +93,7 @@ HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
 
 set -o pipefail   # a failed read must not look like "no review"
 if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))] | max_by(.id) // empty
+    | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
       | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
       | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
          elif ($h | test("changes recommended")) then "changes" else "none" end) as $v

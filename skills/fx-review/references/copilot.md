@@ -377,31 +377,37 @@ changes. If the count is > 0, re-invoke `resolve-pr-feedback` with `sources: cop
 Step 5. **Needs a closer look** with zero threads still passes exactly as
 **Approval recommended** with zero threads does.
 
-Check (3) — the newest review, the head it covers, its verdict and the threads it
-opened. A failed read is `UNKNOWN`, never a pass:
+Check (3) — the newest review **of the head** (selected by `commit_id` first, so a
+delayed review of an older commit with a higher id cannot mask it), its verdict
+and the threads it opened. A failed read is `UNKNOWN`, never a pass:
 
 ```bash
 set -o pipefail   # a failed gh read must fail the pipeline, never print a clean result
-if REV=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews" \
-      | jq -r '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))]
-               | max_by(.id) // empty | "\(.id) \(.commit_id)"') && [[ -n "$REV" ]] \
-   && REVIEW_ID=${REV%% *} && COMMIT=${REV#* } \
-   && BODY=$(gh api "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews/${REVIEW_ID}" --jq '.body // ""') \
-   && OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/comments" \
-      | jq --argjson id "$REVIEW_ID" '[.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length'); then
-  HEADLINE=$(grep -m1 -iE '^#{1,6} .*(approval recommended|needs a closer look|changes recommended)' <<< "$BODY" | tr '[:upper:]' '[:lower:]' || true)
-  case "$HEADLINE" in
-    *"approval recommended"*) VERDICT=approval ;; *"needs a closer look"*) VERDICT=closer-look ;;
-    *"changes recommended"*)  VERDICT=changes ;;  *) VERDICT=none ;;
-  esac
-  echo "REVIEW_ID=$REVIEW_ID COMMIT=$COMMIT VERDICT=$VERDICT OPENED=$OPENED"
+if HEAD_SHA=$(gh pr view <PR_NUMBER> --json headRefOid --jq '.headRefOid') && [[ -n "$HEAD_SHA" ]] \
+   && REVIEW_ID=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews" \
+      | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))
+               | select(.commit_id == $head)] | max_by(.id) // empty | .id'); then
+  if [[ -z "$REVIEW_ID" ]]; then
+    echo "NOT covered — no Copilot review of head $HEAD_SHA"
+  elif BODY=$(gh api "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/reviews/${REVIEW_ID}" --jq '.body // ""') \
+     && OPENED=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/<PR_NUMBER>/comments" \
+        | jq --argjson id "$REVIEW_ID" '[.[][] | select(.pull_request_review_id == $id and .in_reply_to_id == null)] | length'); then
+    HEADLINE=$(grep -m1 -iE '^#{1,6} .*(approval recommended|needs a closer look|changes recommended)' <<< "$BODY" | tr '[:upper:]' '[:lower:]' || true)
+    case "$HEADLINE" in
+      *"approval recommended"*) VERDICT=approval ;; *"needs a closer look"*) VERDICT=closer-look ;;
+      *"changes recommended"*)  VERDICT=changes ;;  *) VERDICT=none ;;
+    esac
+    echo "REVIEW_ID=$REVIEW_ID HEAD=$HEAD_SHA VERDICT=$VERDICT OPENED=$OPENED"
+  else
+    echo "UNKNOWN — a read failed; not evidence either way"
+  fi
 else
-  echo "UNKNOWN — a read failed or there is no Copilot review; not evidence either way"
+  echo "UNKNOWN — a read failed; not evidence either way"
 fi
 ```
 
-It passes only with `COMMIT` equal to the head, `OPENED=0`, and `VERDICT` other
-than `changes`.
+It passes only with `OPENED=0` and `VERDICT` other than `changes`. `NOT covered`
+fails condition (1): go to Step 1.
 
 ### Step 5: Re-request Until a Review Comes Back Clean
 
@@ -440,14 +446,15 @@ into an endless cycle over wording nits that Copilot had already declined to rai
 as threads.
 
 ```bash
-# The gate is only passed when the newest Copilot review covers the current head.
+# The gate is only passed when a Copilot review covers the current head; its newest one is judged.
 PR_NUMBER=$(gh pr view --json number --jq '.number')          # or set it explicitly: PR_NUMBER=123
 REPO_NWO=$(gh repo view --json nameWithOwner --jq '.nameWithOwner')
 HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
 set -o pipefail   # a failed gh read must fail the pipeline, never print an empty "none found"
-# Every page, then the newest by id: --jq would pick per page.
+# Every page, then the newest review OF THE HEAD by id: --jq would pick per page, and
+# a delayed review of an older commit can carry a higher id than the head's.
 if NEWEST=$(gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
-    | jq -r '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]"))] | max_by(.id) // empty
+    | jq -r --arg head "$HEAD_SHA" '[.[][] | select(.user.login | IN("copilot-pull-request-reviewer", "copilot-pull-request-reviewer[bot]")) | select(.commit_id == $head)] | max_by(.id) // empty
       | ((.body // "") | split("\n") | map(select(test("^#{1,6} .*(approval recommended|needs a closer look|changes recommended)"; "i"))) | (first // "") | ascii_downcase) as $h
       | (if ($h | test("approval recommended")) then "approval" elif ($h | test("needs a closer look")) then "closer-look"
          elif ($h | test("changes recommended")) then "changes" else "none" end) as $v
