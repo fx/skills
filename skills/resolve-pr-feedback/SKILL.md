@@ -402,6 +402,7 @@ state as it stands is the answer, and the caller's loop acts on it.
 |---|---|---|
 | This round pushed `<sha>` | "re-request / re-wait on `<sha>`" for every source with head evidence: Copilot nudge and wait, CodeRabbit wait, CI wait | `dev` 6.3 per-reviewer step 4 and Step 7; `fx-review` → `references/copilot.md` Step 5; `fx-review` → `references/coderabbit.md` Step 3 |
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
+| Copilot's newest head review opened threads or was Changes recommended (no push) | "re-request Copilot on `<sha>` after review `<id>`" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
 | CI `configured, no report on head` (checks pending) | "wait on CI for `<sha>`" | `dev` 7.1 |
 | Codecov `configured, no report on head` | after a `TERMINAL_*` CI verdict: "re-run the CI wait once for `<sha>`, then re-invoke with `codecov`"; on a head with no CI (`NOT_CONFIGURED`): the "did not report on head" hand-back at once | `dev` 7.2 |
@@ -412,7 +413,9 @@ the user: what to re-request or re-wait, and on which SHA. No loop follows.
 
 **Zero open threads is not a clean Copilot state unless a Copilot review covers
 the head** (`references/copilot.md` § State on head) — report it as not reviewed
-on this head, with its next action.
+on this head, with its next action. Nor is it clean while the newest head review
+opened threads or was Changes recommended: report that as a re-review due after
+that review.
 
 ## Output Format
 

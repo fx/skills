@@ -397,7 +397,7 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 |---|------|--------------|-----------|
 | 1 | **Required CI checks green** | `gh pr checks <NUMBER>` — every required non-CodeRabbit check must pass | YES |
 | 1b | **Codecov clean (if configured)** | `dev` Step 7.2's `codecov` result for the head: `not configured`, or 0 missing lines in the Codecov comment with `codecov/*` statuses passing — a green `codecov/patch` alone does not pass, and `configured, no report on head` is unmet and goes to the user | YES |
-| 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads | YES |
+| 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads and a clean newest head review (opened no threads, not Changes recommended) | YES |
 | 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking | NO when rate-limited |
 | 3 | **Implementation matches spec/task** | Read the diff and verify against requirements | YES |
 | 4 | **Spec task marked complete** | Per `dev` Step 8.2 — the `[DOC_PATH]` diff check; N/A when `[DOC_PATH]` is `none` | YES |
