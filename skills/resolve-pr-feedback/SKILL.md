@@ -88,7 +88,7 @@ Skill tool: skill="resolve-pr-feedback",
 
 | Reviewer | Author logins — exact, GraphQL / REST | Reference |
 |---|---|---|
-| GitHub Copilot | `copilot-pull-request-reviewer` / `copilot-pull-request-reviewer[bot]` — **never** the bare `Copilot`, which matches nothing | `references/copilot.md` |
+| GitHub Copilot | `copilot-pull-request-reviewer` / `copilot-pull-request-reviewer[bot]` — **never** the bare `Copilot`, which no thread or review carries (`references/copilot.md` § Identify) | `references/copilot.md` |
 | CodeRabbit | `coderabbitai` / `coderabbitai[bot]` | `references/coderabbit.md` |
 | Codecov | `codecov` / `codecov[bot]`, and `codecov-commenter` | `references/codecov.md` |
 
@@ -205,7 +205,7 @@ A source is present on exactly two kinds of signal:
 | copilot | A review by a Copilot login (§ Supported Reviewers) whose `commit_id` equals `HEAD_SHA` |
 | coderabbit | A check run or status named `CodeRabbit` on `HEAD_SHA`, in any state; a review by a CodeRabbit login whose `commit_id` equals `HEAD_SHA`; a comment by a CodeRabbit login that names `HEAD_SHA` |
 | codecov | A status context starting `codecov/` on `HEAD_SHA`; a comment by a Codecov login that names `HEAD_SHA` — `references/codecov.md` § Collect's stale-comment rule decides that, not the comment's presence |
-| ci | A check run on `HEAD_SHA` concluded `failure`, `cancelled`, `timed_out` or `action_required`, or a status is `failure` / `error` — **excluding `codecov/*` and the `CodeRabbit` check**, which their own references own; or the head has no checks at all and `mergeable` is `CONFLICTING` |
+| ci | A check run on `HEAD_SHA` completed with a conclusion other than `success`, `neutral` or `skipped`, or a status is `failure` / `error` — **excluding `codecov/*` and the `CodeRabbit` check**, which their own references own; or the head has no checks at all and `mergeable` is `CONFLICTING` |
 
 **A review or comment about an older commit is not presence.** A source whose
 only signals are head evidence for another commit — a review with another

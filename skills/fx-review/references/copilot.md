@@ -122,6 +122,19 @@ None of the three blocks the gate; `unknown` simply means the script could not
 tell you, which is worth knowing whenever you read output rather than guessing at
 it.
 
+**D6 — nothing revives a Copilot that has stopped reviewing.** On one run Copilot
+posted nothing anywhere in the repository for over seven hours; the cause was an
+exhausted premium-request quota. On that run it showed only as a notice on the PR
+web page — not as a comment, review, timeline event, check run, commit status or
+review request, in REST or GraphQL — and the billing usage endpoint needs the
+`user` scope and reports consumption, not refusal. Every lever below was tried,
+and none produced a review. **Do not try them:** `gh pr edit --add-reviewer
+@copilot`, removing and re-adding the reviewer, closing and reopening the PR,
+GraphQL `requestReviewsByLogin`, or a push made only to retrigger it. The
+requests this skill issues are Steps 1 and 5's and the waiter's nudge (D1);
+beyond them, a review that does not arrive is the `PENDING` hand-back in Step 2,
+never a lever.
+
 ## Triage: the brief cannot reach Copilot
 
 Copilot accepts no prompt, so scope cannot be injected into its review — it will
@@ -220,7 +233,7 @@ on STATUS, not on prose.
 |---|---|---|
 | `TERMINAL_PASS` | 0 | The newest review of the current head is clean — it opened no threads, its verdict is **Approval recommended** or **Needs a closer look**, and no Copilot thread is open → **Step 2b**, then Step 4 to confirm. |
 | `TERMINAL_FAIL` | 1 | The newest review of the current head is not clean — threads open or opened, verdict **Changes recommended**, no recognised headline (`VERDICT=none`), or a count, verdict or newest review id that could not be read; or the head moved, or could not be re-read, after the review was judged (re-run for the new head) → **Step 2b**, then Step 3; with `UNRESOLVED_THREADS=0` and `VERDICT=changes` (or `none` judged not clean) there is nothing for Step 3 to settle, so triage the body (Step 2b) and go to **Step 5** to re-request. Settled for that review — do not re-run on it for a better answer. Where the count could not be read, Step 3's paginated read is the check; if it fails too, after one retry, hand back "Copilot threads unreadable on head `<sha>`" — never a zero, never another wait. |
-| `PENDING` | 2 | No review of the current head arrived within 900 s. **Not a failure and not a clean result.** Re-running is safe. If it still has not arrived, STOP and report — a hand-back to the user, never Step 3: "Copilot review has not arrived for PR #N head `<sha>`. Cannot merge without it." **Never** record this as "no findings". |
+| `PENDING` | 2 | No review of the current head arrived within 900 s. **Not a failure and not a clean result.** Re-running is safe. If it still has not arrived, STOP and report — a hand-back to the user, never Step 3, and never a lever to revive it (**D6**): "Copilot review has not arrived for PR #N head `<sha>`. Cannot merge without it." **Never** record this as "no findings". |
 | `NOT_CONFIGURED` | 3 | **Never returned by this script.** Whether Copilot is "configured" has no answerable form — `requested_reviewers` does not work at all (**D1/D3**). Do not branch on it, and do not reinstate any "request again, then re-run" recovery keyed to it. |
 | `ERROR` | 4 | Bad arguments, `gh` too old, PR head unresolvable → report to the user — a hand-back, never Step 3. The wait never started. |
 
@@ -351,9 +364,9 @@ fail-closed checks before reading the gate off it**
 (`[SKILLS_DIR]/github/references/graphql-patterns.md` § Pagination Pattern, which
 carries the executable version). `gh` walks the cursor and returns an array of
 pages; flatten `nodes` across them into one array. Note there is no `--jq` on that
-call, deliberately — `gh` rejects it under `--slurp`, and a filter that collapses
-the response to a count throws away the `pageInfo` `--paginate` needs to reach page
-2. Count once, over the accumulated set:
+call, deliberately — `gh` refuses `--jq` together with `--slurp`, and without
+`--slurp` it runs `--jq` once per page, so a count there is a count of one page.
+Count once, over the accumulated set:
 
 ```bash
 jq '[.[] | select(.isResolved == false

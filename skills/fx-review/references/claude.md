@@ -31,7 +31,9 @@ silently applying the finding.
 Build it exactly as `references/codex.md` § The prompt IS the Scope Brief
 describes — the same six parts, in the same order, ending with `fx-review` § The
 external-reviewer block (Part 2 every pass; Part 1 above it from pass 2). Write it
-to a file and hand the file to the script. The script prepends a short preamble —
+to `[AGENT_DIR]/team/waits/claude-prompt-<key>.md` — **not** the `codex-prompt-`
+file that section's example writes — with the `<key>` it computes, and hand that
+file to the script (§ Running it). The script prepends a short preamble —
 read-only role, the resolved `<base>...<head>` range, the rules files — and
 nothing else.
 
@@ -40,10 +42,22 @@ start without a non-empty one.
 
 ## Running it
 
+The prompt file and the log are named per branch, with the `<key>` that
+`references/codex.md` § The prompt IS the Scope Brief computes, for the same
+reason: concurrent runs on different branches must not share them.
+
 ```bash
 mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/fx-review/scripts/run-claude-review.sh /tmp/scope-prompt.md \
-  > [AGENT_DIR]/team/waits/claude-review.log 2>&1
+cat > [AGENT_DIR]/team/waits/claude-prompt-<key>.md <<'PROMPT'
+<the scope prompt, built as above>
+PROMPT
+```
+
+```bash
+mkdir -p [AGENT_DIR]/team/waits && \
+bash [SKILLS_DIR]/fx-review/scripts/run-claude-review.sh \
+  [AGENT_DIR]/team/waits/claude-prompt-<key>.md \
+  > [AGENT_DIR]/team/waits/claude-review-<key>.log 2>&1
 ```
 
 **⛔ Run it as a long wait** (`[SKILLS_DIR]/dev/references/host-adapters.md`

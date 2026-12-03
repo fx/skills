@@ -192,7 +192,7 @@ diag_cap() {
 gh_version=$(gh --version | head -1 | grep -oP '\d+\.\d+\.\d+' || echo "0.0.0")
 if ! printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1 | grep -q "^${MIN_GH_VERSION}$"; then
     echo "Error: gh CLI version $gh_version is too old. Minimum required: $MIN_GH_VERSION" >&2
-    echo "Upgrade with: mise use -g gh@latest" >&2
+    echo "Ask the user to upgrade gh with their own package manager, pinned to a specific version." >&2
     finish ERROR
 fi
 
@@ -282,23 +282,38 @@ check_coderabbit_state() {
     return 1
 }
 
-# Count unresolved CodeRabbit review threads via GraphQL.
+# Count unresolved CodeRabbit review threads via GraphQL, across EVERY page: a
+# thread past the first 100 is still open, and missing it would pass the gate.
+# `--paginate --slurp` follows pageInfo.endCursor until hasNextPage is false, all
+# inside one capped call; the pages are accumulated and counted once.
 #
 # REPORTS HONESTLY. This deliberately carries no `|| echo "0"`: a transient API
 # error previously became a literal `0`, which reads as "no unresolved threads" and
-# would let a caller pass a gate on a read that never happened. A failed read prints
-# `unknown` and returns non-zero; callers must branch on that, never on emptiness.
+# would let a caller pass a gate on a read that never happened. A failed read
+# returns non-zero; the caller prints `unknown` and fails the verdict.
+#
+# FAILS CLOSED per github → references/graphql-patterns.md § Pagination Pattern,
+# exactly as wait-for-copilot-review.sh's count_copilot_threads does: a failed call,
+# an `errors` array in any page, a body without the connection on every page, a
+# node that is not an object with a boolean `isResolved` and a first comment whose
+# author is null (a deleted account, not CodeRabbit) or has a string `login`, a
+# page without an object pageInfo and boolean hasNextPage, a hasNextPage true on
+# the last page or false before it, pages that disagree on totalCount, or a
+# flattened node count that differs from totalCount is not a read.
 count_coderabbit_threads() {
-    local owner repo
+    local owner repo pages result
     owner="${REPO_NWO%%/*}"
     repo="${REPO_NWO##*/}"
     local dcap; dcap=$(diag_cap)
     if (( dcap <= 0 )); then return 1; fi
-    timeout "$dcap" gh api graphql -f query="
-    query {
+    # $endCursor is declared and left unbound on purpose: --paginate supplies it.
+    if ! pages=$(timeout "$dcap" gh api graphql --paginate --slurp -f query="
+    query(\$endCursor: String) {
       repository(owner: \"$owner\", name: \"$repo\") {
         pullRequest(number: $PR_NUMBER) {
-          reviewThreads(first: 100) {
+          reviewThreads(first: 100, after: \$endCursor) {
+            totalCount
+            pageInfo { hasNextPage endCursor }
             nodes {
               isResolved
               comments(first: 1) { nodes { author { login } } }
@@ -306,7 +321,54 @@ count_coderabbit_threads() {
           }
         }
       }
-    }" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false and (.comments.nodes[0].author.login | IN("coderabbitai", "coderabbitai[bot]")))] | length' 2>/dev/null
+    }" 2>/dev/null); then
+        return 1
+    fi
+    if jq -e 'any(.[]?; type == "object" and has("errors"))' <<< "$pages" > /dev/null 2>&1; then
+        echo "  Thread read returned GraphQL errors." >&2
+        return 1
+    fi
+    # Every page must carry the connection, an object pageInfo with a boolean
+    # hasNextPage, and the same totalCount; only the LAST page may say there is no
+    # next page. A page without pageInfo, a traversal that stopped while the server
+    # still reported more, or a totalCount that changed mid-traversal (threads added
+    # between pages) is not a complete read, whatever the node count says.
+    if ! jq -e 'type == "array" and length > 0
+            and all(.[]; (.data.repository.pullRequest.reviewThreads | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage | type) == "boolean"
+                     and (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
+                     and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number"
+                     and all(.data.repository.pullRequest.reviewThreads.nodes[];
+                         type == "object" and (.isResolved | type) == "boolean"
+                         and (.comments.nodes | type) == "array" and (.comments.nodes | length) > 0
+                         and (.comments.nodes[0] | type) == "object"
+                         and (.comments.nodes[0].author == null
+                              or (.comments.nodes[0].author.login | type) == "string")))
+            and ([.[].data.repository.pullRequest.reviewThreads.totalCount] | unique | length) == 1
+            and ([.[].data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage]
+                 | (.[:-1] | all) and last == false)' \
+            <<< "$pages" > /dev/null 2>&1; then
+        echo "  Thread read returned no reviewThreads pages, a malformed thread node, or pages" >&2
+        echo "  that disagree (missing pageInfo, a next page after the last, a changed totalCount)." >&2
+        return 1
+    fi
+    # Count over the whole flattened set, or `short` when it is not everything the
+    # server says exists (a short read or a concurrent change — never a count).
+    if ! result=$(jq -r \
+        '[.[].data.repository.pullRequest.reviewThreads.nodes[]] as $all
+         | if ($all | length) != .[0].data.repository.pullRequest.reviewThreads.totalCount then "short"
+           else [$all[] | select(.isResolved == false
+                  and (.comments.nodes[0].author.login | IN("coderabbitai", "coderabbitai[bot]")))] | length
+           end' <<< "$pages" 2>/dev/null); then
+        return 1
+    fi
+    if [[ "$result" == "short" ]]; then
+        echo "  Thread read is short of totalCount (short read or concurrent change)." >&2
+        return 1
+    fi
+    if [[ ! "$result" =~ ^[0-9]+$ ]]; then return 1; fi
+    printf '%s\n' "$result"
 }
 
 is_terminal_state() {

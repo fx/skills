@@ -326,13 +326,15 @@ diag_cap() {
 gh_version=$(gh --version | head -1 | grep -oP '\d+\.\d+\.\d+' || echo "0.0.0")
 if ! printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1 | grep -q "^${MIN_GH_VERSION}$"; then
     echo "Error: gh CLI version $gh_version is too old. Minimum required: $MIN_GH_VERSION" >&2
-    echo "Upgrade with: mise use -g gh@latest" >&2
+    echo "Ask the user to upgrade gh with their own package manager, pinned to a specific version." >&2
     finish ERROR
 fi
 
 # Copilot bot identifiers vary by API:
 #   REST /reviews:            user.login = "copilot-pull-request-reviewer[bot]"
 #   gh pr view --json:        author.login = "copilot-pull-request-reviewer"
+#   REST /pulls/N/comments:   user.login = "Copilot" — never matched here; the
+#                             opened-thread count selects by review id instead.
 #   REST requested_reviewers: login = "Copilot" — but it is always empty (D1),
 #                             so this script never reads it.
 # Matched exactly, both forms — a prefix test also claims any login that merely
@@ -566,7 +568,9 @@ request_review_nudge() {
 # FAILS CLOSED per github → references/graphql-patterns.md § Pagination Pattern: a
 # failed call, an `errors` array in any page, a body without the connection on every
 # page, a node that is not an object with a boolean `isResolved` and a first comment
-# whose author is null (a deleted account, not Copilot) or has a string `login`, or a
+# whose author is null (a deleted account, not Copilot) or has a string `login`, a
+# page without an object pageInfo and boolean hasNextPage, a hasNextPage true on
+# the last page or false before it, pages that disagree on totalCount, or a
 # flattened node count that differs from totalCount prints `unknown`.
 # Any JSON is not a complete read — a partial one would count as a clean zero.
 count_copilot_threads() {
@@ -603,17 +607,29 @@ count_copilot_threads() {
         echo "unknown"
         return
     fi
+    # Every page must carry the connection, an object pageInfo with a boolean
+    # hasNextPage, and the same totalCount; only the LAST page may say there is no
+    # next page. A page without pageInfo, a traversal that stopped while the server
+    # still reported more, or a totalCount that changed mid-traversal (threads added
+    # between pages) is not a complete read, whatever the node count says.
     if ! jq -e 'type == "array" and length > 0
-            and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
+            and all(.[]; (.data.repository.pullRequest.reviewThreads | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage | type) == "boolean"
+                     and (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
                      and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number"
                      and all(.data.repository.pullRequest.reviewThreads.nodes[];
                          type == "object" and (.isResolved | type) == "boolean"
                          and (.comments.nodes | type) == "array" and (.comments.nodes | length) > 0
                          and (.comments.nodes[0] | type) == "object"
                          and (.comments.nodes[0].author == null
-                              or (.comments.nodes[0].author.login | type) == "string")))' \
+                              or (.comments.nodes[0].author.login | type) == "string")))
+            and ([.[].data.repository.pullRequest.reviewThreads.totalCount] | unique | length) == 1
+            and ([.[].data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage]
+                 | (.[:-1] | all) and last == false)' \
             <<< "$pages" > /dev/null 2>&1; then
-        echo "  Thread read returned no reviewThreads pages, or a malformed thread node." >&2
+        echo "  Thread read returned no reviewThreads pages, a malformed thread node, or pages" >&2
+        echo "  that disagree (missing pageInfo, a next page after the last, a changed totalCount)." >&2
         echo "unknown"
         return
     fi

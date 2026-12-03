@@ -427,6 +427,18 @@ if ! mcp_json=$(codex mcp list --json 2>/dev/null); then
     finish ERROR
 fi
 
+# The listing must be an ARRAY of objects, each with a non-empty string name free of
+# control characters, and no name twice. `.[]` iterates an object's values too, so
+# without this an unexpected shape is read as some other server list.
+if ! printf '%s' "$mcp_json" | jq -e 'type == "array"
+        and all(.[]; type == "object" and (.name | type) == "string"
+                     and (.name | length) > 0 and (.name | test("[[:cntrl:]]") | not))
+        and ([.[].name] | length) == ([.[].name] | unique | length)' >/dev/null 2>&1; then
+    echo "Error: \`codex mcp list --json\` returned an unexpected shape (not an array of" >&2
+    echo "uniquely named servers), so the set to disable is UNKNOWN. Refusing to run." >&2
+    finish ERROR
+fi
+
 # One line per server: name, TAB, transport type.
 if ! mcp_names=$(printf '%s' "$mcp_json" | jq -r '.[] | "\(.name)\t\(.transport.type // "")"' 2>/dev/null); then
     echo "Error: could not parse \`codex mcp list --json\` output, so the set of MCP" >&2
@@ -480,6 +492,11 @@ fi
 # the overrides applied: codex must load the config, and every server must report
 # disabled. Either failure used to surface only as a review that "completed" with a
 # config error and no findings, or as the hang this section exists to prevent.
+#
+# FAIL CLOSED: the verify listing must name EXACTLY the enumerated servers, each once,
+# each with `enabled` literally false. A server missing from it, one listed twice, one
+# not enumerated, an absent or null `enabled`, or a listing that is not an array is
+# not "disabled" — it is a server whose state is unknown.
 if (( ${#MCP_NAMES[@]} > 0 )); then
     if ! verify_json=$(codex "${MCP_OFF[@]}" mcp list --json 2>/dev/null); then
         echo "Error: codex rejects the MCP disable overrides — the config does not load" >&2
@@ -487,14 +504,26 @@ if (( ${#MCP_NAMES[@]} > 0 )); then
         echo "  codex ${MCP_OFF[*]} mcp list --json" >&2
         finish ERROR
     fi
-    if ! still_on=$(printf '%s' "$verify_json" | jq -r '.[] | select(.enabled) | .name' 2>/dev/null); then
+    if ! want_json=$(printf '%s\n' "${MCP_NAMES[@]}" | jq -R . | jq -s . 2>/dev/null) \
+        || ! problems=$(printf '%s' "$verify_json" | jq -r --argjson want "$want_json" '
+            if type != "array" then "not an array: the listing has an unexpected shape"
+            elif any(.[]; type != "object" or (.name | type) != "string") then
+                "not a server: an entry without a string name"
+            else
+                [.[].name] as $got
+                | ([$want[] | select(. as $n | $got | index($n) | not)] | map("missing: \(.)"))
+                + ([$got[] | select(. as $n | $want | index($n) | not)] | unique | map("extra: \(.)"))
+                + ($got | group_by(.) | map(select(length > 1) | "duplicate: \(.[0])"))
+                + [.[] | select(.enabled != false) | "enabled: \(.name) (enabled=\(.enabled | tojson))"]
+                | .[]
+            end' 2>/dev/null); then
         echo "Error: could not parse the verification listing. Refusing to run." >&2
         finish ERROR
     fi
-    if [[ -n "$still_on" ]]; then
-        echo "Error: MCP servers still enabled after the overrides:" >&2
-        printf '  %s\n' $still_on >&2
-        echo "Refusing to run — an enabled server can hang the review on its first action." >&2
+    if [[ -n "$problems" ]]; then
+        echo "Error: the MCP disable overrides could not be verified:" >&2
+        printf '%s\n' "$problems" | sed 's/^/  /' >&2
+        echo "Refusing to run — a server not confirmed disabled can hang the review on its first action." >&2
         finish ERROR
     fi
 fi
