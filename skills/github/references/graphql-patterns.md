@@ -266,13 +266,21 @@ silently truncates.
 does GraphQL cursor pagination natively: declare an `$endCursor: String` variable,
 pass it as `after: $endCursor`, select `pageInfo { hasNextPage endCursor }`, and
 `gh` re-requests until `hasNextPage` is false. `--slurp` wraps the pages into one
-outer JSON array. So there is no `while`, no `$AFTER` to carry, no `endCursor` to
-read and no `hasNextPage` to test — **and therefore no pagination metadata left for
-this script to validate**, which is the whole point. A hand-rolled cursor loop has
-no principled terminus: every `pageInfo` field it reads is another field that can
-arrive missing or corrupt, and hardening one of them only moves the next fail-open
-one field along. Two consecutive review passes found exactly that, one field apart.
-Delegating the cursor deletes the class rather than the instance.
+outer JSON array. So there is no `while` and no `$AFTER` to carry: no cursor state
+lives in the script. A hand-rolled cursor loop has no principled terminus: every
+`pageInfo` field it reads mid-loop is another field that can arrive missing or
+corrupt, and hardening one of them only moves the next fail-open one field along.
+Two consecutive review passes found exactly that, one field apart. Delegating the
+cursor deletes that class.
+
+**It does not delete the need to check what `gh` walked.** `gh` decides where to
+stop from each page's `pageInfo`, and nothing it returns says whether that decision
+was right, so the finished array of pages is still validated, once, against a fixed
+list: every page carries an object
+`pageInfo` with a boolean `hasNextPage`; `hasNextPage` is `true` on every page but
+the last and `false` on the last; `totalCount` is identical on every page; and the
+accumulated node count equals it. That list is closed — it runs over a completed
+array, not inside a loop — which is the terminus the hand-rolled loop never had.
 
 **The invariant survives unchanged: accumulate `nodes` across all pages first, then
 filter, then count.** Filtering or counting per page is still its own bug — a
@@ -320,7 +328,7 @@ PAGES=$(jq -s '.' <<< "$RAW")
 ```
 
 With `gh`'s status captured this way, every check below applies verbatim,
-including the `totalCount` completeness assertion — `PAGES` here is the same
+including the `pageInfo` and `totalCount` checks — `PAGES` here is the same
 array-of-pages shape `--slurp` produces, and it is only ever assigned from a
 `gh` invocation already known to have exited zero.
 
@@ -329,11 +337,12 @@ reports a number is worse than a read that errors and stops, because the number 
 acted on: the accumulator is `[]`, the filter below returns **zero**, and every
 caller reads that as "no unresolved threads, gate met". A transient API error would
 merge the PR. So a failed request, a GraphQL `errors` payload, a body that is not
-the pages this query asked for, or a short read must abort with a non-zero status
-and a message naming what failed; a partial accumulation must never be handed on as
-though it were the whole set.
+the pages this query asked for, pages that disagree about the connection, or a short
+read must abort with a non-zero status and a message naming what failed; a partial
+accumulation must never be handed on as though it were the whole set. Any failed
+check is a failed read — never a count.
 
-Check the four separately; none of them implies the others:
+Check these separately; none of them implies the others:
 
 - **`gh api`'s exit status**, explicitly. `--paginate` exits non-zero if *any* page
   request fails, which is precisely why this is now one check instead of a loop
@@ -349,13 +358,18 @@ Check the four separately; none of them implies the others:
   not `.errors` on page 1 — a partial failure on page 3 leaves pages 1 and 2
   looking perfectly well-formed. This is the one place `--slurp` makes a check less
   obvious than it was per-page.
-- **The connection is present in every page.** This also closes the case where the
-  body is not the JSON the checks above assumed.
-- **The accumulated count equals `totalCount`.** This is the terminus the
-  hand-rolled loop never had. `gh` decides when to stop by reading `pageInfo` out of
-  each response, so that judgement is now its own; the check that it walked the
-  whole connection is therefore no longer "was the metadata well-formed" but "did we
-  end up with everything the server says exists". A mismatch means a short read or a
+- **Every page carries the connection, an object `pageInfo` with a boolean
+  `hasNextPage`, and a numeric `totalCount`.** This also closes the case where the
+  body is not the JSON the checks above assumed. A page with no `pageInfo` gives
+  no evidence of where the connection ends.
+- **`hasNextPage` is `true` on every page but the last, and `false` on the last.**
+  A traversal that ended while the server still reported a next page did not read
+  everything, whatever the count says.
+- **`totalCount` is identical on every page.** A count that changed mid-traversal
+  means threads were added or removed between pages, so the pages are not one
+  snapshot.
+- **The accumulated count equals `totalCount`.** The last word on "did we end up
+  with everything the server says exists". A mismatch means a short read or a
   concurrent change to the PR, and in both cases the answer is re-read, never
   proceed.
 
@@ -396,12 +410,27 @@ if jq -e 'any(.[]?; type == "object" and has("errors"))' <<< "$PAGES" > /dev/nul
 fi
 
 # Positive shape check — the body is an array of pages and every page carries the
-# connection. Also catches a body that is not the JSON the query asked for.
+# connection, an object pageInfo with a boolean hasNextPage, and a numeric
+# totalCount. Also catches a body that is not the JSON the query asked for.
 if ! jq -e 'type == "array" and length > 0
-      and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array")' \
+      and all(.[]; (.data.repository.pullRequest.reviewThreads | type) == "object"
+               and (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
+               and (.data.repository.pullRequest.reviewThreads.pageInfo | type) == "object"
+               and (.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage | type) == "boolean"
+               and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number")' \
      <<< "$PAGES" > /dev/null 2>&1; then
-  echo "FATAL: response carried no reviewThreads pages for $OWNER/$REPO#$PR" >&2
+  echo "FATAL: response carried no reviewThreads pages, or a page without pageInfo, for $OWNER/$REPO#$PR" >&2
   printf '%s\n' "$PAGES" >&2
+  exit 1
+fi
+
+# The pages must agree: a next page after every page but the last, none after the
+# last, and one totalCount throughout (a change means threads moved mid-read).
+if ! jq -e '([.[].data.repository.pullRequest.reviewThreads.totalCount] | unique | length) == 1
+      and ([.[].data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage]
+           | (.[:-1] | all) and last == false)' \
+     <<< "$PAGES" > /dev/null 2>&1; then
+  echo "FATAL: reviewThreads pages disagree (hasNextPage true on the last page or false before it, or a changed totalCount) for $OWNER/$REPO#$PR" >&2
   exit 1
 fi
 
@@ -409,7 +438,8 @@ fi
 ALL_THREADS=$(jq '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' \
   <<< "$PAGES") || exit 1
 
-# Did gh walk the whole connection? totalCount is the server's own count.
+# Did gh walk the whole connection? totalCount is the server's own count, and
+# the check above proved every page reports the same one.
 EXPECTED=$(jq '.[0].data.repository.pullRequest.reviewThreads.totalCount' <<< "$PAGES")
 ACTUAL=$(jq 'length' <<< "$ALL_THREADS")
 if [ "$EXPECTED" != "$ACTUAL" ]; then
