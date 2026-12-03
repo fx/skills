@@ -85,6 +85,15 @@ Create a mental checklist of what must be verified:
 
 Before launching any services, check if the project needs Docker and ensure the daemon is running.
 
+#### 3.0 Create the Run's Scratch Directory
+
+Run this even when Step 3.1 finds no compose file. Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes exactly that and nothing it found already there — a compose stack someone else runs, an `.env` the user wrote. Carry the printed `VERIFY_DIR` into every later step:
+
+```bash
+VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
+echo "VERIFY_DIR=$VERIFY_DIR"
+```
+
 #### 3.1 Check for Compose Files
 
 ```bash
@@ -116,11 +125,11 @@ service docker status 2>/dev/null || systemctl status docker 2>/dev/null || true
 If the daemon is stopped, start it:
 
 ```bash
-# Try without sudo first
+# Try without sudo first; sudo -n fails at once instead of waiting on a password prompt
 service docker start 2>/dev/null \
   || systemctl start docker 2>/dev/null \
-  || sudo service docker start 2>/dev/null \
-  || sudo systemctl start docker 2>/dev/null
+  || sudo -n service docker start 2>/dev/null \
+  || sudo -n systemctl start docker 2>/dev/null
 ```
 
 **Wait for Docker to be ready after starting:**
@@ -143,12 +152,21 @@ fi
 
 #### 3.3 Start Compose Services
 
+Start the stack only if none of it is running, and record that this run started it. A stack that was already up belongs to whoever started it: use it as found, and Step 8 leaves it running.
+
 ```bash
 # Prefer `docker compose` (v2 plugin) over `docker-compose` (standalone)
 if docker compose version > /dev/null 2>&1; then
-    docker compose up -d
+    DC=(docker compose)
 else
-    docker-compose up -d
+    DC=(docker-compose)
+fi
+if [[ -n "$("${DC[@]}" ps -q 2>/dev/null)" ]]; then
+    echo "Compose services already running — using them as found; Step 8 leaves them up."
+else
+    # Record first: an `up` that fails halfway has still started containers
+    printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started"
+    "${DC[@]}" up -d
 fi
 ```
 
@@ -207,17 +225,23 @@ echo "Package manager: $PM"
 
 #### 4.2 Check for Environment Files
 
-Many apps won't start without environment configuration:
+Many apps won't start without environment configuration. Copy a template only when no env file exists, and record the copy so Step 8 removes it — never a `.env` this run did not create. Copy nothing through a symlink: `-f` follows links, so a dangling `.env` link reads as missing and `cp` would write wherever it points, and a linked template would copy an out-of-repo file into `.env`.
 
 ```bash
 # Check for env templates that need to be copied
-for tmpl in .env.example .env.template .env.sample; do
-    if [[ -f "$tmpl" ]] && [[ ! -f ".env" ]] && [[ ! -f ".env.local" ]]; then
-        echo "⚠️  Found $tmpl but no .env or .env.local — copying $tmpl to .env"
-        cp "$tmpl" .env
-        break
-    fi
-done
+if [[ -L ".env" ]]; then
+    echo "⚠️  .env is a symlink — copying nothing"
+elif [[ ! -e ".env" ]] && [[ ! -e ".env.local" ]]; then
+    for tmpl in .env.example .env.template .env.sample; do
+        if [[ -L "$tmpl" ]]; then
+            echo "⚠️  $tmpl is a symlink — skipped"
+        elif [[ -f "$tmpl" ]]; then
+            echo "⚠️  Found $tmpl but no .env or .env.local — copying $tmpl to .env"
+            cp -- "$tmpl" .env && printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created"
+            break
+        fi
+    done
+fi
 
 # Check if required env files exist
 if [[ -f ".env.local" ]] || [[ -f ".env" ]] || [[ -f ".env.development" ]]; then
@@ -312,11 +336,9 @@ fi
 
 #### 4.6 Start Dev Server with PID Tracking
 
-Start the server in its own process group, so Step 8 can stop the server child the package-manager script launches, and keep its PID and log in a fresh scratch directory (`shell` → `references/process-control.md` § Start it in its own process group). The start runs in `bash` because zsh refuses `set -m` without a terminal. Carry the printed `VERIFY_DIR` into every later step:
+Start the server in its own process group, so Step 8 can stop the server child the package-manager script launches, and keep its PID and log in the Step 3.0 `VERIFY_DIR` (`shell` → `references/process-control.md` § Start it in its own process group). The start runs in `bash` because zsh refuses `set -m` without a terminal:
 
 ```bash
-VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
-echo "VERIFY_DIR=$VERIFY_DIR"
 PM="$PM" DEV_CMD="$DEV_CMD" VERIFY_DIR="$VERIFY_DIR" bash <<'EOF'
 set -m
 "$PM" run "$DEV_CMD" > "$VERIFY_DIR/dev-server.log" 2>&1 < /dev/null &
@@ -328,7 +350,7 @@ echo "Dev server started (PID and process group: $DEV_PID)"
 
 #### 4.7 Wait for Server to be Ready
 
-**Do NOT use a fixed sleep.** Poll until the server answers 2xx/3xx. If it never does, this step stops the server's process group and fails — do not go on to Step 5 against a server that is not ready. `curl -f` is what makes a 500 count as not ready; plain `curl -s` exits 0 on any HTTP response.
+**Do NOT use a fixed sleep.** Poll until the server answers 2xx/3xx. If it never does, this step stops the server's process group and fails — do not go on to Step 5 against a server that is not ready. Report the failure (Step 7), then run Step 8 anyway: the compose stack and `.env` this run started or created still need undoing. `curl -f` is what makes a 500 count as not ready; plain `curl -s` exits 0 on any HTTP response.
 
 ```bash
 DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
@@ -498,11 +520,12 @@ Dev Server Logs: [relevant lines from $VERIFY_DIR/dev-server.log]
 
 ### Step 8: Cleanup
 
-Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group):
+Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group). Then undo only what `VERIFY_DIR` records this run started or created — a compose stack that was already running, or an `.env` that already existed, is not this run's to remove:
 
 ```bash
-# Stop the dev server's process group by PID; keep VERIFY_DIR and fail if it survives
-STOP_FAILED=false
+CLEANUP_FAILED=false
+
+# Stop the dev server's process group by PID
 if [[ -f "$VERIFY_DIR/dev-server.pid" ]]; then
     DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
     kill -TERM -- "-$DEV_PID" 2>/dev/null
@@ -515,29 +538,49 @@ if [[ -f "$VERIFY_DIR/dev-server.pid" ]]; then
         sleep 0.5
     fi
     if kill -0 -- "-$DEV_PID" 2>/dev/null; then
-        echo "❌ Dev server process group $DEV_PID survived KILL — kept $VERIFY_DIR" >&2
-        STOP_FAILED=true
-    else
-        rm -rf -- "${VERIFY_DIR:?}"
+        echo "❌ Dev server process group $DEV_PID survived KILL" >&2
+        CLEANUP_FAILED=true
     fi
 fi
 
-# Stop docker services if we started them
-if [[ -n "${COMPOSE_FILE:-}" ]]; then
+# Stop the compose stack only if this run started it (Step 3.3)
+if [[ -f "$VERIFY_DIR/compose-started" ]]; then
+    COMPOSE_DIR=$(cat "$VERIFY_DIR/compose-started")
+    COMPOSE_ARGS=()
+    if [[ -f "$VERIFY_DIR/compose-file" ]]; then
+        COMPOSE_ARGS=(-f "$(cat "$VERIFY_DIR/compose-file")")
+    fi
     if docker compose version > /dev/null 2>&1; then
-        docker compose down 2>/dev/null || true
+        DC=(docker compose)
     else
-        docker-compose down 2>/dev/null || true
+        DC=(docker-compose)
+    fi
+    if ! (cd "$COMPOSE_DIR" && "${DC[@]}" "${COMPOSE_ARGS[@]}" down); then
+        echo "❌ Compose stack this run started in $COMPOSE_DIR did not stop" >&2
+        CLEANUP_FAILED=true
     fi
 fi
 
-# Cleanup is not done while the dev server still holds its port
-if "$STOP_FAILED"; then
+# Remove the .env only if this run created it (Step 4.2)
+if [[ -f "$VERIFY_DIR/env-created" ]]; then
+    ENV_FILE=$(cat "$VERIFY_DIR/env-created")
+    if [[ -L "$ENV_FILE" ]]; then
+        echo "❌ $ENV_FILE is now a symlink — not removed" >&2
+        CLEANUP_FAILED=true
+    else
+        rm -f -- "$ENV_FILE"
+    fi
+fi
+
+# Keep VERIFY_DIR while anything is left: its records are what a retry needs
+if "$CLEANUP_FAILED"; then
+    echo "❌ Cleanup incomplete — kept $VERIFY_DIR" >&2
     exit 1
 fi
+rm -rf -- "${VERIFY_DIR:?}"
 ```
 
-If Step 8 fails, report the surviving process group and the kept `VERIFY_DIR` to the user; do not report cleanup as done.
+If Step 8 fails, report what survived and the kept `VERIFY_DIR` to the user; do not report cleanup as done.
 
 ## Reference
 
@@ -545,7 +588,7 @@ For detailed Playwright MCP tool documentation, see: `references/playwright-mcp.
 
 ## Bundled Scripts
 
-- `scripts/launch-app-stack.sh` - Detect and launch application stack (standalone usage); prints the `VERIFY_DIR` that Step 8 stops the server from
+- `scripts/launch-app-stack.sh` - Detect and launch application stack (standalone usage); prints the `VERIFY_DIR` that Step 8 cleans up from, with the same records Steps 3.3 and 4.2 write
 - `scripts/check-playwright-mcp.sh` - Verify Playwright MCP availability
 
 ## Common Application Ports
@@ -570,9 +613,9 @@ For detailed Playwright MCP tool documentation, see: `references/playwright-mcp.
 # Check status
 service docker status 2>/dev/null || systemctl status docker 2>/dev/null
 
-# Start (try without sudo first)
-service docker start 2>/dev/null || sudo service docker start
-systemctl start docker 2>/dev/null || sudo systemctl start docker
+# Start (try without sudo first; sudo -n never waits on a password prompt)
+service docker start 2>/dev/null || sudo -n service docker start
+systemctl start docker 2>/dev/null || sudo -n systemctl start docker
 
 # Verify
 docker info > /dev/null 2>&1 && echo "Docker is running"

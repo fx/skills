@@ -5,10 +5,14 @@
 # Usage: ./launch-app-stack.sh [project_dir]
 #
 # Outputs:
-#   VERIFY_DIR=<absolute path> printed to stdout — a fresh mktemp -d directory
+#   VERIFY_DIR=<absolute path> printed to stdout first — a fresh mktemp -d directory
 #   DEV_PID written to $VERIFY_DIR/dev-server.pid (also the dev server's process group)
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
-#   Stop the server by its process group, never by pattern (SKILL.md Step 8)
+#   $VERIFY_DIR/compose-started (+ compose-file) when this run started the
+#     compose stack, $VERIFY_DIR/env-created when it copied a template to .env
+#   Run SKILL.md Step 8 with that VERIFY_DIR after ANY exit: it stops the server
+#     by its process group, never by pattern, and undoes only what those
+#     records say this run started or created
 #   Detected port printed to stdout
 #
 # Exit codes:
@@ -37,15 +41,16 @@ ensure_docker_running() {
 
     echo "[Docker] Daemon is not running. Attempting to start..."
 
-    # Try without sudo first, then with sudo
+    # Try without sudo first, then sudo -n — it fails at once rather than
+    # waiting on a password prompt nobody can answer
     if service docker start 2>/dev/null; then
         echo "[Docker] Started via 'service docker start'"
     elif systemctl start docker 2>/dev/null; then
         echo "[Docker] Started via 'systemctl start docker'"
-    elif sudo service docker start 2>/dev/null; then
-        echo "[Docker] Started via 'sudo service docker start'"
-    elif sudo systemctl start docker 2>/dev/null; then
-        echo "[Docker] Started via 'sudo systemctl start docker'"
+    elif sudo -n service docker start 2>/dev/null; then
+        echo "[Docker] Started via 'sudo -n service docker start'"
+    elif sudo -n systemctl start docker 2>/dev/null; then
+        echo "[Docker] Started via 'sudo -n systemctl start docker'"
     else
         echo "[Docker] ❌ Failed to start Docker daemon."
         echo "  Try manually: sudo systemctl start docker"
@@ -170,14 +175,25 @@ start_compose_services() {
         return 0
     fi
 
-    echo "[Compose] Starting services from $compose_file..."
-
     # Prefer docker compose v2 plugin; pass -f to use the detected file explicitly
+    local dc
     if docker compose version > /dev/null 2>&1; then
-        docker compose -f "$compose_file" up -d
+        dc=(docker compose)
     else
-        docker-compose -f "$compose_file" up -d
+        dc=(docker-compose)
     fi
+
+    # A stack already up belongs to whoever started it: use it, never stop it
+    if [[ -n "$("${dc[@]}" -f "$compose_file" ps -q 2>/dev/null)" ]]; then
+        echo "[Compose] Services from $compose_file already running — using them as found; cleanup leaves them up."
+        return 0
+    fi
+
+    echo "[Compose] Starting services from $compose_file..."
+    # Record first: an `up` that fails halfway has still started containers
+    printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started"
+    printf '%s\n' "$compose_file" > "$VERIFY_DIR/compose-file"
+    "${dc[@]}" -f "$compose_file" up -d
 
     # Wait for healthchecks if defined
     if docker compose version > /dev/null 2>&1; then
@@ -211,14 +227,24 @@ start_compose_services() {
 
 # --- Environment files ---
 
+# Copy a template only when no env file exists, never through a symlink (-f
+# follows links: a dangling .env link reads as missing and cp writes wherever it
+# points), and record the copy so cleanup removes it and nothing else.
 check_env_files() {
-    for tmpl in .env.example .env.template .env.sample; do
-        if [[ -f "$tmpl" ]] && [[ ! -f ".env" ]] && [[ ! -f ".env.local" ]]; then
-            echo "[Env] Found $tmpl but no .env or .env.local — copying to .env"
-            cp "$tmpl" .env
-            return
-        fi
-    done
+    if [[ -L ".env" ]]; then
+        echo "[Env] ⚠️  .env is a symlink — copying nothing"
+    elif [[ ! -e ".env" ]] && [[ ! -e ".env.local" ]]; then
+        for tmpl in .env.example .env.template .env.sample; do
+            if [[ -L "$tmpl" ]]; then
+                echo "[Env] ⚠️  $tmpl is a symlink — skipped"
+            elif [[ -f "$tmpl" ]]; then
+                echo "[Env] Found $tmpl but no .env or .env.local — copying to .env"
+                cp -- "$tmpl" .env
+                printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created"
+                return
+            fi
+        done
+    fi
 
     if [[ -f ".env.local" ]] || [[ -f ".env" ]] || [[ -f ".env.development" ]]; then
         echo "[Env] Environment file found."
@@ -298,6 +324,10 @@ wait_for_server() {
 
 # --- Main execution ---
 
+# Created before anything is started, so every exit leaves a record to clean up from
+VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
+echo "VERIFY_DIR=$VERIFY_DIR"
+
 PACKAGE_MANAGER=$(detect_package_manager)
 DEV_COMMAND=$(detect_dev_command)
 COMPOSE_FILE=$(detect_compose_file)
@@ -332,9 +362,6 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
     echo ""
     echo "=== Starting dev server ==="
     echo "Running: $PACKAGE_MANAGER run $DEV_COMMAND"
-
-    VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
-    echo "VERIFY_DIR=$VERIFY_DIR"
 
     # Own process group, so a group stop also reaches the server child the
     # package manager launches; killing only the PM's PID orphans it.
