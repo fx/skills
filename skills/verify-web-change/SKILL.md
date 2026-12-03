@@ -425,15 +425,30 @@ fi
 
 #### 4.6 Start Dev Server with PID Tracking
 
-Start the server in its own process group, so Step 8 can stop the server child the package-manager script launches, and keep its PID and log in the Step 3.0 `VERIFY_DIR` (`shell` → `references/process-control.md` § Start it in its own process group). The start runs in `bash` because zsh refuses `set -m` without a terminal:
+Start the server in its own process group, so Step 8 can stop the server child the package-manager script launches, and keep its PID and log in the Step 3.0 `VERIFY_DIR` (`shell` → `references/process-control.md` § Start it in its own process group). The start runs in `bash` because zsh refuses `set -m` without a terminal.
+
+The PID record holds the PID and, on its second line, the process's start time. Step 8 signals the group only while the recorded PID still has that start time, so a PID the system has since handed to another process is never signalled. Start time, not the command line: a Node process can rewrite its own command line (`process.title`), and `LC_ALL=C TZ=UTC` keeps the format stable between the two reads. If the record cannot be written, the server just started is stopped at once rather than left running untracked:
 
 ```bash
 PM="$PM" DEV_CMD="$DEV_CMD" VERIFY_DIR="$VERIFY_DIR" bash <<'EOF'
 set -m
 "$PM" run "$DEV_CMD" > "$VERIFY_DIR/dev-server.log" 2>&1 < /dev/null &
-echo "$!" > "$VERIFY_DIR/dev-server.pid"
+pid=$!
+if ! printf '%s\n' "$pid" > "$VERIFY_DIR/dev-server.pid.tmp"; then
+    kill -TERM -- "-$pid" 2>/dev/null
+    echo "❌ Could not record the dev server — stopped it" >&2
+    exit 1
+fi
+# Start time on line 2; empty if the process already exited
+env LC_ALL=C TZ=UTC ps -o lstart= -p "$pid" >> "$VERIFY_DIR/dev-server.pid.tmp"
+if ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
+    kill -TERM -- "-$pid" 2>/dev/null
+    echo "❌ Could not record the dev server — stopped it" >&2
+    exit 1
+fi
 EOF
-DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
+DEV_PID=""
+IFS= read -r DEV_PID < "$VERIFY_DIR/dev-server.pid"
 # A strictly positive integer only: `kill -- -0` signals this shell's own group
 if [[ ! "$DEV_PID" =~ ^[1-9][0-9]*$ ]]; then
     echo "❌ Unreadable dev server PID record" >&2
@@ -447,7 +462,8 @@ echo "Dev server started (PID and process group: $DEV_PID)"
 **Do NOT use a fixed sleep.** Poll until the server answers 2xx/3xx. If it never does, this step stops the server's process group and fails — do not go on to Step 5 against a server that is not ready. Report the failure (Step 7), then run Step 8 anyway: the compose stack and `.env` this run started or created still need undoing. `curl -f` is what makes a 500 count as not ready; plain `curl -s` exits 0 on any HTTP response.
 
 ```bash
-DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
+DEV_PID=""
+IFS= read -r DEV_PID < "$VERIFY_DIR/dev-server.pid"
 if [[ ! "$DEV_PID" =~ ^[1-9][0-9]*$ ]]; then
     echo "❌ Unreadable dev server PID record" >&2
     exit 1
@@ -521,7 +537,7 @@ If critical errors exist, report them and investigate.
 
 Confirm the application loads and shows expected content. If it doesn't load:
 - Check dev server logs: `tail -30 "$VERIFY_DIR/dev-server.log"`
-- Check if server process is still running: `DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid"); [[ "$DEV_PID" =~ ^[1-9][0-9]*$ ]] && kill -0 -- "-$DEV_PID" 2>/dev/null && echo "running" || echo "dead, or unreadable PID record"`
+- Check if server process is still running: `DEV_PID=""; IFS= read -r DEV_PID < "$VERIFY_DIR/dev-server.pid"; [[ "$DEV_PID" =~ ^[1-9][0-9]*$ ]] && kill -0 -- "-$DEV_PID" 2>/dev/null && echo "running" || echo "dead, or unreadable PID record"`
 - Check console for errors
 - Check network requests for failures
 
@@ -622,32 +638,64 @@ Stop processes by their tracked PIDs, never by pattern — the `shell` skill's �
 
 **Every step's status is checked, and any failure keeps `VERIFY_DIR`.** Its records are the only way to finish the cleanup later; deleting them after a partial failure turns a leftover into one nobody can attribute. An incomplete or unreadable record is a failure too, and nothing is undone from it — an empty directory would make `cd ""` stay where it is and run `down` on the wrong project, and a PID of `0` would make `kill -- -0` signal this shell's own process group.
 
+**Retire each record the moment its own step succeeds**, so a failed cleanup keeps only the records a retry still needs. A record kept for a step that already succeeded would let the retry run `down` on a new project that has since taken the same name, or signal a PID the system has since given to another process. A step whose record cannot be retired is a failure too.
+
+**The dev server is signalled only while it is provably the one this run started.** If the recorded PID is alive, its start time must equal the recorded one; a different start time means the PID now belongs to another process, which is never signalled — the server this run started has exited, so its record is retired. If the PID is no longer alive but its process group still exists, the group is signalled: on Linux a PID is not reused while a process group still uses it as its ID, so that group is still this run's. A live PID with no recorded start time cannot be confirmed and is not signalled.
+
 ```bash
 CLEANUP_FAILED=false
 if [[ -z "${VERIFY_DIR:-}" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
     echo "❌ VERIFY_DIR is unset or missing — nothing to clean up from" >&2
     exit 1
 fi
+# Retire a record once its step has succeeded; failing to is a failure
+retire() {
+    if ! rm -f -- "$VERIFY_DIR/$1"; then
+        echo "❌ Could not retire the $1 record — remove it before any retry" >&2
+        CLEANUP_FAILED=true
+    fi
+}
 
-# Stop the dev server's process group by PID
-if [[ -f "$VERIFY_DIR/dev-server.pid" ]]; then
-    DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
+# Stop the dev server's process group by PID — only while it is provably this run's
+if [[ -e "$VERIFY_DIR/dev-server.pid" ]]; then
+    DEV_PID=""; DEV_START=""
+    { IFS= read -r DEV_PID; IFS= read -r DEV_START; } < "$VERIFY_DIR/dev-server.pid"
     if [[ ! "$DEV_PID" =~ ^[1-9][0-9]*$ ]]; then
         echo "❌ Unreadable dev server PID record" >&2
         CLEANUP_FAILED=true
     else
-        kill -TERM -- "-$DEV_PID" 2>/dev/null
-        for i in $(seq 1 10); do
-            kill -0 -- "-$DEV_PID" 2>/dev/null || break
-            sleep 0.5
-        done
-        if kill -0 -- "-$DEV_PID" 2>/dev/null; then
-            kill -KILL -- "-$DEV_PID"
-            sleep 0.5
+        SIGNAL=false
+        if NOW_START=$(env LC_ALL=C TZ=UTC ps -o lstart= -p "$DEV_PID"); then
+            if [[ -z "$DEV_START" ]]; then
+                echo "❌ PID $DEV_PID is alive but its record has no start time — cannot confirm it is this run's; not signalled" >&2
+                CLEANUP_FAILED=true
+            elif [[ "$NOW_START" == "$DEV_START" ]]; then
+                SIGNAL=true
+            else
+                echo "⚠️  PID $DEV_PID now belongs to another process — not signalled; the dev server this run started has exited"
+                retire dev-server.pid
+            fi
+        elif kill -0 -- "-$DEV_PID" 2>/dev/null; then
+            SIGNAL=true     # leader gone, its group still alive
+        else
+            retire dev-server.pid     # nothing of it left
         fi
-        if kill -0 -- "-$DEV_PID" 2>/dev/null; then
-            echo "❌ Dev server process group $DEV_PID survived KILL" >&2
-            CLEANUP_FAILED=true
+        if "$SIGNAL"; then
+            kill -TERM -- "-$DEV_PID" 2>/dev/null
+            for i in $(seq 1 10); do
+                kill -0 -- "-$DEV_PID" 2>/dev/null || break
+                sleep 0.5
+            done
+            if kill -0 -- "-$DEV_PID" 2>/dev/null; then
+                kill -KILL -- "-$DEV_PID"
+                sleep 0.5
+            fi
+            if kill -0 -- "-$DEV_PID" 2>/dev/null; then
+                echo "❌ Dev server process group $DEV_PID survived KILL" >&2
+                CLEANUP_FAILED=true
+            else
+                retire dev-server.pid
+            fi
         fi
     fi
 fi
@@ -670,6 +718,8 @@ if [[ -e "$VERIFY_DIR/compose-started" ]]; then
         if ! (cd "$REC_DIR" && "${DC[@]}" down); then
             echo "❌ Compose stack this run started in $REC_DIR did not stop" >&2
             CLEANUP_FAILED=true
+        else
+            retire compose-started
         fi
     fi
 fi
@@ -683,7 +733,7 @@ if [[ -e "$VERIFY_DIR/env-created" ]]; then
         echo "❌ Incomplete or unreadable .env record — nothing removed" >&2
         CLEANUP_FAILED=true
     elif [[ ! -e "$ENV_FILE" ]] && [[ ! -L "$ENV_FILE" ]]; then
-        :   # already gone
+        retire env-created     # already gone
     elif [[ -L "$ENV_FILE" ]] || [[ ! -f "$ENV_FILE" ]]; then
         echo "❌ $ENV_FILE is no longer a regular file — not removed" >&2
         CLEANUP_FAILED=true
@@ -706,13 +756,15 @@ if [[ -e "$VERIFY_DIR/env-created" ]]; then
         elif ! rm -f -- "$ENV_FILE"; then
             echo "❌ Could not remove $ENV_FILE" >&2
             CLEANUP_FAILED=true
+        else
+            retire env-created
         fi
     fi
 fi
 
-# Keep VERIFY_DIR while anything is left: its records are what a retry needs
+# Keep VERIFY_DIR while anything is left: the failed steps' records are what a retry needs
 if "$CLEANUP_FAILED"; then
-    echo "❌ Cleanup incomplete — kept $VERIFY_DIR" >&2
+    echo "❌ Cleanup incomplete — kept $VERIFY_DIR with only the failed steps' records" >&2
     exit 1
 fi
 if ! rm -rf -- "${VERIFY_DIR:?}"; then
@@ -721,7 +773,7 @@ if ! rm -rf -- "${VERIFY_DIR:?}"; then
 fi
 ```
 
-If Step 8 fails, report what survived, why, and the kept `VERIFY_DIR` to the user; do not report cleanup as done.
+If Step 8 fails, report what survived, why, and the kept `VERIFY_DIR` to the user; do not report cleanup as done. Running Step 8 again acts only on the records still in `VERIFY_DIR`.
 
 ## Reference
 

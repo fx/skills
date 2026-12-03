@@ -6,7 +6,9 @@
 #
 # Outputs:
 #   VERIFY_DIR=<absolute path> printed to stdout first — a fresh mktemp -d directory
-#   DEV_PID written to $VERIFY_DIR/dev-server.pid (also the dev server's process group)
+#   DEV_PID written to $VERIFY_DIR/dev-server.pid (also the dev server's process
+#     group), with the process's start time on line 2 — SKILL.md Step 8 signals
+#     the group only while the PID still has that start time
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
 #   $VERIFY_DIR/compose-started (project directory + compose file) when this
 #     run created the compose project, $VERIFY_DIR/env-created (path +
@@ -457,7 +459,15 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
         echo "[Server] ❌ No usable PID for the dev server: '$DEV_PID'" >&2
         exit 1
     fi
-    echo "$DEV_PID" > "$VERIFY_DIR/dev-server.pid"
+    # PID, then the start time (empty if it already exited), moved into place.
+    # An unrecordable server is stopped at once, never left running untracked.
+    if ! printf '%s\n' "$DEV_PID" > "$VERIFY_DIR/dev-server.pid.tmp" \
+       || ! { env LC_ALL=C TZ=UTC ps -o lstart= -p "$DEV_PID" >> "$VERIFY_DIR/dev-server.pid.tmp" || true; } \
+       || ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
+        echo "[Server] ❌ Could not record the dev server — stopping it" >&2
+        stop_dev_server "$DEV_PID" || true
+        exit 1
+    fi
     echo "Dev server PID: $DEV_PID"
 
     wait_for_server "$PORT" "$DEV_PID"
