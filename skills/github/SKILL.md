@@ -86,7 +86,7 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 | Gate | Verification | Blocking? |
 |------|-------------|-----------|
 | CI checks ALL green | `gh pr checks <NUMBER>` — every check must show `pass` | ⛔ YES |
-| Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate | ⛔ YES |
+| Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate. One that never arrives is a hand-back to the user, below | ⛔ YES |
 | Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
 | Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — human threads are out of scope and must never be touched | ⛔ YES |
 | CodeRabbit review attempted (if GitHub App configured) | Prefer a received review; explicit `skipped (rate-limited)` is acceptable | Optional when rate-limited |
@@ -117,6 +117,12 @@ older reviews the PR carries.
 polling loop here.** Hand-rolled loops reliably accept a review of a superseded
 commit and re-derive the broken `requested_reviewers` readiness check. Do NOT merge
 without it.
+
+**If the review never arrives** — including on a repository where Copilot code review
+is not enabled, which no API can detect — follow `fx-review` → `references/copilot.md`'s
+`PENDING` row: STOP and hand the PR back to the user. That is the one exit from this
+gate. Never merge on the review's absence, and never keep waiting past that row's
+re-run.
 
 **Incident context:** A "small follow-up" PR was merged without waiting for Copilot review. Copilot found 5 real bugs (timing drift, race conditions, missing tests) that shipped to main. PR size is NEVER a reason to skip review gates.
 
@@ -369,7 +375,7 @@ gh repo clone fx/dotfiles
 | `owner/repo` | `git@github.com:owner/repo.git` | `https://github.com/owner/repo.git` |
 | `fx/dotfiles` | `git@github.com:fx/dotfiles.git` | `https://github.com/fx/dotfiles.git` |
 
-**IMPORTANT:** Never prompt the user to clarify `owner/repo` references - assume GitHub and proceed with cloning.
+**When the user typed the `owner/repo` themselves, do not ask them to clarify it** — assume GitHub and proceed with cloning. That rule covers only a name the user gave you. A repository a workflow *resolved* — from a manifest, a registry, or a guess — is confirmed however that workflow says before anything is cloned (`upstream-contrib` Phase 0.2 confirms both upstream and package with the user), because a wrong guess sends work to someone else's project.
 
 ## Git Operations via `gh` CLI
 
@@ -451,7 +457,7 @@ ALL pull requests MUST be created READY FOR REVIEW. **Never use `--draft`.** Nev
 **Workflow:**
 1. Create the PR ready for review (no `--draft` flag)
 2. Run the full review/CI cycle (handled by `dev` Steps 6 and 7)
-3. Merge once all gates pass and the user approves
+3. Merge once all gates pass, under the merge-approval rule of the workflow that invoked this skill — `dev` Step 8.4, or `team` § What `team` adds to `dev`. This skill sets no approval rule of its own: restating one here contradicts whichever workflow it does not match. With no workflow active, merge only when the user asks for it.
 
 **Correct approach:**
 ```bash
