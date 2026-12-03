@@ -244,7 +244,7 @@ AskUserQuestion:
     - label: "Create mise.toml"
       description: "Minimal mise.toml pinning rust + cargo:duvet. Reproducible for every contributor, but introduces mise to a repo that does not use it"
     - label: "cargo install"
-      description: "cargo install duvet --version 0.4.3 --locked. No new tooling, but the only in-repo pin is the CI workflow's --version, so contributors must match it by hand or regenerate the snapshot inconsistently"
+      description: "cargo install duvet --version 0.4.3 --locked. No new tooling, but no mise pin: the version is pinned in-repo only by the CI workflow step 6 writes — and by nothing if the repo has no GitHub Actions — so contributors must match it by hand or regenerate the snapshot inconsistently"
     - label: "Abort adoption"
       description: "Change nothing and continue without duvet"
 ```
@@ -431,7 +431,7 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
-# `cargo install duvet --version <the version CI installs> --locked`.
+# `cargo install duvet --version <v> --locked`.
 #
 # The `cd` is not decoration. duvet resolves this config, every specification
 # source, and every source pattern relative to the current working directory and
@@ -470,6 +470,10 @@ path = ".duvet/snapshot.txt"
 enabled = true
 path = ".duvet/reports/report.json"
 ```
+
+**Substitute `<v>` in the header with the duvet version step 1 installed.** On
+the `cargo install` path in a repo with no GitHub Actions, that comment is the
+only place in the repository that names the version.
 
 **Write no `[[specification]]` entries.** The repo has no specs yet, and
 `spec-writer` reports one stanza per spec as they are written. `[[source]]` is the
@@ -624,8 +628,10 @@ adoption's call to leave a user there silently.
 
 Report the two commands — `duvet query -c implementation` and `duvet report --ci`
 — say they must run on every pull request from the repository root, and that
-`.duvet/snapshot.txt` has to be in the checkout for `--ci` to work. Then get an
-explicit decision:
+`.duvet/snapshot.txt` has to be in the checkout for `--ci` to work. **On the
+`cargo install` path, also say that nothing in the repo pins duvet's version**,
+and name the one to install everywhere: `cargo install duvet --version <v>
+--locked` with the version step 1 installed. Then get an explicit decision:
 
 ```
 AskUserQuestion:
@@ -690,7 +696,8 @@ was not written:
 Duvet adopted:
   <mise config path>  + cargo:duvet 0.4.3 (rust already pinned / + rust <version>)
                         — or: cargo:duvet <version> already pinned, left as-is
-                        — or: cargo install duvet --version <v> --locked; pinned in-repo only by CI
+                        — or: cargo install duvet --version <v> --locked; pinned in-repo only by the CI workflow
+                        — or: cargo install duvet --version <v> --locked; NO in-repo pin (no CI workflow) — install duvet <v> everywhere
   .duvet/config.toml  created (snapshot + JSON report, no specifications yet)
                         [[source]]: <the confirmed patterns, with comment styles>
   .duvet/snapshot.txt bootstrapped (empty — no specs registered yet)
