@@ -20,16 +20,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # Installed directly with the runner image's preinstalled cargo rather than
-      # through the awslabs/duvet action, which internally uses a floating
-      # third-party action tag and installs the floating `stable` toolchain.
-      # `--version` pins duvet itself and `--locked` pins its dependency tree to
-      # the crate's own Cargo.lock, so no floating ref is reachable from here.
-      # Keep the version in step with the one AGENTS.md names for regenerating
-      # .duvet/snapshot.txt.
+      # Installed directly rather than through the awslabs/duvet action, which
+      # internally uses a floating third-party action tag and installs the
+      # floating `stable` toolchain. Every version is pinned here: the image's
+      # preinstalled rustup installs Rust 1.97.1 (duvet 0.4.3 needs >= 1.88)
+      # instead of building with whatever Rust the image happens to ship,
+      # `--version` pins duvet itself, and `--locked` pins its dependency tree
+      # to the crate's published Cargo.lock. Keep the duvet version in step with
+      # the one AGENTS.md names for regenerating .duvet/snapshot.txt.
       - name: Install duvet
         run: |
-          cargo install duvet --version 0.4.3 --locked
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 install duvet --version 0.4.3 --locked
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # The actual coverage gate. `duvet report --ci` only diffs the committed
