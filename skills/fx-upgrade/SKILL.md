@@ -55,7 +55,7 @@ it writes files even on an otherwise no-op run.
 
 | ID | Migration | Detect (any one is enough) |
 |----|-----------|--------|
-| **M1** | Instruction files → `AGENTS.md` / `REVIEW.md` | `AGENTS.md` or `REVIEW.md` missing; `CLAUDE.md` has non-pointer content; `.github/copilot-instructions.md` exists; any canonical path is a symlink; `AGENTS.md` lacks the Codex pointer; `AGENTS.md` still holds stale task-tracking language (M1.6); `.coderabbit.yaml` lacks `**/REVIEW.md` or has `code_guidelines.enabled: false` |
+| **M1** | Instruction files → `AGENTS.md` / `REVIEW.md` | `AGENTS.md` or `REVIEW.md` missing; `CLAUDE.md` has non-pointer content; `.github/copilot-instructions.md` exists; any canonical path is a symlink; `AGENTS.md` lacks the Codex pointer; `AGENTS.md` lacks the task-tracking block; `AGENTS.md` still holds stale task-tracking language (M1.6); `.coderabbit.yaml` lacks `**/REVIEW.md` or has `code_guidelines.enabled: false` |
 
 ## Workflow
 
@@ -107,6 +107,8 @@ else
 fi
 if is_plain AGENTS.md; then
   grep -q '## Code Review Rules' AGENTS.md && echo "AGENTS.md: Codex pointer present" || echo "AGENTS.md: Codex pointer MISSING  [MIGRATE]"
+  # fx-setup 6.2's marker: the block's own first line, never a bare /project-management mention
+  grep -qF 'Each task lives in exactly one place' AGENTS.md && echo "AGENTS.md: task-tracking block present" || echo "AGENTS.md: task-tracking block MISSING  [MIGRATE]"
 else
   echo "AGENTS.md: skipped (symlink or missing — already classified above)"
 fi
@@ -114,7 +116,7 @@ fi
 echo "--- stale task language (M1.6) ---"
 if is_plain AGENTS.md; then
   grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md \
-    && echo "  ^ review these: obsolete task rules may survive alongside the current marker  [MIGRATE]" \
+    && echo "  ^ review these: obsolete task rules may survive alongside the current block  [MIGRATE]" \
     || echo "AGENTS.md: no stale task language"
 else
   echo "AGENTS.md: skipped (symlink or missing)"
@@ -220,8 +222,11 @@ reviews it with `git diff` and commits it themselves.
 
 Create whatever the migration left absent, **limited to the instruction-file
 layout**: `AGENTS.md`, `REVIEW.md`, the `CLAUDE.md` pointer, the `## Code Review
-Rules` section, `.coderabbit.yaml`. Use the exact seed blocks from
-`fx-setup` Steps 6.3, 7, 8.2, 8.3 and 9.
+Rules` section, `.coderabbit.yaml`, and the task-tracking block. Use the exact
+seed blocks from `fx-setup` Steps 6.3, 7, 8.2, 8.3 and 9, and decide whether
+each is absent by its own marker — for the task-tracking block, fx-setup 6.2's
+`Each task lives in exactly one place`, never a bare `/project-management`
+mention, which an unrelated line elsewhere in `AGENTS.md` can satisfy.
 
 **Do NOT invoke `fx-setup` here.** It also scaffolds `docs/specs`,
 `docs/changes`, `tasks.md`, and the index files. This skill migrates instruction
@@ -440,13 +445,13 @@ Legacy instruction files often carry task rules that predate `/project-managemen
 | Remove | Keep |
 |---|---|
 | Sentences and bullets describing how to mark tasks done (`- [x]`, "mark complete", PR-number conventions) | Every rule in the same section that is not about task tracking |
-| The MUST-load trigger earlier `fx-setup` versions seeded (`You MUST load the /project-management skill before …` and the rest of that paragraph). It turns every task edit into a skill load, which the explicit-use rule forbids, and it carries the `/project-management` marker, so nothing else replaces it | The current block, which states the rules and names the command |
+| The MUST-load trigger earlier `fx-setup` versions seeded (`You MUST load the /project-management skill before …` and the rest of that paragraph). It turns every task edit into a skill load, which the explicit-use rule forbids | The current block, which states the rules and names the command |
 | References to `PROJECT.md` or `docs/specs/` **as the place tasks live** | References to `docs/specs/` as the place specs live |
 | A heading whose body is *entirely* obsolete task rules | A heading with any surviving content |
 
 If a section is mixed, edit the lines and leave the heading. If you cannot tell whether a rule is task-tracking, **keep it** and mention it in the Step 7 report — a stale rule is recoverable, a deleted one is not.
 
-Then let Step 5 insert the current `/project-management` block.
+Then let Step 5 insert the current task-tracking block wherever its marker is absent.
 
 Section deletion is the reason this lives here and not in fx-setup: removing anything from a user's file must be reviewed.
 

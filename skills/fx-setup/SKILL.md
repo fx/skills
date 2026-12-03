@@ -244,15 +244,17 @@ The dangerous case is `AGENTS.md` missing while `CLAUDE.md` holds real conventio
 
 #### 6.2 Check for CURRENT language
 
-Search `AGENTS.md` for the exact string `/project-management`. This is the only valid marker.
+Search `AGENTS.md` for the exact string `Each task lives in exactly one place` — the first line of the 6.3 block. This is the only valid marker, and `fx-upgrade` Step 5 uses the same one, so a fresh setup and a migration agree on whether the block is present.
 
-- **If `/project-management` is found** → the current marker is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
+**Never use `/project-management` as the marker.** Any mention of the command satisfies it — the old MUST-load trigger, or a stray line elsewhere in the file — so a file without the placement and completion rules reads as current and never receives them.
+
+- **If the marker is found** → the current block is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
 
   ```bash
   grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md
   ```
 
-  Any hit means the file carries both the current rule and a conflicting older one — the last alternative is the MUST-load trigger earlier versions of this step seeded, which carries the marker and so reads as current. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
+  Any hit means the file carries both the current rule and a conflicting older one — the last alternative is the MUST-load trigger earlier versions of this step seeded. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
 - **If NOT found** → missing. Proceed to 6.3.
 
 #### 6.3 Handle stale or missing language
@@ -279,7 +281,7 @@ Run `/project-management` to add, break down, or pick up tasks.
 
 **The block states the rules and names the command; it never tells an agent it MUST load a skill.** A MUST-load line in `AGENTS.md` turns every task edit into a skill invocation, which this catalog's explicit-use rule forbids (`project-management` § Invocation Boundary: reading or editing a task list does not by itself load it). An agent editing a task list follows the rules above directly; `/project-management` is there for a user who wants the full workflow.
 
-**Keep its wording clear of Step 6.2's stale-language grep** — no checkbox literal, no "mark … done", no task sentence naming `docs/specs` — or the next fx-setup run reports the block it just wrote as stale, and `fx-upgrade` M1.6 deletes it.
+**Keep its first line verbatim and its wording clear of Step 6.2's stale-language grep.** The first line is the 6.2 marker; reword it and every repo seeded before the change reads as missing the block and gets a second copy. And no checkbox literal, no "mark … done", no task sentence naming `docs/specs` — or the next fx-setup run reports the block it just wrote as stale, and `fx-upgrade` M1.6 deletes it.
 
 **⛔ FORBIDDEN: Do NOT add ANY of the following to AGENTS.md:**
 - Task-tracking rules beyond the block above — the full procedure stays in `/project-management`
@@ -469,7 +471,7 @@ If Step 5.5 found a legacy layout, always end the report with the specific findi
 - **Offer migration** if PROJECT.md exists
 - **Keep it minimal** — bare templates, not example content
 - **Idempotent** — safe to run multiple times; repeated runs MUST NOT duplicate content
-- **Exact marker checks** — AGENTS.md checks for `/project-management`, REVIEW.md checks for `docs/changes/`, CLAUDE.md checks for `@AGENTS.md`
+- **Exact marker checks** — AGENTS.md checks for `Each task lives in exactly one place`, REVIEW.md checks for `docs/changes/`, CLAUDE.md checks for `@AGENTS.md`
 - **Report stale language, do not replace it** — if old-style references exist (`PROJECT.md`, `docs/specs/` for tasks), append the current block and report the stale section for `/fx-upgrade`
 - **Insert ONLY the exact blocks specified** — do NOT expand, embellish, or add detail to the AGENTS.md, REVIEW.md, or CLAUDE.md content. The blocks above are the complete content. Adding anything extra violates the design
 - **Prepend for REVIEW.md** — review rules go at the TOP so they're seen first
