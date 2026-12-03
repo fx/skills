@@ -214,7 +214,7 @@ duvet extract -f markdown -o "$scratch/out" docs/specs/<spec-name>/index.md
 rm -rf "$scratch"
 ```
 
-**Extract under a fresh `mktemp -d` directory and remove it before you finish.** The extracted TOMLs are scratch output, not a file this skill creates: nothing of them may outlive the run, in the repository or out of it, or the skill has left a file outside `docs/` behind. A fixed path such as `/tmp/duvet-check` persists and is shared: duvet never prunes stale TOMLs, so a reused directory counts requirements from an earlier run or another spec, and concurrent runs overwrite each other. Two details of `-o` are load-bearing: it must name a path that does not exist yet — duvet 0.4.3 rejects an existing directory with `single file extraction not supported` — and it must never be omitted, because it defaults to `.` and would write the TOMLs into the repository.
+**Extract under a fresh `mktemp -d` directory and remove it before you finish.** The extracted TOMLs are scratch output, not a file this skill creates: nothing of them may outlive the run, in the repository or out of it, or the skill has left a file outside `docs/` behind. A fixed path such as `/tmp/duvet-check` persists and is shared: duvet never prunes stale TOMLs, so a reused directory counts requirements from an earlier run or another spec, and concurrent runs overwrite each other. Two details of `-o` are load-bearing: it must name a path that does not exist yet — duvet 0.4.3 rejects an existing directory with `single file extraction not supported` — and it must never be omitted, because it defaults to `.` and would write the TOMLs into the repository. This extraction needs no write-target check: everything it writes lies under a directory `mktemp -d` has just created, empty and private to you, so no link can already be there.
 
 If the reported requirement count does not match the normative statements you wrote, the spec is malformed — fix it before finishing. A count **lower** than expected means a requirement is not a `###` heading or carries no keyword; a count **higher** means keywords leaked out of your requirement sections. The extracted TOMLs are also the authoritative quote text for whoever writes the annotations; rendered markdown is not.
 
@@ -616,11 +616,7 @@ Skip entirely if `.duvet/` does not exist.
 
 **1. The `[[specification]]` stanza for every new spec.** Emit it filled in and ready to paste, and repeat the `format = "markdown"` warning verbatim — see "Report the registration a new spec needs" above.
 
-**2. The snapshot needs regenerating.** `.duvet/snapshot.txt` is committed and CI runs `duvet report --ci`, which fails whenever the re-derived report disagrees with the committed snapshot. Adding, renaming, or removing **any** requirement turns that job red. Report the exact command:
-
-```bash
-cd "$(git rev-parse --show-toplevel)" && rm -rf .duvet/requirements && duvet report
-```
+**2. The snapshot needs regenerating.** `.duvet/snapshot.txt` is committed and CI runs `duvet report --ci`, which fails whenever the re-derived report disagrees with the committed snapshot. Adding, renaming, or removing **any** requirement turns that job red. Report the exact command — `fx-setup` → `references/duvet-adoption.md` § What duvet writes' guarded command, with `$repo_root` as `"$(git rev-parse --show-toplevel)"`, `$duvet` as `duvet`, and `[SKILLS_DIR]` resolved to its absolute path. It checks every path duvet writes before running it: duvet writes through a symlinked `.duvet/snapshot.txt` or report file without noticing, and that section is the one list of those paths.
 
 The `cd` is not optional. duvet resolves the config, every specification source, and every source pattern relative to the current working directory and never searches upwards, so the same command run from a subdirectory loads 0 specifications, writes no snapshot, and still exits 0 — a silent no-op that looks like success.
 
@@ -664,7 +660,7 @@ After completing all phases, report:
 5. **Requirements needing traces** (duvet mode only) — list every requirement you created or renamed **by REQ ID and heading**, so an implementing skill can establish the annotations. Call out renamed headings separately: those break existing annotations and need them re-pointed, not newly written.
 6. **duvet wiring to apply** (duvet mode only) — everything from Phase 6.3 that you reported instead of applying, because it lives outside `docs/`:
    - the `[[specification]]` stanza for each new spec, with its `format = "markdown"` warning
-   - the snapshot regeneration command, `cd "$(git rev-parse --show-toplevel)" && rm -rf .duvet/requirements && duvet report` — root-qualified, because duvet is cwd-relative and the un-`cd`'d form is a silent no-op from a subdirectory
+   - the snapshot regeneration command — the guarded command from `fx-setup` → `references/duvet-adoption.md` § What duvet writes, root-qualified, because duvet is cwd-relative and the un-`cd`'d form is a silent no-op from a subdirectory
    - any `[[source]]` pattern gap that would leave the new requirements untraceable
    - the warning that the spec PR's duvet check stays red until traces land, plus your recommended sequencing
 7. **Suggested next steps**:

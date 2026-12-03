@@ -106,12 +106,14 @@ rule.
 **Check every write target before the first write.** Once step 1 has settled
 the install method and step 6's branch is known, and before anything is written,
 run fx-setup's write-rule check (`adoption.md` § Who gates on what) on every path
-adoption will write — `duvet report` writes the three `.duvet/` paths:
+adoption will write — the files duvet itself writes are the ones § What duvet
+writes lists:
 
 ```bash
 bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh \
   <mise config step 1 edits or creates — omit on the cargo install path> \
-  .duvet/config.toml .duvet/snapshot.txt .duvet/reports .duvet/requirements \
+  .duvet/config.toml \
+  <every path in § What duvet writes> \
   .gitignore \
   <.github/workflows/duvet.yml, or the existing workflow step 6 edits — omit with no GitHub Actions>
 ```
@@ -298,7 +300,8 @@ valid invocation, just differently located.
 
 **Whichever form succeeds here is `$duvet` for every later duvet call in this
 procedure.** Record it and use it verbatim — step 4's bootstrap, and any re-run or
-re-verification you do afterwards:
+re-verification you do afterwards, each through § What duvet writes' guarded
+command when it writes:
 
 ```bash
 duvet="duvet"                          # or "$HOME/.cargo/bin/duvet", or "mise exec -- duvet"
@@ -515,12 +518,12 @@ exists, `spec-writer` switches to duvet mode.
 
 ### 4. Bootstrap the snapshot
 
-Use the `$duvet` invocation resolved in step 2, from `$repo_root`:
+Run § What duvet writes' guarded command — it writes `.duvet/snapshot.txt`, the
+reports and `.duvet/requirements/` — then verify, in the same command so nothing
+can replace a freshly written file in between:
 
 ```bash
-cd "$repo_root"
-$duvet report        # writes .duvet/snapshot.txt (and .duvet/reports/)
-$duvet report --ci   # must exit 0
+<§ What duvet writes' guarded command> && $duvet report --ci   # must exit 0
 ```
 
 Both parts matter. A bare `duvet` here breaks the mise install path (step 2), and
@@ -693,6 +696,51 @@ finish or revert with `git status` in hand.
 
 **Do not commit.** Leave every file in the working tree for the user to review,
 the same way `fx-upgrade` leaves its migrations.
+
+## What duvet writes
+
+**Every duvet command that writes runs only after the paths it writes pass
+fx-setup's write-rule check.** duvet opens its output files without checking for
+links, so a `.duvet/reports/report.json` or `.duvet/snapshot.txt` that is a
+symlink sends the write wherever it points (verified on duvet 0.4.3: both were
+written through to targets outside the repository). Verified on 0.4.3, from
+`$repo_root`:
+
+| Command | Writes |
+|---|---|
+| `duvet report` | `.duvet/snapshot.txt`, `.duvet/reports/report.json`, `.duvet/reports/report.html`, one TOML per spec section under `.duvet/requirements/` |
+| `duvet report --ci` | the two reports and `.duvet/requirements/` — not the snapshot |
+| `duvet query -c implementation` | `.duvet/requirements/` |
+| `duvet help` | nothing |
+
+The snapshot and JSON paths are the config's `[report.*] path` values; if the
+config names others, check those instead. This is the one list — every check
+below and in step 4 uses it, and no other place restates it.
+
+The guarded command, for the bootstrap in step 4 and every later regeneration
+this procedure runs:
+
+```bash
+cd "$repo_root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh \
+    .duvet/snapshot.txt .duvet/reports/report.json .duvet/reports/report.html \
+    .duvet/requirements &&
+  rm -rf .duvet/requirements &&
+  $duvet report
+```
+
+`.duvet/requirements/` holds a TOML per spec section at paths derived from the
+specs, so its descendants cannot be listed ahead of time. Checking the directory
+and then removing it closes that gap: once `.duvet/requirements` is known to be a
+real in-repo directory, `rm -rf` deletes it and every descendant, links included,
+without following any of them, and duvet recreates the tree fresh. The removal is
+also the stale-TOML fix the config header explains. A `REFUSED` line stops the
+command before duvet runs; report the path and stop, as for any failed step.
+
+`duvet report --ci` and `duvet query` write only paths the guarded command has
+just recreated, so they run directly after it, in the same command. A CI run
+needs no check: a fresh checkout holds none of these paths except the committed
+snapshot, which `--ci` only reads.
 
 ## The half-adoption hazard — say this out loud
 
