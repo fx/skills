@@ -10,7 +10,8 @@
 #     group), with the process's start time on line 2 — SKILL.md Step 8 signals
 #     the group only while the PID still has that start time
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
-#   $VERIFY_DIR/compose-started (project directory + compose file) when this
+#   $VERIFY_DIR/compose-started (project directory + compose file + project
+#     name, resolved once and passed with -p to every compose call) when this
 #     run created the compose project, $VERIFY_DIR/env-created (path +
 #     identity) when it created .env from a template — each written to a .tmp
 #     name and moved into place, so a record is complete or absent
@@ -200,35 +201,41 @@ start_compose_services() {
         echo "[Compose] ❌ compose config failed — not starting or claiming the stack" >&2
         return 1
     fi
+    # The one resolution of the project name; every later call pins it with -p,
+    # so a .env created later (COMPOSE_PROJECT_NAME) cannot redirect it
     project=$(printf '%s\n' "$config" | sed -n 's/^name: *//p' | head -n 1)
-    if ! containers=$("${dc[@]}" -f "$compose_file" ps -a -q); then
+    if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+        echo "[Compose] ❌ could not read the compose project name — not starting or using the stack" >&2
+        return 1
+    fi
+    dc+=(-p "$project" -f "$compose_file")
+    if ! containers=$("${dc[@]}" ps -a -q); then
         echo "[Compose] ❌ compose ps failed — not starting or claiming the stack" >&2
         return 1
     fi
-    if [[ -n "$project" ]] \
-       && ! networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project"); then
+    if ! networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project"); then
         echo "[Compose] ❌ docker network ls failed — not starting or claiming the stack" >&2
         return 1
     fi
 
-    if [[ -n "$project" ]] && [[ -z "$containers$networks" ]]; then
+    if [[ -z "$containers$networks" ]]; then
         # Claimed. Record first: an `up` that fails halfway has still created resources.
-        # One record, directory + file, moved into place so it is never half-written.
-        if ! printf '%s\n%s\n' "$PWD" "$compose_file" > "$VERIFY_DIR/compose-started.tmp" \
+        # One record, directory + file + project, moved into place so it is never half-written.
+        if ! printf '%s\n%s\n%s\n' "$PWD" "$compose_file" "$project" > "$VERIFY_DIR/compose-started.tmp" \
            || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
             echo "[Compose] ❌ could not record the stack as this run's — not starting it" >&2
             return 1
         fi
         echo "[Compose] Starting services from $compose_file..."
-        "${dc[@]}" -f "$compose_file" up -d
+        "${dc[@]}" up -d
     else
         # Not claimed: use it strictly as found. Never `up` — it recreates any
         # container whose config or image changed. Missing services are the
         # user's to start (SKILL.md Step 3.3).
-        echo "[Compose] ⚠️  Project ${project:-(name unreadable)} was not created by this run — using it as found; cleanup leaves it alone."
+        echo "[Compose] ⚠️  Project $project was not created by this run — using it as found; cleanup leaves it alone."
         local services running svc missing=""
-        if ! services=$("${dc[@]}" -f "$compose_file" config --services) \
-           || ! running=$("${dc[@]}" -f "$compose_file" ps --services --filter status=running); then
+        if ! services=$("${dc[@]}" config --services) \
+           || ! running=$("${dc[@]}" ps --services --filter status=running); then
             echo "[Compose] ❌ could not read which compose services are running" >&2
             return 1
         fi
@@ -242,17 +249,17 @@ start_compose_services() {
         if [[ -n "$missing" ]]; then
             echo "[Compose] ❌ Services not running in a project this run did not create:$missing" >&2
             echo "[Compose]    This run will not start them. To start them yourself:" >&2
-            echo "[Compose]    docker compose -f $compose_file up -d$missing" >&2
+            echo "[Compose]    docker compose -p $project -f $compose_file up -d$missing" >&2
             return 1
         fi
     fi
 
     # Wait for healthchecks if defined
     if docker compose version > /dev/null 2>&1; then
-        if docker compose -f "$compose_file" ps --format json 2>/dev/null | grep -q '"Health"'; then
+        if "${dc[@]}" ps --format json 2>/dev/null | grep -q '"Health"'; then
             echo "[Compose] Waiting for services to be healthy..."
             for i in $(seq 1 30); do
-                UNHEALTHY=$(docker compose -f "$compose_file" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
+                UNHEALTHY=$("${dc[@]}" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
                 if [[ "$UNHEALTHY" -eq 0 ]]; then
                     echo "[Compose] All services healthy."
                     break
@@ -270,11 +277,7 @@ start_compose_services() {
     fi
 
     echo "[Compose] Service status:"
-    if docker compose version > /dev/null 2>&1; then
-        docker compose -f "$compose_file" ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || docker compose -f "$compose_file" ps
-    else
-        docker-compose -f "$compose_file" ps
-    fi
+    "${dc[@]}" ps
 }
 
 # --- Environment files ---

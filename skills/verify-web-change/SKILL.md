@@ -112,7 +112,7 @@ done
 echo "Compose file: ${COMPOSE_FILE:-none}"
 ```
 
-If no compose file is found, skip to Step 4. Otherwise carry `COMPOSE_FILE` into every later step: every compose command this skill runs passes `-f "$COMPOSE_FILE"`, so setup, health checks and cleanup all address the file this step selected rather than whatever `docker compose` would discover on its own.
+If no compose file is found, skip to Step 4. Otherwise carry `COMPOSE_FILE` into every later step, and `COMPOSE_PROJECT` once Step 3.3 resolves it: every compose command this skill runs passes `-p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE"` from the project directory, so setup, health checks and cleanup all address the project and file resolved once, rather than whatever `docker compose` would derive on its own.
 
 #### 3.2 Verify Docker Daemon is Running
 
@@ -159,11 +159,13 @@ fi
 
 Skip this if Step 3.2 left Docker not running.
 
-Claim the stack as this run's only when, at the moment of the check, its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made. A name that cannot be read claims nothing either.
+Claim the stack as this run's only when, at the moment of the check, its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made.
+
+**The project name is resolved once, here, and pinned from then on.** Compose otherwise re-derives it on every call from the directory, the environment and `.env` — and Step 4.2 may create a `.env` whose `COMPOSE_PROJECT_NAME` would send a later `down` to an unrelated project while this run's stack keeps running. So the first `config` resolves it, it goes into the ownership record, and every later command passes it with `-p`. A name that cannot be read stops this step: nothing after it could be pinned.
 
 **A project this run did not claim is used strictly as found: never run `up` on it.** `up -d` does not only start what is missing — it recreates any existing container whose configuration or image changed, which modifies resources this run did not create. Instead, check that every service the compose file defines is running. If any is not, stop: report which services are not running and the exact command the user could run to start them, and leave starting them to the user. Step 8 leaves an unclaimed project alone.
 
-The ownership record is one file holding the project directory and the compose file, written to a temporary name and moved into place before `up` — Step 8 needs both to run `down` on the same project, and refuses a record that lacks either.
+The ownership record is one file holding the project directory, the compose file and the project name, written to a temporary name and moved into place before `up` — Step 8 needs all three to run `down` on the same project, and refuses a record that lacks any.
 
 Every read is checked on its own status. A failed `ps` — daemon down, invalid compose file — prints nothing, and nothing reads as "no resources", so a suppressed error would claim someone else's project. If this block fails, report it and go to Step 8.
 
@@ -182,21 +184,26 @@ if ! COMPOSE_CONFIG=$("${DC[@]}" config); then
     echo "❌ compose config failed — not starting or claiming the stack" >&2
     exit 1
 fi
-PROJECT=$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^name: *//p' | head -n 1)
+# The one resolution of the project name; every later command pins it with -p
+COMPOSE_PROJECT=$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^name: *//p' | head -n 1)
+if [[ ! "$COMPOSE_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    echo "❌ could not read the compose project name — not starting or using the stack" >&2
+    exit 1
+fi
+echo "COMPOSE_PROJECT=$COMPOSE_PROJECT"
+DC+=(-p "$COMPOSE_PROJECT")
 if ! CONTAINERS=$("${DC[@]}" ps -a -q); then
     echo "❌ compose ps failed — not starting or claiming the stack" >&2
     exit 1
 fi
-NETWORKS=""
-if [[ -n "$PROJECT" ]] \
-   && ! NETWORKS=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT"); then
+if ! NETWORKS=$(docker network ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT"); then
     echo "❌ docker network ls failed — not starting or claiming the stack" >&2
     exit 1
 fi
-if [[ -n "$PROJECT" ]] && [[ -z "$CONTAINERS$NETWORKS" ]]; then
+if [[ -z "$CONTAINERS$NETWORKS" ]]; then
     # Claimed. Record first: an `up` that fails halfway has still created resources.
-    # One record, directory + file, moved into place so it is never half-written.
-    if ! printf '%s\n%s\n' "$PWD" "$COMPOSE_FILE" > "$VERIFY_DIR/compose-started.tmp" \
+    # One record, directory + file + project, moved into place so it is never half-written.
+    if ! printf '%s\n%s\n%s\n' "$PWD" "$COMPOSE_FILE" "$COMPOSE_PROJECT" > "$VERIFY_DIR/compose-started.tmp" \
        || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
         echo "❌ could not record the stack as this run's — not starting it" >&2
         exit 1
@@ -204,7 +211,7 @@ if [[ -n "$PROJECT" ]] && [[ -z "$CONTAINERS$NETWORKS" ]]; then
     "${DC[@]}" up -d
 else
     # Not claimed: use it strictly as found — no `up`, which could recreate containers.
-    echo "⚠️  Compose project ${PROJECT:-(name unreadable)} was not created by this run — using it as found; Step 8 leaves it alone."
+    echo "⚠️  Compose project $COMPOSE_PROJECT was not created by this run — using it as found; Step 8 leaves it alone."
     if ! SERVICES=$("${DC[@]}" config --services) \
        || ! RUNNING=$("${DC[@]}" ps --services --filter status=running); then
         echo "❌ could not read which compose services are running" >&2
@@ -221,7 +228,7 @@ else
     if [[ -n "$MISSING" ]]; then
         echo "❌ Services not running in a project this run did not create:$MISSING" >&2
         echo "   This run will not start them. To start them yourself:" >&2
-        echo "   docker compose -f $COMPOSE_FILE up -d$MISSING" >&2
+        echo "   docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE up -d$MISSING" >&2
         exit 1
     fi
 fi
@@ -233,10 +240,10 @@ fi
 # If compose services define healthchecks, wait for them
 if docker compose version > /dev/null 2>&1; then
     # Check if any services have healthchecks
-    if docker compose -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -q '"Health"'; then
+    if docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -q '"Health"'; then
         echo "Waiting for healthy services..."
         for i in $(seq 1 30); do
-            UNHEALTHY=$(docker compose -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
+            UNHEALTHY=$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
             if [[ "$UNHEALTHY" -eq 0 ]]; then
                 echo "All services healthy."
                 break
@@ -258,7 +265,7 @@ After compose services start, check that critical ports are actually listening:
 
 ```bash
 # Common service ports — check whatever the compose file exposes
-docker compose -f "$COMPOSE_FILE" ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null || docker-compose -f "$COMPOSE_FILE" ps
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
 ```
 
 If a database or API service failed to start, report it and decide whether to continue.
@@ -701,19 +708,21 @@ if [[ -e "$VERIFY_DIR/dev-server.pid" ]]; then
 fi
 
 # Take the compose project down only if this run created it (Step 3.3).
-# The record is two lines — project directory, compose file — and both are required.
+# The record is three lines — project directory, compose file, project name — all
+# required; the name is passed with -p, never re-derived from the directory or .env.
 if [[ -e "$VERIFY_DIR/compose-started" ]]; then
-    REC_DIR=""; REC_FILE=""
-    if ! { IFS= read -r REC_DIR && IFS= read -r REC_FILE; } < "$VERIFY_DIR/compose-started" \
+    REC_DIR=""; REC_FILE=""; REC_PROJECT=""
+    if ! { IFS= read -r REC_DIR && IFS= read -r REC_FILE && IFS= read -r REC_PROJECT; } < "$VERIFY_DIR/compose-started" \
        || [[ -z "$REC_DIR" ]] || [[ -z "$REC_FILE" ]] \
+       || [[ ! "$REC_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
        || [[ ! -d "$REC_DIR" ]] || [[ ! -f "$REC_DIR/$REC_FILE" ]]; then
         echo "❌ Incomplete or unreadable compose record — stack not stopped" >&2
         CLEANUP_FAILED=true
     else
         if docker compose version > /dev/null 2>&1; then
-            DC=(docker compose -f "$REC_FILE")
+            DC=(docker compose -p "$REC_PROJECT" -f "$REC_FILE")
         else
-            DC=(docker-compose -f "$REC_FILE")
+            DC=(docker-compose -p "$REC_PROJECT" -f "$REC_FILE")
         fi
         if ! (cd "$REC_DIR" && "${DC[@]}" down); then
             echo "❌ Compose stack this run started in $REC_DIR did not stop" >&2
@@ -816,9 +825,9 @@ docker info > /dev/null 2>&1 && echo "Docker is running"
 
 ### Docker Compose Services Won't Start
 
-- Check logs: `docker compose -f "$COMPOSE_FILE" logs` or `docker-compose -f "$COMPOSE_FILE" logs`
+- Check logs: `docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" logs`
 - Check if ports are in use: `ss -tlnp | grep <port>`
-- Check if images need pulling: `docker compose -f "$COMPOSE_FILE" pull`
+- Check if images need pulling: `docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" pull`
 - Ensure Docker daemon is running first (see above)
 
 ### Playwright MCP Not Found
@@ -827,7 +836,7 @@ Install the MCP server and configure it in Claude Code settings.
 ### Application Won't Start
 - Check dev server logs: `tail -30 "$VERIFY_DIR/dev-server.log"`
 - Check if ports are already in use: `ss -tlnp | grep $PORT`
-- Verify docker services are running: `docker compose -f "$COMPOSE_FILE" ps`
+- Verify docker services are running: `docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps`
 - Check for missing environment variables — look for `.env.example`
 - Review startup logs for errors
 
