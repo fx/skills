@@ -156,11 +156,12 @@ Every long wait in this lifecycle — reviewer waiters, the CI waiter, sub-agent
 deliver more than was asked.
 
 The rule is defined once, in `references/scope-contract.md` § The sprawl stop
-rule, and is not restated here — read it before you start. Its § When to stop
-lists every trigger, § Size signal changes the threshold, not the rule sets how
-early each Scope Brief size signal stops, and § Calibration — do NOT stop for
-these lists the work inside the request's natural boundary, which never
-triggers it. A copy here would drift, and the stale copy is the narrower one: an
+rule, and is not restated here — read it before you start. That section defines
+what to do: § When to stop lists every trigger, and § Calibration — do NOT stop
+for these lists the work inside the request's natural boundary, which never
+triggers it. The Scope Brief's size signal decides how early you stop; the
+per-signal thresholds are in its section titled "Size signal changes the
+threshold, not the rule". A copy here would drift, and the stale copy is the narrower one: an
 earlier one dropped the dependency trigger and the `narrow`-needs-`open-ended`
 trigger, and so under-stopped.
 
