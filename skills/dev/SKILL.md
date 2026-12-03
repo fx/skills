@@ -153,25 +153,21 @@ Every long wait in this lifecycle — reviewer waiters, the CI waiter, sub-agent
 ### Scope Discipline (STOP rule)
 
 **When the work outgrows the request, stop and tell the user.** Do not silently
-deliver more than was asked. Full rule and calibration:
-`references/scope-contract.md`.
+deliver more than was asked.
 
-Stop when you discover the task needs materially more than its own framing
-implies: subsystems the user never named, a migration or breaking change, several
-PRs where one was implied, or an architectural decision the user has not made.
+The rule is defined once, in `references/scope-contract.md` § The sprawl stop
+rule, and is not restated here — read it before you start. Its § When to stop
+lists every trigger, § Size signal changes the threshold, not the rule sets how
+early each Scope Brief size signal stops, and § Calibration — do NOT stop for
+these lists the work inside the request's natural boundary, which never
+triggers it. A copy here would drift, and the stale copy is the narrower one: an
+earlier one dropped the dependency trigger and the `narrow`-needs-`open-ended`
+trigger, and so under-stopped.
+
 Report in two or three sentences — what you found, why it exceeds the request,
 the cheapest path forward — offer the narrow option first, and wait. Deliver
 everything unambiguously in scope first; never stop with nothing done.
-
-The threshold moves with the Scope Brief's size signal: a `narrow` request stops
-at any overrun, `normal` stops at an unmade decision or a reach beyond the named
-subsystem, `open-ended` stops only at architectural forks or irreversible actions.
-
-**Do NOT stop for work inside the request's natural boundary:** tests for code you
-just wrote, docs the change invalidates, fixing a build you broke, following an
-approved change document to completion, or resolving findings classified
-`required-by-contract` / `regression-caused-by-change`. Over-triggering is its own
-failure mode.
+Over-triggering is its own failure mode.
 
 ### Test Policy
 
@@ -278,10 +274,10 @@ rules: `references/scope-contract.md` (beside this skill).
 - **Known-and-accepted:** <deliberate states a reviewer would otherwise flag>
 ```
 
-Derive **size signal** from the user's own language: "just", "real quick",
-"only", "small", "minimal" → `narrow`; "thoroughly", "comprehensive", "audit",
-"properly" → `open-ended`; otherwise `normal`. A `narrow` request is a budget,
-not filler — honour it.
+Derive **size signal** from the user's own language, using the phrase table in
+`references/scope-contract.md` § Field rules — it is the one list, so do not
+work from memory or a copy of it. A `narrow` request is a budget, not filler —
+honour it.
 
 **The Scope Brief MUST be included verbatim in every downstream sub-agent prompt
 and every reviewer invocation in Steps 4, 4.5, 4.6, 6, and 8** — verifiers

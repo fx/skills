@@ -20,7 +20,7 @@ Your output is the first place the user's framing can be lost — and once lost,
 
 - **Verbatim request** — quote the user exactly. Never normalize "just patch it real quick" into "patch the module". The qualifiers ARE requirements.
 - **Interpreted scope**, **deliverable type**, and an explicit **out of scope** list with reasons.
-- **Size signal** — `narrow` for "just / only / real quick / small / minimal", `open-ended` for "thoroughly / comprehensive / audit / properly", else `normal`.
+- **Size signal** — `narrow`, `normal`, or `open-ended`, derived from the user's own phrasing with the phrase table in `scope-contract.md` § Field rules. Use that table, not a remembered subset: a phrase missing from a copy silently turns a `narrow` request into a `normal` one.
 
 Requirements you infer but the user did not ask for belong in a separate **Assumptions and candidate scope** section, never mixed into the requirements themselves. If analysis shows the request needs materially more than its framing implies, say so explicitly in the output rather than silently expanding the requirement list.
 
