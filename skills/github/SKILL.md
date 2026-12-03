@@ -132,8 +132,8 @@ If a workflow requires a new version to be published (e.g., updating a dependenc
 Always verify that `gh` commands produced the expected result:
 
 ```bash
-# After editing PR description
-gh pr edit 13 --body-file /tmp/pr-body.md
+# After editing PR description (BODY_FILE from mktemp — see § Update PR Description)
+gh pr edit 13 --body-file "$BODY_FILE"
 gh pr view 13 --json body -q .body | head -20  # Verify it worked
 
 # After resolving threads
@@ -458,15 +458,19 @@ EOF
 **Recommended approach** (most reliable):
 
 ```bash
-# Write description to file first
-cat > /tmp/pr-body.md <<'EOF'
+# Write description to a fresh temp file first
+BODY_FILE=$(mktemp)
+cat > "$BODY_FILE" <<'EOF'
 ## Summary
 ...
 EOF
 
 # Update via GitHub API
-gh api repos/owner/repo/pulls/13 -X PATCH -F body=@/tmp/pr-body.md
+gh api repos/owner/repo/pulls/13 -X PATCH -F body=@"$BODY_FILE"
+rm -f -- "$BODY_FILE"
 ```
+
+**Never write the body to a fixed path such as `/tmp/pr-body.md`.** Every run that uses the same name shares one file — `team` edits several PRs at once — so one run's body can be published on another run's PR. `mktemp` gives each invocation its own file, as `dev` Step 5 does.
 
 See `references/known-issues.md` for failed approaches and why they don't work.
 
@@ -735,15 +739,15 @@ When encountering a new `gh` CLI issue:
 **Problem encountered:**
 ```bash
 gh pr edit 13 --body "$(cat <<'EOF'
-$(cat /tmp/pr-body.md)
+$(cat "$BODY_FILE")
 EOF
 )"
-# Result: Literal string "$(cat /tmp/pr-body.md)" in PR description
+# Result: Literal string "$(cat "$BODY_FILE")" in PR description
 ```
 
 **Solution found:**
 ```bash
-gh api repos/owner/repo/pulls/13 -X PATCH -F body=@/tmp/pr-body.md
+gh api repos/owner/repo/pulls/13 -X PATCH -F body=@"$BODY_FILE"
 # Result: PR description correctly updated
 ```
 
