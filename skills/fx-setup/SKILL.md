@@ -276,10 +276,10 @@ Each task lives in exactly one place:
 
 A PR that finishes a task checks its box in the file where it lives, in that same PR. When that finishes every task in a change document, the same PR sets the document's `**Status:**` to `complete` and updates its entries in `docs/index.yml` and `docs/index.md`.
 
-Run `/project-management` to add, break down, or pick up tasks.
+The user can run `/project-management` to add, break down, or pick up tasks. Agents follow the rules above directly and load that skill only when the user explicitly invokes it.
 ```
 
-**The block states the rules and names the command; it never tells an agent it MUST load a skill.** A MUST-load line in `AGENTS.md` turns every task edit into a skill invocation, which this catalog's explicit-use rule forbids (`project-management` § Invocation Boundary: reading or editing a task list does not by itself load it). An agent editing a task list follows the rules above directly; `/project-management` is there for a user who wants the full workflow.
+**The block states the rules and names the command; it never tells an agent it MUST load a skill.** A MUST-load line in `AGENTS.md` turns every task edit into a skill invocation, which this catalog's explicit-use rule forbids (`project-management` § Invocation Boundary: reading or editing a task list does not by itself load it). The command is named as the user's to run, never as an imperative: a bare "Run `/project-management`" reads to an agent as an instruction to invoke it, which is the same trigger in politer words.
 
 **Keep its first line verbatim and its wording clear of Step 6.2's stale-language grep.** The first line is the 6.2 marker; reword it and every repo seeded before the change reads as missing the block and gets a second copy. And no checkbox literal, no "mark … done", no task sentence naming `docs/specs` — or the next fx-setup run reports the block it just wrote as stale, and `fx-upgrade` M1.6 deletes it.
 
@@ -301,7 +301,7 @@ Otherwise `CLAUDE.md` is a plain in-repo file or absent:
 
 - **If `CLAUDE.md` does not exist** → create it with the block below.
 - **If `CLAUDE.md` already contains `@AGENTS.md`** → current, skip to Step 8.
-- **If `CLAUDE.md` exists with other content** → Step 5.5 already flagged this as legacy. **Do not modify it** — run `/fx-upgrade`.
+- **If `CLAUDE.md` exists with other content** → Step 5.5 already flagged this as legacy. **Do not modify it** — report it and tell the user to run `/fx-upgrade`; never invoke it yourself.
 
 **The EXACT block for a fresh `CLAUDE.md`:**
 
