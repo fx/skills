@@ -8,6 +8,10 @@ Read `REVIEW.md` at the repository root and apply it in full as the review rules
 
 Put a rule about **writing** skills here. Put a rule about **reviewing** them in `REVIEW.md`. Never edit `CLAUDE.md` to add content — edit this file, which it imports.
 
+## Every change lands through a pull request
+
+Every change to this repository lands through a pull request that follows the `dev`/`team` SDLC — local review, Copilot review, and CI green, including the duvet check — never a direct commit or push to `main`. Direct commits skipped the review and CI gates this catalog itself requires of every other repository.
+
 ## Layout
 
 ```
@@ -138,9 +142,9 @@ duvet# <the requirement text>
 
 The `<!--` and `-->` delimiters must sit on their own lines; duvet reads the whole line after the meta prefix and a single-line form folds the closing delimiter into the value.
 
-Regenerate the report with `rm -rf .duvet/requirements && duvet report`. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind.
+`.duvet/snapshot.txt` is committed, and the `Requirements traceability` workflow (`.github/workflows/duvet.yml`) runs `duvet query -c implementation` and `duvet report --ci` on every pull request and every push to `main`: it fails when a requirement has no citing annotation, or when the re-derived report disagrees with the committed snapshot. Any change to a spec or an annotation therefore regenerates and commits the snapshot in the same PR.
 
-Snapshot and CI enforcement are not yet wired up in this repository.
+Regenerate it from the repository root with `rm -rf .duvet/requirements && duvet report`, using duvet 0.4.3 — the version CI pins. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
 
 ## Testing
 

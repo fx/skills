@@ -73,7 +73,7 @@ Everything else keeps its plain name. `AGENTS.md` has the avoid-list and the che
 
 ## Requirements
 
-Most skills assume `git` and the GitHub CLI (`gh`), authenticated. Beyond that: `fx-review with local` needs the Codex CLI, or the Claude Code CLI when running on Codex; `verify-web-change` needs the Playwright MCP server; `fx-review with copilot` and `with coderabbit` need those GitHub Apps installed on the repository, and degrade to a `NOT_CONFIGURED` status when they are not. Review is exactly one local reviewer before the PR, then Copilot and CodeRabbit on the PR.
+Most skills assume `git` and the GitHub CLI (`gh`), authenticated. Beyond that: `fx-review with local` needs the Codex CLI, or the Claude Code CLI when running on Codex; `verify-web-change` needs the Playwright MCP server; `fx-review with copilot` and `with coderabbit` need those GitHub Apps installed on the repository, and degrade to a `NOT_CONFIGURED` status when they are not. Review is exactly one local reviewer before the PR, then Copilot on the PR, plus CodeRabbit where its GitHub App is installed (this catalog's own repository has none).
 
 ## Contributing
 

@@ -1,3 +1,29 @@
+# Regenerating the snapshot
+# -------------------------
+# `.duvet/snapshot.txt` is committed and `duvet report --ci` fails whenever the
+# re-derived report disagrees with it. After editing a spec or any annotation,
+# regenerate from the REPOSITORY ROOT with:
+#
+#     cd "$(git rev-parse --show-toplevel)" && rm -rf .duvet/requirements && duvet report
+#
+# If `duvet` is not on your PATH, substitute the invocation your install
+# provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
+# mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
+# `cargo install duvet --locked`.
+#
+# The `cd` is not decoration. duvet resolves this config, every specification
+# source, and every source pattern relative to the current working directory and
+# never searches upwards, so the same command run from a subdirectory loads 0
+# specifications, writes no snapshot, and still exits 0 — a silent no-op that
+# looks like success.
+#
+# The `rm -rf` is not optional either. `duvet report` writes one TOML file per
+# current spec section into `.duvet/requirements/` and never deletes stale ones,
+# so renaming or removing a requirement heading leaves an orphan TOML behind.
+# That orphan makes duvet fail locally with `missing section "..."` while CI —
+# which runs from a fresh checkout, where `.duvet/requirements/` is gitignored —
+# passes. Deleting the directory first keeps local and CI results identical.
+
 '$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
 
 # The authority spec is prose markdown, not an IETF RFC. Without an explicit
@@ -24,6 +50,10 @@ format = "markdown"
 pattern = "skills/**/SKILL.md"
 type = "implication"
 comment-style = { meta = "duvet=", content = "duvet#" }
+
+[report.snapshot]
+enabled = true
+path = ".duvet/snapshot.txt"
 
 [report.json]
 enabled = true
