@@ -296,7 +296,9 @@ check_coderabbit_state() {
 # exactly as wait-for-copilot-review.sh's count_copilot_threads does: a failed call,
 # an `errors` array in any page, a body without the connection on every page, a
 # node that is not an object with a boolean `isResolved` and a first comment whose
-# author is null (a deleted account, not CodeRabbit) or has a string `login`, or a
+# author is null (a deleted account, not CodeRabbit) or has a string `login`, a
+# page without an object pageInfo and boolean hasNextPage, a hasNextPage true on
+# the last page or false before it, pages that disagree on totalCount, or a
 # flattened node count that differs from totalCount is not a read.
 count_coderabbit_threads() {
     local owner repo pages result
@@ -326,17 +328,29 @@ count_coderabbit_threads() {
         echo "  Thread read returned GraphQL errors." >&2
         return 1
     fi
+    # Every page must carry the connection, an object pageInfo with a boolean
+    # hasNextPage, and the same totalCount; only the LAST page may say there is no
+    # next page. A page without pageInfo, a traversal that stopped while the server
+    # still reported more, or a totalCount that changed mid-traversal (threads added
+    # between pages) is not a complete read, whatever the node count says.
     if ! jq -e 'type == "array" and length > 0
-            and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
+            and all(.[]; (.data.repository.pullRequest.reviewThreads | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo | type) == "object"
+                     and (.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage | type) == "boolean"
+                     and (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
                      and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number"
                      and all(.data.repository.pullRequest.reviewThreads.nodes[];
                          type == "object" and (.isResolved | type) == "boolean"
                          and (.comments.nodes | type) == "array" and (.comments.nodes | length) > 0
                          and (.comments.nodes[0] | type) == "object"
                          and (.comments.nodes[0].author == null
-                              or (.comments.nodes[0].author.login | type) == "string")))' \
+                              or (.comments.nodes[0].author.login | type) == "string")))
+            and ([.[].data.repository.pullRequest.reviewThreads.totalCount] | unique | length) == 1
+            and ([.[].data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage]
+                 | (.[:-1] | all) and last == false)' \
             <<< "$pages" > /dev/null 2>&1; then
-        echo "  Thread read returned no reviewThreads pages, or a malformed thread node." >&2
+        echo "  Thread read returned no reviewThreads pages, a malformed thread node, or pages" >&2
+        echo "  that disagree (missing pageInfo, a next page after the last, a changed totalCount)." >&2
         return 1
     fi
     # Count over the whole flattened set, or `short` when it is not everything the
