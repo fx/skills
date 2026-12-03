@@ -905,10 +905,21 @@ Skill tool: skill="fx-review", args="with coderabbit — [NUMBER] — [STEP 2.5 
 ```bash
 # 3. Unresolved review threads — MUST be 0 (across ALL reviewers, human included)
 # `gh pr view` cannot return review threads (`--json reviewThreads` is rejected as an
-# unknown field). Read every thread per `github` → references/graphql-patterns.md
-# § Pagination Pattern, which fails closed on an error or a short read, then count
-# over the whole set. A count taken from one page, or from a failed read, is not a 0.
+# unknown field). First run `github` → references/graphql-patterns.md § Pagination
+# Pattern for this PR — its whole sequence, not an excerpt: the
+# `gh api graphql --paginate --slurp` read into PAGES, then every fail-closed check
+# it makes (gh's exit status; `.errors` in any page; the reviewThreads connection
+# present in every page; the accumulated node count equal to totalCount). That
+# sequence is what assigns the set this gate counts:
+#
+#   ALL_THREADS=$(jq '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' <<< "$PAGES")
+#
+# If ANY step of it fails, the gate is UNMET and goes to the user as a failed read —
+# never a count, never 0, never a one-page fallback. An empty or unset ALL_THREADS
+# is not "no threads". Only after every check passed:
 jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
+# Classify each unresolved thread by its first comment's author. One with no
+# readable author cannot be shown to be automated, so treat it as a person's.
 # An unresolved thread opened by a person is a STOP, not a thread to settle — see the
 # checklist below.
 
