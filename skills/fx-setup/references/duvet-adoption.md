@@ -218,6 +218,33 @@ so adoption would break every unrelated tool the project pins. Verified.
   would mean a repo that already pins and runs duvet can never adopt. If the
   pinned version is old enough to matter, say so in the final report; do not
   change it and do not stop.
+- **If an existing `rust` or `"cargo:duvet"` pin is not an exact `X.Y.Z`
+  version** — `latest`, `stable`, a prefix such as `"0.4"`, a range — still leave
+  it exactly as it is, but **never carry its value into CI**: `cargo +latest` is
+  not a valid toolchain, and `--version 0.4` floats, which is the drift these pins
+  exist to prevent. Settle this before anything is written. If step 6 will write
+  or edit a workflow (the repo has GitHub Actions), report the floating pin and
+  ask for the exact version CI installs instead, proposing the one mise resolves
+  the pin to today (`mise ls --current --json`, that tool's `version` field):
+
+  ```
+  AskUserQuestion:
+    question: "<config path> pins <tool> = \"<value>\", which is not an exact version, so CI cannot install it reproducibly. Which exact version should the duvet CI job install? Your pin stays as it is."
+    header: "CI pin"
+    options:
+      - label: "Use <resolved X.Y.Z>"
+        description: "The version mise resolves your pin to today. CI pins it; your own pin keeps floating, so local runs can drift from CI until you pin it yourself"
+      - label: "Let me specify"
+        description: "Name the exact version CI should install"
+      - label: "Abort adoption"
+        description: "Change nothing"
+  ```
+
+  The answer is the version step 6 installs and the report names — never the
+  pin's own value. With no exact version, abort adoption with nothing written:
+  writing the workflow from a floating pin is the failure this rule exists to
+  stop. Without GitHub Actions there is no CI copy, so do not ask; name the
+  floating pin in the final report.
 
 Then run `mise install` from `$repo_root`.
 
@@ -225,12 +252,13 @@ Then run `mise install` from `$repo_root`.
   plain `mise use duvet` does not resolve. `cargo:duvet` goes through mise's
   cargo backend and works (verified installing 0.4.3).
 - `rust` is needed because that backend needs a cargo toolchain.
-- **Pin both versions explicitly — never `latest`.** `latest` would let one
+- **Every version adoption writes is exact — never `latest`.** `latest` would let one
   contributor regenerate the snapshot with a different duvet than CI verifies it
   with; a floating `rust` reintroduces that one level down. `1.97.1` is a
   placeholder for a current stable — substitute the version the repo actually
   wants, but substitute *a version*.
-- **CI installs these same two versions** (step 6), for the same reason: a
+- **CI installs these same two versions** (step 6) — or, for a floating existing
+  pin, the exact version chosen for it above — for the same reason: a
   snapshot regenerated with one duvet and verified with another fails with no
   change in the specs.
 
@@ -471,7 +499,9 @@ enabled = true
 path = ".duvet/reports/report.json"
 ```
 
-**Substitute `<v>` in the header with the duvet version step 1 installed.** On
+**Substitute `<v>` in the header with the exact duvet version step 1 settled** —
+the one CI installs where there is a workflow, the version mise resolved where a
+floating pin has none — never a non-exact pin value. On
 the `cargo install` path in a repo with no GitHub Actions, that comment is the
 only place in the repository that names the version.
 
@@ -586,11 +616,12 @@ jobs:
         run: duvet report --ci
 ```
 
-- **Take both versions from step 1.** `0.4.3` is the `cargo:duvet` pin and
-  `1.97.1` the `rust` pin step 1 wrote or found, the existing pins included. On
-  the `cargo install` path the repo pins neither: use the duvet version step 1
-  installed and a current stable Rust, and this workflow becomes the repo's only
-  pin. duvet 0.4.3 needs Rust 1.88 or newer. Building with the image's
+- **Take both versions from step 1, and only exact ones.** `0.4.3` and `1.97.1`
+  stand for the exact `cargo:duvet` and `rust` versions step 1 settled: a pin it
+  wrote, an existing exact pin, or the version the user chose for a floating
+  existing pin (step 1). Never a non-exact value. On the `cargo install` path the
+  repo pins neither: use the duvet version step 1 installed and a current stable
+  Rust, and this workflow becomes the repo's only pin. duvet 0.4.3 needs Rust 1.88 or newer. Building with the image's
   preinstalled Rust instead would let the toolchain change whenever the image
   does.
 - **Never reach a floating ref.** Pin every `uses:` to a full commit SHA with its
@@ -696,6 +727,9 @@ was not written:
 Duvet adopted:
   <mise config path>  + cargo:duvet 0.4.3 (rust already pinned / + rust <version>)
                         — or: cargo:duvet <version> already pinned, left as-is
+                        — or, per floating existing pin: <tool> = "<value>" is NOT exact,
+                          left as-is; CI installs <X.Y.Z> (chosen at adoption) — or, with
+                          no CI workflow, nothing in the repo pins <tool> exactly
                         — or: cargo install duvet --version <v> --locked; pinned in-repo only by the CI workflow
                         — or: cargo install duvet --version <v> --locked; NO in-repo pin (no CI workflow) — install duvet <v> everywhere
   .duvet/config.toml  created (snapshot + JSON report, no specifications yet)
