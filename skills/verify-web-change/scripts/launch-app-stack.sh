@@ -209,22 +209,41 @@ start_compose_services() {
         return 1
     fi
 
-    if [[ -z "$project" ]]; then
-        echo "[Compose] ⚠️  Project name unreadable — this run claims nothing; cleanup leaves the stack up."
-    elif [[ -n "$containers$networks" ]]; then
-        echo "[Compose] ⚠️  Project $project already has containers or networks — using it as found; cleanup leaves it alone."
-    else
-        # Record first: an `up` that fails halfway has still created resources.
+    if [[ -n "$project" ]] && [[ -z "$containers$networks" ]]; then
+        # Claimed. Record first: an `up` that fails halfway has still created resources.
         # One record, directory + file, moved into place so it is never half-written.
         if ! printf '%s\n%s\n' "$PWD" "$compose_file" > "$VERIFY_DIR/compose-started.tmp" \
            || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
             echo "[Compose] ❌ could not record the stack as this run's — not starting it" >&2
             return 1
         fi
+        echo "[Compose] Starting services from $compose_file..."
+        "${dc[@]}" -f "$compose_file" up -d
+    else
+        # Not claimed: use it strictly as found. Never `up` — it recreates any
+        # container whose config or image changed. Missing services are the
+        # user's to start (SKILL.md Step 3.3).
+        echo "[Compose] ⚠️  Project ${project:-(name unreadable)} was not created by this run — using it as found; cleanup leaves it alone."
+        local services running svc missing=""
+        if ! services=$("${dc[@]}" -f "$compose_file" config --services) \
+           || ! running=$("${dc[@]}" -f "$compose_file" ps --services --filter status=running); then
+            echo "[Compose] ❌ could not read which compose services are running" >&2
+            return 1
+        fi
+        while IFS= read -r svc; do
+            [[ -z "$svc" ]] && continue
+            case $'\n'"$running"$'\n' in
+                *$'\n'"$svc"$'\n'*) ;;
+                *) missing="$missing $svc" ;;
+            esac
+        done <<< "$services"
+        if [[ -n "$missing" ]]; then
+            echo "[Compose] ❌ Services not running in a project this run did not create:$missing" >&2
+            echo "[Compose]    This run will not start them. To start them yourself:" >&2
+            echo "[Compose]    docker compose -f $compose_file up -d$missing" >&2
+            return 1
+        fi
     fi
-
-    echo "[Compose] Starting services from $compose_file..."
-    "${dc[@]}" -f "$compose_file" up -d
 
     # Wait for healthchecks if defined
     if docker compose version > /dev/null 2>&1; then
@@ -261,7 +280,9 @@ start_compose_services() {
 # Create .env from a template only when no env file exists, never through a
 # symlink (-f follows links: a dangling .env link reads as missing and a copy
 # writes wherever it points). The create is no-clobber (set -C), so it fails if
-# a .env appears after the check; ownership is recorded only after it succeeded,
+# a .env appears after the check; a copy that then fails leaves a partial file
+# this run made, which is removed at once and fails the script. Ownership is
+# recorded only after both succeeded,
 # with the file's identity (inode + checksum, each read checked) so cleanup
 # removes it only while it is unchanged. SKILL.md Step 4.2 is the same logic.
 check_env_files() {
@@ -273,9 +294,17 @@ check_env_files() {
                 echo "[Env] ⚠️  $tmpl is a symlink — skipped"
             elif [[ -f "$tmpl" ]]; then
                 echo "[Env] Found $tmpl but no .env or .env.local — copying to .env"
-                if ! ( set -C; cat -- "$tmpl" > .env ); then
-                    echo "[Env] ⚠️  Could not create .env from $tmpl — this run recorded nothing; check .env by hand" >&2
+                if ! ( set -C; : > .env ); then
+                    echo "[Env] ⚠️  Could not create .env — this run recorded nothing; check .env by hand" >&2
                     return 0
+                fi
+                if ! cat -- "$tmpl" > .env; then
+                    if rm -f -- .env; then
+                        echo "[Env] ❌ Copying $tmpl into .env failed — removed the partial .env this run created" >&2
+                    else
+                        echo "[Env] ❌ Copying $tmpl into .env failed, and the partial $PWD/.env could not be removed — remove it by hand" >&2
+                    fi
+                    return 1
                 fi
                 local ls_out env_inode env_rest env_sum env_id=""
                 if ls_out=$(command ls -di -- .env) \

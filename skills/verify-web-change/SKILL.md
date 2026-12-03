@@ -159,7 +159,9 @@ fi
 
 Skip this if Step 3.2 left Docker not running.
 
-Claim the stack as this run's only when, at the moment of the check, its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made. A project that already exists is used as found — `up -d` starts only what is missing — and Step 8 leaves it alone; say so in the report. A name that cannot be read claims nothing either.
+Claim the stack as this run's only when, at the moment of the check, its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made. A name that cannot be read claims nothing either.
+
+**A project this run did not claim is used strictly as found: never run `up` on it.** `up -d` does not only start what is missing — it recreates any existing container whose configuration or image changed, which modifies resources this run did not create. Instead, check that every service the compose file defines is running. If any is not, stop: report which services are not running and the exact command the user could run to start them, and leave starting them to the user. Step 8 leaves an unclaimed project alone.
 
 The ownership record is one file holding the project directory and the compose file, written to a temporary name and moved into place before `up` — Step 8 needs both to run `down` on the same project, and refuses a record that lacks either.
 
@@ -191,20 +193,38 @@ if [[ -n "$PROJECT" ]] \
     echo "❌ docker network ls failed — not starting or claiming the stack" >&2
     exit 1
 fi
-if [[ -z "$PROJECT" ]]; then
-    echo "⚠️  Compose project name unreadable — this run claims nothing; Step 8 leaves the stack up."
-elif [[ -n "$CONTAINERS$NETWORKS" ]]; then
-    echo "⚠️  Compose project $PROJECT already has containers or networks — using it as found; Step 8 leaves it alone."
-else
-    # Record first: an `up` that fails halfway has still created resources.
+if [[ -n "$PROJECT" ]] && [[ -z "$CONTAINERS$NETWORKS" ]]; then
+    # Claimed. Record first: an `up` that fails halfway has still created resources.
     # One record, directory + file, moved into place so it is never half-written.
     if ! printf '%s\n%s\n' "$PWD" "$COMPOSE_FILE" > "$VERIFY_DIR/compose-started.tmp" \
        || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
         echo "❌ could not record the stack as this run's — not starting it" >&2
         exit 1
     fi
+    "${DC[@]}" up -d
+else
+    # Not claimed: use it strictly as found — no `up`, which could recreate containers.
+    echo "⚠️  Compose project ${PROJECT:-(name unreadable)} was not created by this run — using it as found; Step 8 leaves it alone."
+    if ! SERVICES=$("${DC[@]}" config --services) \
+       || ! RUNNING=$("${DC[@]}" ps --services --filter status=running); then
+        echo "❌ could not read which compose services are running" >&2
+        exit 1
+    fi
+    MISSING=""
+    while IFS= read -r SVC; do
+        [[ -z "$SVC" ]] && continue
+        case $'\n'"$RUNNING"$'\n' in
+            *$'\n'"$SVC"$'\n'*) ;;
+            *) MISSING="$MISSING $SVC" ;;
+        esac
+    done <<< "$SERVICES"
+    if [[ -n "$MISSING" ]]; then
+        echo "❌ Services not running in a project this run did not create:$MISSING" >&2
+        echo "   This run will not start them. To start them yourself:" >&2
+        echo "   docker compose -f $COMPOSE_FILE up -d$MISSING" >&2
+        exit 1
+    fi
 fi
-"${DC[@]}" up -d
 ```
 
 **Wait for services to be healthy** — don't just sleep:
@@ -264,7 +284,7 @@ echo "Package manager: $PM"
 
 Many apps won't start without environment configuration. Copy a template only when no env file exists, and record the copy so Step 8 can remove it; a `.env` that already existed is never recorded. Copy nothing through a symlink: `-f` follows links, so a dangling `.env` link reads as missing and a copy would write wherever it points, and a linked template would copy an out-of-repo file into `.env`.
 
-Create `.env` with no-clobber (`set -C`), so the create itself fails if a `.env` appears between the check and the copy, and record ownership only after that create succeeded. Record the copy's identity too — its inode and checksum, each read with its own status checked — in the same record, moved into place. Step 8 removes the file only if both still match when it checks: a `.env` replaced or edited before then is someone else's now.
+Create `.env` with no-clobber (`set -C`), so the create itself fails if a `.env` appears between the check and the create, then copy the template into it. A copy that fails after the create — a full disk — leaves a partial file this run made: remove it at once and fail, rather than run on it or record it. Record ownership only after both succeeded. Record the copy's identity too — its inode and checksum, each read with its own status checked — in the same record, moved into place. Step 8 removes the file only if both still match when it checks: a `.env` replaced or edited before then is someone else's now.
 
 ```bash
 # Check for env templates that need to be copied
@@ -276,10 +296,20 @@ elif [[ ! -e ".env" ]] && [[ ! -e ".env.local" ]]; then
             echo "⚠️  $tmpl is a symlink — skipped"
         elif [[ -f "$tmpl" ]]; then
             echo "⚠️  Found $tmpl but no .env or .env.local — copying $tmpl to .env"
-            # No-clobber: fails if a .env appeared since the check above
-            if ! ( set -C; cat -- "$tmpl" > .env ); then
-                echo "⚠️  Could not create .env from $tmpl — this run recorded nothing; check .env by hand" >&2
+            # No-clobber create: fails if a .env appeared since the check above,
+            # and succeeding proves this run made the file
+            if ! ( set -C; : > .env ); then
+                echo "⚠️  Could not create .env — this run recorded nothing; check .env by hand" >&2
                 break
+            fi
+            # The copy can still fail (full disk): the partial file is this run's
+            if ! cat -- "$tmpl" > .env; then
+                if rm -f -- .env; then
+                    echo "❌ Copying $tmpl into .env failed — removed the partial .env this run created" >&2
+                else
+                    echo "❌ Copying $tmpl into .env failed, and the partial $PWD/.env could not be removed — remove it by hand" >&2
+                fi
+                exit 1
             fi
             # Identity: inode and checksum, each read checked. `command ls`: an
             # aliased ls (eza, lsd) prints a different shape.
