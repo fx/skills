@@ -1029,9 +1029,9 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 1. Complete STEPS 1-8 for first PR
 2. **STOP** - Wait for user approval
 3. Only after approval: Start next PR
-4. Track with TodoWrite
+4. Track the remaining PRs in the working brief
 
-**NEVER have multiple PRs open simultaneously**
+**In a standalone `dev` run, never start the next PR until the user has approved the previous one.** `dev` never merges, so the approved PR may well still be open when the next one starts — that is expected. The one-at-a-time rule belongs to this attended lifecycle only: `team` replaces it and runs changes concurrently under its own rules (`team` § What `team` adds to `dev`).
 
 ---
 
