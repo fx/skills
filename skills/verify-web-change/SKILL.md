@@ -35,9 +35,10 @@ If this tool:
   ❌ VERIFICATION FAILED: Playwright MCP server is not installed.
 
   To install:
-  1. Run: npx @anthropic-ai/mcp-server-playwright
-  2. Configure in Claude Code MCP settings
-  3. Restart Claude Code
+  1. Configure the MCP server command `npx @playwright/mcp@<version>`
+     in Claude Code MCP settings, pinned to a released version
+     (`npm view @playwright/mcp version`)
+  2. Restart Claude Code
   ```
 - **Fails with connection error**: EXIT with message about MCP server not running
 
