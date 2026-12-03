@@ -107,7 +107,9 @@ Patterns are **case-sensitive**: `review.md` does not match `**/REVIEW.md`.
 Never delete convention content during migration — move it.
 
 Use `git mv <src> <dst> 2>/dev/null || mv <src> <dst>`: the source may be
-untracked during first-time setup, and `git mv` aborts on untracked paths.
+untracked during first-time setup, and `git mv` aborts on untracked paths. Run
+it only after both paths pass `scripts/check-write-target.sh` (`fx-upgrade`
+Step 4).
 
 ## Symlinks in legacy repos
 

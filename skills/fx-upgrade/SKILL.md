@@ -190,10 +190,11 @@ If the user cancels, stop immediately and change nothing.
 
 Work migration by migration. Prefer `git mv` so history follows the content, and
 fall back to plain `mv` — the file may be untracked, and `git mv` aborts on
-untracked paths:
+untracked paths. The move runs only when both paths pass the write check below:
 
 ```bash
-git mv <src> <dst> 2>/dev/null || mv <src> <dst>
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <src> <dst> &&
+  { git mv <src> <dst> 2>/dev/null || mv <src> <dst>; }
 ```
 
 **Check every path before creating, writing, moving, or deleting it** — in this
@@ -201,7 +202,7 @@ step and in Step 5 — with the write rule of `fx-setup` → `references/adoptio
 § Who gates on what:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>   # both <src> and <dst> of a move
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>
 ```
 
 A refused path is not touched; name it in the Step 7 report. The one exception is
@@ -356,7 +357,7 @@ If `AGENTS.md` or `REVIEW.md` is simply absent — no legacy file to migrate fro
 
 | Found | Apply |
 |-------|-------|
-| `AGENTS.md` missing, `CLAUDE.md` is a regular file with content | Move it: `git mv CLAUDE.md AGENTS.md 2>/dev/null \|\| mv CLAUDE.md AGENTS.md`, then write the pointer (M1.2) |
+| `AGENTS.md` missing, `CLAUDE.md` is a regular file with content | Move it with Step 4's checked move (`<src>` `CLAUDE.md`, `<dst>` `AGENTS.md`), then write the pointer (M1.2) |
 | Both are regular files with content | Merge `CLAUDE.md` into `AGENTS.md`, then write the pointer |
 | `CLAUDE.md` is a symlink to `AGENTS.md` | Delete the link — it has no content of its own |
 | `CLAUDE.md` is a symlink elsewhere in-repo | Replace with a regular file holding the target's content, then treat as the rows above |
