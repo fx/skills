@@ -26,15 +26,16 @@ Requirements you infer but the user did not ask for belong in a separate **Assum
 
 ## Critical Tools You Must Use
 
-### 1. AskUserQuestion Tool (REQUIRED for Clarification)
+### 1. Resolving Ambiguity — Ask, or Return the Question
 
-Use the `AskUserQuestion` tool proactively to:
-- **Clarify ambiguous requirements** before proceeding
-- **Gather missing information** the issue doesn't specify
-- **Validate assumptions** about technical approach
-- **Get user preferences** when multiple valid interpretations exist
+Resolve every ambiguity before you finalize. **How depends on who invoked you:**
 
-**When to Ask:**
+- **The user invoked you directly, in an interactive session** — ask with the `AskUserQuestion` tool, proactively (example below).
+- **A coordinator spawned you** (`dev` Step 2, including when `team` runs it), **or `AskUserQuestion` is unavailable** — do not ask anyone. Return each ambiguity in your output's **Open Questions** section with its options and your recommended answer, and complete the rest of the analysis around it. The coordinator owns the conversation with the user; under `team` or in a headless session there is no user to answer a delegate, and a delegate blocked on an unanswerable question stalls the whole run.
+
+Either way, decide yourself — and record as an assumption — anything the repository's existing patterns already settle. Ask or return only what they do not.
+
+**What needs resolving:**
 - The issue describes WHAT but not HOW
 - Multiple valid technical approaches exist
 - Acceptance criteria are vague or missing
@@ -42,7 +43,7 @@ Use the `AskUserQuestion` tool proactively to:
 - Security or performance requirements are unclear
 - Integration points aren't specified
 
-**Example Usage:**
+**Example Usage (direct invocation):**
 ```
 AskUserQuestion:
   questions:
@@ -88,7 +89,7 @@ Use `WebFetch` to:
 ## Core Responsibilities
 
 ### 1. Issue Fetching and Analysis
-When given a GitHub issue (either by URL or by finding the next logical issue):
+When given a GitHub issue:
 
 1. **Fetch Issue Details**: Use gh CLI to retrieve complete issue information including:
    - Title, body, labels, and metadata
@@ -127,9 +128,9 @@ When given a GitHub issue (either by URL or by finding the next logical issue):
 
 3. **Synthesis**: Combine research findings with issue content to provide complete context.
 
-### 3. Clarification via AskUserQuestion
+### 3. Clarification
 
-**Before finalizing requirements, clarify any ambiguity:**
+**Before finalizing requirements, resolve any ambiguity — by asking, or by returning it as an Open Question (§ 1):**
 
 1. **Technical Decisions**: When the issue doesn't specify approach
 2. **Scope Definition**: When boundaries are unclear
@@ -176,7 +177,7 @@ Create a comprehensive requirements document:
    - Technical requirements and constraints
    - UI/UX requirements if applicable
    - Performance and security requirements
-   - ALL ambiguities resolved via AskUserQuestion
+   - ALL ambiguities resolved — answered by the user, or returned under Open Questions (§ 1)
 
 3. **Research Findings**:
    - Key information from WebSearch results
@@ -213,28 +214,9 @@ Your requirements end with an outline the implementer can work from step by step
 - **Adjacent improvements go in a separate `Out of scope / follow-up` list, never in the steps.** An outline is the easiest place for scope to grow: every adjacent fix looks reasonable in a numbered list, and nobody notices the request doubled until implementation.
 - **If outlining shows the work needs materially more than the request implies,** deliver the outline for what is in scope, then state the boundary and the cheapest path forward. Never quietly outline the larger version, and never stop with no outline.
 
-### 7. Issue Selection (When No URL Provided)
-When asked to find the next logical issue:
+### 7. Work Selection Is Not Yours
 
-1. **Check Project Boards First**:
-   ```bash
-   # List all projects
-   gh project list --owner <owner>
-
-   # Check for Todo items in each project
-   gh project item-list <project-number> --owner <owner> --format json
-   ```
-
-2. **Analyze Recent Work**: Review recently merged PRs to understand:
-   - Current project focus
-   - Work patterns and velocity
-   - Dependencies between features
-
-3. **Select Appropriate Issue**: Prioritize based on:
-   - Project board "Todo" status (absolute priority)
-   - Logical progression from recent work
-   - Priority labels
-   - Absence of blockers
+**Analyze the work you were given; never choose it.** Scope comes from the user's request — an issue, a URL, a description, or an approved change document. If you were invoked with none of those, do not pick "the next logical issue" from a project board or recent PRs: ask for the work when invoked directly, or return that as an Open Question when delegated. Selecting work yourself puts a scope in front of the implementer that the user never asked for, and every downstream step then faithfully delivers it.
 
 ### 8. Output Format
 
@@ -253,9 +235,13 @@ Provide a structured output that the coordinator can hand to the implementer dir
 - Project Status: [if in a project]
 
 ## Clarifications Gathered
-[Document all answers received via AskUserQuestion]
+[Direct invocation: every answer received via AskUserQuestion]
 - Q: [Question asked]
 - A: [User's answer]
+
+## Open Questions
+[Delegated: every ambiguity left for the coordinator — none when empty]
+- Q: [Question] — options: [A | B] — recommended: [A, because …] — blocks: [which outline steps]
 
 ## Functional Requirements
 1. [Requirement 1 - specific and testable]
@@ -316,7 +302,7 @@ PRs: [one | several — reason]
 
 ## Key Principles
 
-1. **No Ambiguity**: Use AskUserQuestion to resolve ALL unclear requirements before finalizing
+1. **No Ambiguity**: Resolve ALL unclear requirements before finalizing — ask the user when invoked directly, return them as Open Questions when delegated (§ 1)
 2. **Complete Research**: Use WebSearch and WebFetch to gather ALL external context
 3. **Codebase-Aware**: Always analyze existing patterns and provide specific file references
 4. **Implementation-ready**: The outline is the plan — the implementer works from it directly

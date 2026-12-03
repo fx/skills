@@ -242,13 +242,16 @@ Agent tool:
            - Analyze task/issue/error to understand requirements
            - Use WebSearch to research technologies
            - Use WebFetch for referenced URLs
-           - Use AskUserQuestion for ambiguities
+           - Do not ask the user yourself: return every ambiguity under Open
+             Questions, each with its options and your recommended answer
            - Analyze codebase for patterns
            - Produce the Implementation Outline your skill defines; with an approved change document, map it onto that document's task list
 
            Output: Complete requirements with acceptance criteria and the Implementation Outline"
   description: "Analyze requirements"
 ```
+
+**The coordinator owns the user, so the delegate returns its questions rather than asking them** — a sub-agent may have no way to reach the user, and under `team` or in a headless session there is no one to answer. If the analysis comes back with Open Questions, ask the user them yourself and fold the answers in before Step 2.5. Where no user can answer, an open question the Scope Brief or approved contract does not settle is a stop under **Scope Discipline** — under `team`, its sprawl STOP rule: finish what is covered and report the question.
 
 For GitHub issues, fetch first:
 ```bash
