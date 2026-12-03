@@ -93,7 +93,11 @@ for p in AGENTS.md CLAUDE.md REVIEW.md; do
 done
 
 echo "--- legacy paths ---"
-ls -l .github/copilot-instructions.md 2>/dev/null && echo "  [MIGRATE]" || echo "copilot-instructions: absent"
+if ! bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh .github >/dev/null; then
+  echo ".github: SYMLINK — copilot-instructions not inspected  [report only: do not read, move or delete through it]"
+else
+  ls -l .github/copilot-instructions.md 2>/dev/null && echo "  [MIGRATE]" || echo "copilot-instructions: absent"
+fi
 
 echo "--- pointers (only inspected when the path is a plain in-repo file) ---"
 if is_plain CLAUDE.md; then
@@ -189,6 +193,21 @@ untracked paths:
 ```bash
 git mv <src> <dst> 2>/dev/null || mv <src> <dst>
 ```
+
+**Check every path before creating, writing, moving, or deleting it** — in this
+step and in Step 5 — with the write rule of `fx-setup` → `references/adoption.md`
+§ Who gates on what:
+
+```bash
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>   # both <src> and <dst> of a move
+```
+
+A refused path is not touched; name it in the Step 7 report. The one exception is
+a link Step 2 classified: it is replaced or deleted *as a link* (`rm` on a link
+removes the link, not its target), so check its directory instead — `.` for a
+root file, which always passes. A symlinked `.github` is never that exception:
+deleting `.github/copilot-instructions.md` through it deletes a file outside the
+repository.
 
 **Never delete convention content.** Every rule in a legacy file must land in
 `AGENTS.md` or `REVIEW.md`, or be reported as deliberately dropped. "I rewrote

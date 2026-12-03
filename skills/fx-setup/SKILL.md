@@ -55,35 +55,36 @@ When it finds anything needing those — a `CLAUDE.md` full of conventions, an o
 ### Step 1: Check Existing Structure (explicit mode)
 
 ```bash
-if [ -L docs ]; then
-  echo "docs: symlink — skipped (nothing under it is created)"
-else
-  for p in docs docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
-    if [ -L "$p" ]; then echo "$p: symlink — skipped"
-    elif [ -e "$p" ]; then echo "$p: exists"
-    else echo "$p: missing"; fi
-  done
-fi
+cd "$(git rev-parse --show-toplevel)" || exit 1
+for p in docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
+  r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$p") || { echo "$r — skipped"; continue; }
+  if [ -e "$p" ]; then echo "$p: exists"; else echo "$p: missing"; fi
+done
 ```
 
-**A path reported `symlink — skipped` is never created or written in Steps 2–5, and neither is anything under it.** `test -f` and `mkdir -p` follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository (`references/adoption.md` § Who gates on what). Name each skipped path in the Step 10 report.
+**A path reported `skipped` is never created or written in Steps 2–5.** `scripts/check-write-target.sh` is the write rule of `references/adoption.md` § Who gates on what as a command: it refuses a path with a symlink at any component from the repository root down, `docs` itself included. `test -f`, `mkdir -p` and a file write all follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository. Name each skipped path in the Step 10 report.
 
 **If all docs/ files exist**, skip to Step 5.5 (instruction files). Do not overwrite existing docs/ files.
 
 **Instruction files are checked on every run**, even when `docs/` is already complete.
 
-**If partially exists**, only create what's missing in Steps 2-5. Never overwrite existing files.
+**If partially exists**, only create what's missing in Steps 2-5 — a path Step 1 reported `missing`, never one it reported `skipped`. Never overwrite existing files.
 
 ### Step 2: Create Directory Structure
 
 ```bash
-mkdir -p docs/specs
-mkdir -p docs/changes
+cd "$(git rev-parse --show-toplevel)" || exit 1
+for d in docs/specs docs/changes; do
+  r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$d") || { echo "$r — skipped"; continue; }
+  mkdir -p "$d"
+done
 ```
+
+The check runs again here, in the same command as the `mkdir`, so the guard is the command itself rather than a reading of Step 1's output.
 
 ### Step 3: Create `docs/tasks.md`
 
-Only if it doesn't exist. If `docs/PROJECT.md` exists, offer to migrate it.
+Only if Step 1 reported it `missing`. If `docs/PROJECT.md` exists, offer to migrate it.
 
 ```markdown
 # Tasks
@@ -109,7 +110,7 @@ AskUserQuestion:
 
 ### Step 4: Create `docs/index.yml`
 
-Only if it doesn't exist. **Use this exact structure — field names and format are strict:**
+Only if Step 1 reported it `missing`. **Use this exact structure — field names and format are strict:**
 
 ```yaml
 # Documentation Index
@@ -133,7 +134,7 @@ changes:
 
 ### Step 5: Create `docs/index.md`
 
-Only if it doesn't exist. **Use these exact column names — table schema is strict:**
+Only if Step 1 reported it `missing`. **Use these exact column names — table schema is strict:**
 
 ```markdown
 # Documentation
