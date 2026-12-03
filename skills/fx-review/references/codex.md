@@ -59,10 +59,24 @@ prompt, in this order:
    on pass 1 as well as every re-run; Part 1 (the convergence prefix) on top of
    it from pass 2 only.
 
+The prompt file and the review log are named per branch, because `team` runs this
+review on several branches at once and a fixed path would be shared by all of
+them. `<key>` in the paths below is the branch as a readable slug plus the first 8
+hex digits of the SHA-1 of the exact branch name — a slug alone maps `feature/a`
+and `feature-a` to the same file. Compute it once and substitute the printed value
+(`sha1sum` on Linux, `shasum` on macOS):
+
+```bash
+b=$(git rev-parse --abbrev-ref HEAD) && \
+printf '%s-%.8s\n' "$(printf '%s' "$b" | tr -c 'A-Za-z0-9._-' '-')" \
+  "$(printf '%s' "$b" | { sha1sum 2>/dev/null || shasum -a 1; })"
+```
+
 ```bash
 # Write the brief to a file, then hand the FILE to the script. Never invoke
 # `codex review` directly — see "Running it" below.
-cat > /tmp/scope-prompt.md <<'PROMPT'
+mkdir -p [AGENT_DIR]/team/waits && \
+cat > [AGENT_DIR]/team/waits/codex-prompt-<key>.md <<'PROMPT'
 SCOPE — READ CAREFULLY BEFORE REVIEWING.
 
 The user asked: "<verbatim request>"
@@ -184,8 +198,9 @@ invocation, and the `AGENTS.md` pointer check, so none of them can be
 half-remembered:
 ```bash
 mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh /tmp/scope-prompt.md \
-  > [AGENT_DIR]/team/waits/codex-review.log 2>&1
+bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh \
+  [AGENT_DIR]/team/waits/codex-prompt-<key>.md \
+  > [AGENT_DIR]/team/waits/codex-review-<key>.log 2>&1
 ```
 
 Write the scope prompt (built as below) to a file and pass its path, or pass `-`
@@ -264,7 +279,8 @@ The script applies these defaults itself. Override per run via env:
 
 ```bash
 CODEX_REVIEW_MODEL=gpt-6.2-terra CODEX_REVIEW_EFFORT=high \
-  bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh /tmp/scope-prompt.md
+  bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh \
+  [AGENT_DIR]/team/waits/codex-prompt-<key>.md
 ```
 
 **Default to `gpt-6.2-terra` at `medium`** — the newest `terra`; the tier is

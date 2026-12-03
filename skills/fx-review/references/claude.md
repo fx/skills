@@ -40,10 +40,15 @@ start without a non-empty one.
 
 ## Running it
 
+Name the prompt file and the log per branch, with the `<key>` that
+`references/codex.md` § The prompt IS the Scope Brief computes, for the same
+reason: concurrent runs on different branches must not share them.
+
 ```bash
 mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/fx-review/scripts/run-claude-review.sh /tmp/scope-prompt.md \
-  > [AGENT_DIR]/team/waits/claude-review.log 2>&1
+bash [SKILLS_DIR]/fx-review/scripts/run-claude-review.sh \
+  [AGENT_DIR]/team/waits/claude-prompt-<key>.md \
+  > [AGENT_DIR]/team/waits/claude-review-<key>.log 2>&1
 ```
 
 **⛔ Run it as a long wait** (`[SKILLS_DIR]/dev/references/host-adapters.md`
