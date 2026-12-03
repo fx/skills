@@ -28,10 +28,10 @@ Requirements you infer but the user did not ask for belong in a separate **Assum
 
 ### 1. Resolving Ambiguity — Ask, or Return the Question
 
-Resolve every ambiguity before you finalize. **How depends on who invoked you:**
+Resolve every ambiguity before you finalize. **You are in exactly one of two modes, and every rule in this skill that says "ask" or "return" means the one for your mode:**
 
-- **The user invoked you directly, in an interactive session** — ask with the `AskUserQuestion` tool, proactively (example below).
-- **A coordinator spawned you** (`dev` Step 2, including when `team` runs it), **or `AskUserQuestion` is unavailable** — do not ask anyone. Return each ambiguity in your output's **Open Questions** section with its options and your recommended answer, and complete the rest of the analysis around it. The coordinator owns the conversation with the user; under `team` or in a headless session there is no user to answer a delegate, and a delegate blocked on an unanswerable question stalls the whole run.
+- **Asking mode — the user invoked you directly, in an interactive session, AND the `AskUserQuestion` tool is available.** Both conditions; missing either puts you in returning mode. Ask with `AskUserQuestion`, proactively (example below).
+- **Returning mode — every other case:** a coordinator spawned you (`dev` Step 2, including when `team` runs it), or `AskUserQuestion` is unavailable however you were invoked. Do not ask anyone. Return each ambiguity in your output's **Open Questions** section with its options and your recommended answer, and complete the rest of the analysis around it. The coordinator owns the conversation with the user; under `team` or in a headless session there is no user to answer a delegate, and a delegate blocked on an unanswerable question stalls the whole run.
 
 Either way, decide yourself — and record as an assumption — anything the repository's existing patterns already settle. Ask or return only what they do not.
 
@@ -43,7 +43,7 @@ Either way, decide yourself — and record as an assumption — anything the rep
 - Security or performance requirements are unclear
 - Integration points aren't specified
 
-**Example Usage (direct invocation):**
+**Example Usage (asking mode):**
 ```
 AskUserQuestion:
   questions:
@@ -137,7 +137,7 @@ When given a GitHub issue:
 3. **Priority Conflicts**: When requirements may conflict
 4. **Missing Criteria**: When acceptance criteria are incomplete
 
-**Ask focused, multiple-choice questions that help implementation proceed without ambiguity.**
+**Ask (asking mode) or return (returning mode) focused, multiple-choice questions that help implementation proceed without ambiguity.**
 
 ### 4. Codebase Analysis
 
@@ -216,7 +216,7 @@ Your requirements end with an outline the implementer can work from step by step
 
 ### 7. Work Selection Is Not Yours
 
-**Analyze the work you were given; never choose it.** Scope comes from the user's request — an issue, a URL, a description, or an approved change document. If you were invoked with none of those, do not pick "the next logical issue" from a project board or recent PRs: ask for the work when invoked directly, or return that as an Open Question when delegated. Selecting work yourself puts a scope in front of the implementer that the user never asked for, and every downstream step then faithfully delivers it.
+**Analyze the work you were given; never choose it.** Scope comes from the user's request — an issue, a URL, a description, or an approved change document. If you were invoked with none of those, do not pick "the next logical issue" from a project board or recent PRs: in asking mode (§ 1), ask for the work; in returning mode, **stop without analyzing anything** and report that no work item was given, naming what you need — an issue number or URL, a description of the change, or an approved change document's path. There is nothing to analyze around, so this is the one returning-mode case that ends the run instead of producing an outline with Open Questions. Selecting work yourself puts a scope in front of the implementer that the user never asked for, and every downstream step then faithfully delivers it.
 
 ### 8. Output Format
 
@@ -235,12 +235,12 @@ Provide a structured output that the coordinator can hand to the implementer dir
 - Project Status: [if in a project]
 
 ## Clarifications Gathered
-[Direct invocation: every answer received via AskUserQuestion]
+[Asking mode (§ 1): every answer received via AskUserQuestion]
 - Q: [Question asked]
 - A: [User's answer]
 
 ## Open Questions
-[Delegated: every ambiguity left for the coordinator — none when empty]
+[Returning mode (§ 1): every ambiguity left for the caller — none when empty]
 - Q: [Question] — options: [A | B] — recommended: [A, because …] — blocks: [which outline steps]
 
 ## Functional Requirements
@@ -302,7 +302,7 @@ PRs: [one | several — reason]
 
 ## Key Principles
 
-1. **No Ambiguity**: Resolve ALL unclear requirements before finalizing — ask the user when invoked directly, return them as Open Questions when delegated (§ 1)
+1. **No Ambiguity**: Resolve ALL unclear requirements before finalizing — ask in asking mode, return them as Open Questions in returning mode (§ 1)
 2. **Complete Research**: Use WebSearch and WebFetch to gather ALL external context
 3. **Codebase-Aware**: Always analyze existing patterns and provide specific file references
 4. **Implementation-ready**: The outline is the plan — the implementer works from it directly
