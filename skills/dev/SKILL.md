@@ -904,9 +904,14 @@ Skill tool: skill="fx-review", args="with copilot — [NUMBER] — [STEP 2.5 SCO
 Skill tool: skill="fx-review", args="with coderabbit — [NUMBER] — [STEP 2.5 SCOPE BRIEF VERBATIM]"
 ```
 ```bash
-# 3. Unresolved review threads — MUST be 0 (across ALL reviewers)
-gh pr view [NUMBER] --json reviewThreads \
-  --jq '[.reviewThreads[] | select(.isResolved == false)] | length'
+# 3. Unresolved review threads — MUST be 0 (across ALL reviewers, human included)
+# `gh pr view` cannot return review threads (`--json reviewThreads` is rejected as an
+# unknown field). Read every thread per `github` → references/graphql-patterns.md
+# § Pagination Pattern, which fails closed on an error or a short read, then count
+# over the whole set. A count taken from one page, or from a failed read, is not a 0.
+jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
+# An unresolved thread opened by a person is a STOP, not a thread to settle — see the
+# checklist below.
 
 # 4. Codecov — Step 7.2's codecov result for MERGE_HEAD: `not configured`, or clean
 #    per resolve-pr-feedback's references/codecov.md — 0 missing lines in the comment
@@ -937,7 +942,7 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
 - [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
 - [ ] Codecov `not configured` (its § Configured check), or Step 7.2 assessed it clean on `MERGE_HEAD` — 0 missing lines in the Codecov comment, not only passing `codecov/*` statuses. `configured, no report on head` is unmet and goes to the user
-- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation
+- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation. **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review
 
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#merge-gates-apply-regardless-of-change-size
@@ -982,6 +987,8 @@ Changes:
 
 Awaiting your approval to merge.
 ```
+
+**If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 
 If Step 2.5 recorded a layer as not adopted and a step was skipped or redirected because of it, append the matching block from `fx-setup` → `references/adoption.md` § Report — once, here, not at each step.
 

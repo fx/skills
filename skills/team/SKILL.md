@@ -134,6 +134,7 @@ Stop and inform the user **only** when a task requires something the approved co
 - An architectural decision no approved document has made
 - A migration, dependency, or breaking change the contract never mentioned
 - A destructive or irreversible action not implied by the request
+- An unresolved review thread opened by a person on one of your PRs. That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -399,6 +400,7 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 | 1b | **Codecov clean (if configured)** | `dev` Step 7.2's `codecov` result for the head: `not configured`, or 0 missing lines in the Codecov comment with `codecov/*` statuses passing — a green `codecov/patch` alone does not pass, and `configured, no report on head` is unmet and goes to the user | YES |
 | 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads and a clean newest head review (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b) | YES |
 | 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking | NO when rate-limited |
+| 2c | **No unresolved human review thread** | Read every thread per `github` → `references/graphql-patterns.md` § Pagination Pattern (`gh pr view` cannot return threads). An unresolved thread opened by a person is a STOP for this PR, not a thread to settle: do not reply, do not resolve, do not merge — record it `blocked on human review — reported, not merged` and carry on with every other PR (sprawl STOP rule) | YES |
 | 3 | **Implementation matches spec/task** | Read the diff and verify against requirements | YES |
 | 4 | **Spec task marked complete** | Per `dev` Step 8.2 — the `[DOC_PATH]` diff check; N/A when `[DOC_PATH]` is `none` | YES |
 | 5 | **PR description is clear** | Read PR body | YES |
@@ -532,7 +534,7 @@ If a single PR is only a partial implementation of its change doc (more PRs to c
 
 ## STEP 4: Shutdown
 
-When all tasks are complete and all PRs merged:
+When all tasks are complete and every PR is merged — or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, which the final summary lists:
 
 1. Verify all spec tasks are marked done — `dev` Step 8.2's check against each PR's `[DOC_PATH]`; skip where it was `none`
 2. **In an fx-adopted repo,** **verify every implemented change is `status: complete`** on `main` — check both `docs/changes/<NNNN>-*.md` front-matter AND `docs/index.yml`. If any are still `draft`, you missed the pre-merge gate; open a corrective PR right now (the goal is the gate catches it pre-merge, but if it slipped, fix it before declaring done).
