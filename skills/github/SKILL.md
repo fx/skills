@@ -515,11 +515,10 @@ gh api graphql -f query='
 gh pr view 13
 
 # Get specific fields as JSON
-gh pr view 13 --json title,body,state,reviewThreads
-
-# Filter with jq
-gh pr view 13 --json reviewThreads --jq '.reviewThreads[] | select(.isResolved == false)'
+gh pr view 13 --json title,body,state,headRefOid
 ```
+
+**`gh pr view` cannot return review threads** — `--json reviewThreads` fails with `Unknown JSON field: "reviewThreads"`. Read threads through GraphQL with `references/graphql-patterns.md` § Pagination Pattern, which fails closed on an error or a short read.
 
 ## Copilot Review Management
 
@@ -527,7 +526,7 @@ GitHub Copilot can automatically review pull requests. This section covers how t
 
 ### Key Facts
 
-- **Copilot username**: `copilot-pull-request-reviewer` (GraphQL) or `copilot-pull-request-reviewer[bot]` (REST API)
+- **Copilot username**: `copilot-pull-request-reviewer` (GraphQL review and thread authors) or `copilot-pull-request-reviewer[bot]` (REST `/pulls/N/reviews`). REST `/pulls/N/comments` reports the same comments as `Copilot`. Never match bare `Copilot` against GraphQL threads or REST reviews — neither reports it — and categorise threads through GraphQL, never from the comments endpoint
 - **Review state**: Copilot only leaves `COMMENTED` state reviews, never `APPROVED` or `CHANGES_REQUESTED`
 - **Reviews are per-commit**: each review carries a `commit_id`. A review of an earlier commit says nothing about the current head.
 - **Pushing does NOT re-trigger a review** unless the repo's ruleset enables "Review new pushes". Assume it does not.
@@ -671,7 +670,7 @@ query {
 }'
 ```
 
-Then filter for Copilot status:
+Then filter for Copilot status. **This summary reads one page only — the first 20 reviews and the first 100 threads — so it is a diagnostic, never a gate:** a `0` from it is not evidence. A count a decision rests on comes from the reads above, or from `references/graphql-patterns.md` § Pagination Pattern for threads.
 
 ```bash
 # Reviews covering the CURRENT head — the only pass signal
