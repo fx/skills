@@ -58,7 +58,7 @@ set -o pipefail   # a failed gh read must fail the pipeline, never print an empt
 
 # Check runs on the head commit: CI's failures, and the failures other sources own
 gh api --paginate --slurp "/repos/${REPO_NWO}/commits/${HEAD_SHA}/check-runs" \
-  | jq '[.[].check_runs[] | select(.conclusion as $c | ["failure","cancelled","timed_out","action_required"] | index($c))]
+  | jq '[.[].check_runs[] | select(.status == "completed" and (.conclusion as $c | ["success","neutral","skipped"] | index($c) | not))]
         | {ci:    [.[] | select(.name != "CodeRabbit" and (.name | startswith("codecov/") | not)) | {name, id, conclusion, html_url}],
            owned: [.[] | select(.name == "CodeRabbit") | "\(.name) → coderabbit"]
                 + [.[] | select(.name | startswith("codecov/")) | "\(.name) → codecov"]}' \
@@ -82,8 +82,13 @@ dropped, and never flaky or infrastructure:** list each under "Owned by another
 source" in the hand-off, so the caller routes it to that source instead of reading
 a failed run with no CI finding as a transient one.
 
-If you read checks through `gh pr checks` instead, select
-`bucket == "fail" or bucket == "cancel"`. It has no field for a run's final
+**A completed run is failing unless its conclusion is `success`, `neutral` or
+`skipped`.** Listing the failing conclusions instead lets `stale`, or one GitHub
+adds later, read as green.
+
+If you read checks through `gh pr checks` instead, select every bucket other
+than `pass`, `skipping` and `pending` — `fail` and `cancel` today, and any bucket
+a later `gh` adds. It has no field for a run's final
 result — its `--json` fields are bucket, completedAt, description, event, link,
 name, startedAt, state and workflow — and it always reports the PR's *current*
 head, so confirm the head did not move across the read.

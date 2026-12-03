@@ -20,8 +20,11 @@
 # The LAST line of stdout is always `STATUS=<state>`, and the exit code mirrors it.
 # Read the STATUS line; it is the primary signal.
 #
-#   STATUS=TERMINAL_PASS   exit 0  Every check completed and none failed.
-#   STATUS=TERMINAL_FAIL   exit 1  Every check completed and at least one failed.
+#   STATUS=TERMINAL_PASS   exit 0  Every check completed, and each one passed or
+#                                  was skipped.
+#   STATUS=TERMINAL_FAIL   exit 1  Every check completed, and at least one failed,
+#                                  was cancelled, or settled in a bucket this script
+#                                  does not recognise.
 #                                  Settled — fix the failures, do not re-run to get
 #                                  a different answer.
 #   STATUS=PENDING         exit 2  Checks still running when the budget expired. NOT
@@ -47,7 +50,8 @@
 # a bounded, deliberate tail rather than an open-ended one.
 #
 # Additional machine-readable lines emitted before STATUS:
-#   CHECKS_TOTAL=<n>  CHECKS_PASSED=<n>  CHECKS_FAILED=<n>  CHECKS_SKIPPED=<n>
+#   CHECKS_TOTAL=<n>  CHECKS_PASSED=<n>  CHECKS_FAILED=<n>  CHECKS_CANCELLED=<n>
+#   CHECKS_UNRECOGNISED=<n>  CHECKS_SKIPPED=<n>
 #   PR_HEAD_SHA=<sha|unknown>   on every TERMINAL verdict — TERMINAL_PASS,
 #                               TERMINAL_FAIL, and NOT_CONFIGURED alike. PENDING
 #                               and ERROR are not verdicts, so they carry none.
@@ -71,7 +75,11 @@
 #   link, name, startedAt, state, workflow
 # state values: SUCCESS, FAILURE, PENDING, SKIPPED, STARTUP_FAILURE,
 #   STALE, ERROR, EXPECTED, REQUESTED, WAITING, QUEUED, IN_PROGRESS
-# bucket values: pass, fail, skipping, pending
+# bucket values: pass, fail, pending, skipping, cancel
+#
+# ⛔ ONLY `pass` AND `skipping` COUNT AS GREEN. A cancelled required check is not a
+# passing one, and a bucket a later gh adds is not known to be one either: anything
+# outside pass/skipping/pending fails the verdict rather than slipping through it.
 
 set -euo pipefail
 
@@ -331,7 +339,7 @@ emit_head_sha() {
     echo "PR_HEAD_SHA=unknown"
 }
 
-# Count checks in a bucket (pass, fail, skipping, pending).
+# Count checks in a bucket (pass, fail, pending, skipping, cancel).
 count_by_bucket() {
     local json="$1" bucket="$2"
     printf '%s' "$json" | jq -r "[.[] | select(.bucket == \"$bucket\")] | length"
@@ -456,8 +464,13 @@ while (( SECONDS < TIMEOUT )); do
         echo "=== CI Check Results ==="
 
         failed_checks=$(count_by_bucket "$checks" "fail")
+        cancelled_checks=$(count_by_bucket "$checks" "cancel")
         passed_checks=$(count_by_bucket "$checks" "pass")
         skipped_checks=$(count_by_bucket "$checks" "skipping")
+        # Everything not green and not one of the named red buckets. pending is
+        # already 0 here, so this is exactly the set no bucket above accounts for.
+        unrecognised_checks=$(( total - passed_checks - skipped_checks - failed_checks - cancelled_checks ))
+        not_green=$(( total - passed_checks - skipped_checks ))
 
         printf '%s' "$checks" | jq -r '.[] | "  \(.state): \(.name)"'
 
@@ -466,9 +479,11 @@ while (( SECONDS < TIMEOUT )); do
         echo "CHECKS_TOTAL=${total}"
         echo "CHECKS_PASSED=${passed_checks}"
         echo "CHECKS_FAILED=${failed_checks}"
+        echo "CHECKS_CANCELLED=${cancelled_checks}"
+        echo "CHECKS_UNRECOGNISED=${unrecognised_checks}"
         echo "CHECKS_SKIPPED=${skipped_checks}"
 
-        if (( failed_checks == 0 )); then
+        if (( not_green == 0 )); then
             echo ""
             echo "All CI checks passed."
             finish TERMINAL_PASS
@@ -476,9 +491,9 @@ while (( SECONDS < TIMEOUT )); do
 
         echo ""
         echo "=== Failed Checks ==="
-        printf '%s' "$checks" | jq -r '.[] | select(.bucket == "fail") | "  \(.state): \(.name)"'
+        printf '%s' "$checks" | jq -r '.[] | select(.bucket != "pass" and .bucket != "skipping") | "  \(.bucket): \(.name) (\(.state))"'
         echo ""
-        echo "${failed_checks} check(s) failed."
+        echo "${not_green} check(s) did not pass: ${failed_checks} failed, ${cancelled_checks} cancelled, ${unrecognised_checks} in an unrecognised bucket."
         finish TERMINAL_FAIL
     fi
 
