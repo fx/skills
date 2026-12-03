@@ -63,11 +63,25 @@ A `team` run MAY merge a pull request it produced without seeking further user a
 
 Autonomy is bounded by verification, not replaced by it. A run that may merge without asking is precisely the run that must not merge on an unverified branch.
 
-A pull request MUST NOT be merged while any required check on it is failing or has not completed.
+A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
+
+The exception is named because CodeRabbit is the one reviewer whose throttling the workflows treat as a degradation rather than a failure: a quota or cooldown says nothing about the branch, and waiting it out would stall every merge in a run on a third party's billing. It waives only the review that never ran. The rate limit must be the check's own stated reason, read for that commit: a recorded degradation does not by itself explain a red check, which can fail for some other reason on a later head. A `CodeRabbit` check failing for any other reason, one whose reason cannot be read, one that is merely slow with no rate-limit signal, and every finding or thread CodeRabbit delivered before the limit all still gate the merge, and no other check is excepted.
 
 #### Scenario: A check is still running
 
 - **GIVEN** a pull request whose required checks include one still in progress
+- **WHEN** the merge decision is reached
+- **THEN** the merge does not happen at that point
+
+#### Scenario: CodeRabbit is rate-limited
+
+- **GIVEN** a pull request whose only failing check is `CodeRabbit`, whose own result on the commit being merged names a rate limit and nothing else, with that degradation recorded and every finding and thread it already delivered settled
+- **WHEN** the merge decision is reached
+- **THEN** that check does not block the merge
+
+#### Scenario: CodeRabbit is rate-limited but its check fails for another reason
+
+- **GIVEN** a pull request where CodeRabbit's rate limit is recorded, but the `CodeRabbit` check's own result on the commit being merged names some other failure, or cannot be read
 - **WHEN** the merge decision is reached
 - **THEN** the merge does not happen at that point
 
@@ -172,10 +186,10 @@ A delegate in `dev`'s Implementer role sits beneath both models and holds neithe
 
 Two details of the current skills are stronger than what is specified above, and are recorded here rather than as requirements because they are the parts most likely to move:
 
-- `dev` checks for zero unresolved review threads from **any** reviewer, human included, not only automated ones. The specified rule is the floor both skills meet.
+- Both skills check for zero unresolved review threads from **any** reviewer, human included, not only automated ones. An open human thread is not one the run settles: it hands the pull request back to the user — `dev` reports it instead of offering the merge, `team` leaves that pull request unmerged and carries on with the rest — and neither run replies to it or resolves it. The specified rule is the floor both skills meet.
 - Both skills enumerate a concrete gate list that also covers coverage reporting and a conventional-commit pull request title. Those are real gates today; they are enumerated in the skills and left out of this spec because the list of configured checks is repository configuration, not an authority boundary.
 
-An automated reviewer that reports a rate limit or is not configured produces no threads, so a documented degradation of that kind satisfies the thread requirement without a special case.
+An automated reviewer that is not configured produces no threads, so its absence satisfies the thread requirement without a special case. A rate-limited one is different: any threads it delivered before the limit still gate the merge, and its check can stay red after the degradation is recorded, which is why Required Checks Gate Every Merge names that one exception explicitly rather than leaving it implied.
 
 ### Enforcement
 
@@ -196,7 +210,7 @@ The skills contain a great deal of ordering: numbered SDLC steps, review passes,
 
 - **May the `team` coordinator commit at all?** The skill's coordinator rules say it must never create branches or commits, while its pre-merge instructions tell it to push a small corrective commit to a teammate's branch itself when a required documentation update is missing from the diff. The requirement above covers only implementation work, which both statements agree on. Options: forbid coordinator commits outright and always route the correction through a spawned agent, or permit a narrow documentation-only exception and say so explicitly. Current default: leave the requirement at implementation work and resolve the skill's internal inconsistency separately.
 - **Does `dev`'s approval requirement bind once or per pull request?** The skill requires approval before merging and, for multi-pull-request work, stops after each one. Whether a user's blanket "merge them as they go" converts a `dev` run into a `team`-style run is not stated anywhere. Current default: unspecified; a run that treats blanket approval as covering later pull requests is not violating the requirement as written.
-- **Should the human-thread gate be uniform?** `dev` blocks on unresolved human review threads and `team`'s checklist names only automated reviewers. Making it uniform would be a behavior change to `team`, not a documentation fix.
+- **Should the human-thread gate be uniform?** Resolved: yes. In both `dev` and `team` an open human review thread hands the pull request back to the user, and neither run replies to it, resolves it, or merges over it. `team` gained this as a deliberate behavior change; see What the Gate Requirements Deliberately Understate.
 
 ## References
 
@@ -212,3 +226,4 @@ The skills contain a great deal of ordering: numbered SDLC steps, review passes,
 |------|--------|----------|
 | 2026-08-09 | Initial spec created — merge and write authority for `dev`, `team`, and `spec-writer`, transcribed from the current skill documents | — |
 | 2026-10-09 | Added Implementer Delegates Hold No Merge Authority — `dev` gains an Implementer role that replaces the removed `coder` skill as the delegate every coordinator sends implementation to | — |
+| 2026-12-03 | Required Checks Gate Every Merge names its one exception — a `CodeRabbit` check whose own result on the merged commit names a rate limit as its only failure, once the degradation is recorded and its delivered feedback is settled — with a scenario; the human-thread open question is resolved (an open human thread hands the pull request back to the user in both `dev` and `team`) | — |

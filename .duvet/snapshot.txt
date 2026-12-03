@@ -6,7 +6,7 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
     TEXT[!MAY,implication]: A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
 
   SECTION: [Required Checks Gate Every Merge](#required-checks-gate-every-merge)
-    TEXT[!MUST,implication]: A pull request MUST NOT be merged while any required check on it is failing or has not completed.
+    TEXT[!MUST,implication]: A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 
   SECTION: [Unresolved Reviewer Threads Gate Every Merge](#unresolved-reviewer-threads-gate-every-merge)
     TEXT[!MUST,implication]: A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.

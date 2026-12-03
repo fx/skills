@@ -153,25 +153,22 @@ Every long wait in this lifecycle — reviewer waiters, the CI waiter, sub-agent
 ### Scope Discipline (STOP rule)
 
 **When the work outgrows the request, stop and tell the user.** Do not silently
-deliver more than was asked. Full rule and calibration:
-`references/scope-contract.md`.
+deliver more than was asked.
 
-Stop when you discover the task needs materially more than its own framing
-implies: subsystems the user never named, a migration or breaking change, several
-PRs where one was implied, or an architectural decision the user has not made.
+The rule is defined once, in `references/scope-contract.md` § The sprawl stop
+rule, and is not restated here — read it before you start. That section defines
+what to do: § When to stop lists every trigger, and § Calibration — do NOT stop
+for these lists the work inside the request's natural boundary, which never
+triggers it. The Scope Brief's size signal decides how early you stop; the
+per-signal thresholds are in its section titled "Size signal changes the
+threshold, not the rule". A copy here would drift, and the stale copy is the narrower one: an
+earlier one dropped the dependency trigger and the `narrow`-needs-`open-ended`
+trigger, and so under-stopped.
+
 Report in two or three sentences — what you found, why it exceeds the request,
 the cheapest path forward — offer the narrow option first, and wait. Deliver
 everything unambiguously in scope first; never stop with nothing done.
-
-The threshold moves with the Scope Brief's size signal: a `narrow` request stops
-at any overrun, `normal` stops at an unmade decision or a reach beyond the named
-subsystem, `open-ended` stops only at architectural forks or irreversible actions.
-
-**Do NOT stop for work inside the request's natural boundary:** tests for code you
-just wrote, docs the change invalidates, fixing a build you broke, following an
-approved change document to completion, or resolving findings classified
-`required-by-contract` / `regression-caused-by-change`. Over-triggering is its own
-failure mode.
+Over-triggering is its own failure mode.
 
 ### Test Policy
 
@@ -242,13 +239,16 @@ Agent tool:
            - Analyze task/issue/error to understand requirements
            - Use WebSearch to research technologies
            - Use WebFetch for referenced URLs
-           - Use AskUserQuestion for ambiguities
+           - Do not ask the user yourself: return every ambiguity under Open
+             Questions, each with its options and your recommended answer
            - Analyze codebase for patterns
            - Produce the Implementation Outline your skill defines; with an approved change document, map it onto that document's task list
 
            Output: Complete requirements with acceptance criteria and the Implementation Outline"
   description: "Analyze requirements"
 ```
+
+**The coordinator owns the user, so the delegate returns its questions rather than asking them** — a sub-agent may have no way to reach the user, and under `team` or in a headless session there is no one to answer. If the analysis comes back with Open Questions, ask the user them yourself and fold the answers in before Step 2.5. Where no user can answer, an open question the Scope Brief or approved contract does not settle is a stop under **Scope Discipline** — under `team`, its sprawl STOP rule: finish what is covered and report the question.
 
 For GitHub issues, fetch first:
 ```bash
@@ -275,10 +275,10 @@ rules: `references/scope-contract.md` (beside this skill).
 - **Known-and-accepted:** <deliberate states a reviewer would otherwise flag>
 ```
 
-Derive **size signal** from the user's own language: "just", "real quick",
-"only", "small", "minimal" → `narrow`; "thoroughly", "comprehensive", "audit",
-"properly" → `open-ended`; otherwise `normal`. A `narrow` request is a budget,
-not filler — honour it.
+Derive **size signal** from the user's own language, using the phrase table in
+`references/scope-contract.md` § Field rules — it is the one list, so do not
+work from memory or a copy of it. A `narrow` request is a budget, not filler —
+honour it.
 
 **The Scope Brief MUST be included verbatim in every downstream sub-agent prompt
 and every reviewer invocation in Steps 4, 4.5, 4.6, 6, and 8** — verifiers
@@ -846,9 +846,9 @@ Skill tool: skill="resolve-pr-feedback", args="[PR_NUMBER] — [STEP 2.5 SCOPE B
 
 **A passing run comes here too, because this is the lifecycle's only Codecov pass.** Step 6.3's calls are scoped to `copilot` and `coderabbit`, and a passing `codecov/patch` can sit beside missing lines in the Codecov comment, which is what decides (`resolve-pr-feedback`'s `references/codecov.md` § Assess). It runs on CI's terminal verdict, never earlier, because Codecov reports only once CI has uploaded coverage.
 
-Both sources are requested, so both references load whatever detection finds (`resolve-pr-feedback` Step 1, which references load), and each reference's § Configured check settles a source with no report on this head: Codecov `not configured` is not a failure and gates nothing; Codecov `configured, no report on head <sha>` is never a pass. `resolve-pr-feedback` runs one round and waits for nothing (its § One round), so the one re-wait is yours: on the first such report after `TERMINAL_PASS` or `TERMINAL_FAIL`, re-run Step 7.1's wait once for `<sha>` and invoke this step again; reported a second time, it is Codecov's "did not report on head" hand-back, and Step 8.1's Codecov gate stays unmet and goes to the user. **After `NOT_CONFIGURED` there is no re-wait** — there is no CI for Codecov to wait on — so a configured Codecov is that hand-back at once. It then reads the failing checks' logs, assesses coverage, and **returns the diagnosed blocking set**: CI failures by category, coverage gaps as uncovered lines. It fixes and pushes nothing (its Step 3). Flaky and infrastructure failures come back reported, not fixed — they are the user's call, never a blind re-run. If the set is empty, there is nothing to fix: on `TERMINAL_PASS` proceed to Step 8. **On `TERMINAL_FAIL`, route every failing check by its owner before concluding anything** — the CI reference excludes the checks other sources own, so an empty set does not mean every failure was transient:
+Both sources are requested, so both references load whatever detection finds (`resolve-pr-feedback` Step 1, which references load), and each reference's § Configured check settles a source with no report on this head: Codecov `not configured` is not a failure and gates nothing; Codecov `configured, no report on head <sha>` is never a pass. `resolve-pr-feedback` runs one round and waits for nothing (its § One round), so the one re-wait is yours: on the first such report after `TERMINAL_PASS` or `TERMINAL_FAIL`, re-run Step 7.1's wait once for `<sha>` and invoke this step again; reported a second time, it is Codecov's "did not report on head" hand-back, and Step 8.1's Codecov gate stays unmet and goes to the user. **After `NOT_CONFIGURED` there is no re-wait** — there is no CI for Codecov to wait on — so a configured Codecov is that hand-back at once. It then reads the failing checks' logs, assesses coverage, and **returns the diagnosed blocking set**: CI failures by category, coverage gaps as uncovered lines. It fixes and pushes nothing (its Step 3). Flaky and infrastructure failures come back reported, not fixed — they are the user's call, never a blind re-run. If the set is empty, there is nothing to fix: on `TERMINAL_PASS` proceed to Step 8 — and on a `TERMINAL_FAIL` whose only failure is the excepted rate-limited `CodeRabbit` check below, likewise. **On `TERMINAL_FAIL`, route every failing check by its owner before concluding anything** — the CI reference excludes the checks other sources own, so an empty set does not mean every failure was transient:
 
-- a failing **`CodeRabbit` check** is CodeRabbit's: return to Step 6.3's CodeRabbit path (`fx-review with coderabbit`, its rate-limit degradation included), never a CI fix and never flaky;
+- a failing **`CodeRabbit` check** is CodeRabbit's, never a CI fix and never flaky. **If Step 6.3 already recorded CodeRabbit `skipped (rate-limited)` with everything it delivered settled, AND the check's own result on `CANDIDATE_HEAD` names the rate limit as its only failure — confirmed exactly as Step 8.1's exception requires — that failure is Step 8.1's named exception:** it does not loop, does not count against the 3-iteration budget below, and on its own does not stop you proceeding to Step 8 — otherwise the exception could never be reached. Any other failing `CodeRabbit` check — including one whose failure reason you cannot read on this head — returns to Step 6.3's CodeRabbit path (`fx-review with coderabbit`, its rate-limit degradation included);
 - a failing **`codecov/*` status** is Codecov's: act on the `codecov` result this call returned — a coverage gap is in the blocking set; a status failing with no patch gap is reported as Codecov's for the user's decision (`resolve-pr-feedback`'s `references/codecov.md` § Assess);
 - **On `NOT_CONFIGURED`**, nothing is fixable and nothing loops: the CI result is a base-branch conflict — the blocking finding § Error Handling → Git conflict stops on — or the "no CI ran on head" hand-back; the Codecov result is `not configured` (gates nothing) or the "did not report on head" hand-back. STOP and report both; Step 8.1's CI gate cannot pass on a head with no CI;
 - only a failure **no source owns**, categorised flaky or infrastructure by the CI reference, is the STOP: report it with the evidence. Coverage gets one fix iteration of the three below (`references/codecov.md` § Hand-off); gaps still open after it are reported to the user, not looped on.
@@ -866,7 +866,7 @@ Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, source
 
 **⚠️ Maximum 3 iterations.** Track the current iteration count. If checks still fail after 3 fix attempts, STOP and report the persistent failures to the user with full details.
 
-**⛔ DO NOT PROCEED until all checks pass and Step 7.2 returns nothing to fix, or max iterations reached**
+**⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
 
 ---
 
@@ -882,10 +882,11 @@ Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, source
 MERGE_HEAD=$(gh pr view [NUMBER] --json headRefOid --jq '.headRefOid')   # must equal CANDIDATE_HEAD
 ```
 
-**Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-run Step 7 and re-verify these gates against it rather than merging on the old evidence.
+**Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own.
 
 ```bash
-# 1. CI checks — ALL must be green (includes the CodeRabbit check)
+# 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
+#    named rate-limit exception in the checklist below
 gh pr checks [NUMBER]
 
 # 2. Automated reviewers — MUST be settled and resolved (if not already done in Step 6.3)
@@ -903,9 +904,25 @@ Skill tool: skill="fx-review", args="with copilot — [NUMBER] — [STEP 2.5 SCO
 Skill tool: skill="fx-review", args="with coderabbit — [NUMBER] — [STEP 2.5 SCOPE BRIEF VERBATIM]"
 ```
 ```bash
-# 3. Unresolved review threads — MUST be 0 (across ALL reviewers)
-gh pr view [NUMBER] --json reviewThreads \
-  --jq '[.reviewThreads[] | select(.isResolved == false)] | length'
+# 3. Unresolved review threads — MUST be 0 (across ALL reviewers, human included)
+# `gh pr view` cannot return review threads (`--json reviewThreads` is rejected as an
+# unknown field). First run `github` → references/graphql-patterns.md § Pagination
+# Pattern for this PR — its whole sequence, not an excerpt: the
+# `gh api graphql --paginate --slurp` read into PAGES, then every fail-closed check
+# it makes (gh's exit status; `.errors` in any page; the reviewThreads connection
+# present in every page; the accumulated node count equal to totalCount). That
+# sequence is what assigns the set this gate counts:
+#
+#   ALL_THREADS=$(jq '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' <<< "$PAGES")
+#
+# If ANY step of it fails, the gate is UNMET and goes to the user as a failed read —
+# never a count, never 0, never a one-page fallback. An empty or unset ALL_THREADS
+# is not "no threads". Only after every check passed:
+jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
+# Classify each unresolved thread by its first comment's author. One with no
+# readable author cannot be shown to be automated, so treat it as a person's.
+# An unresolved thread opened by a person is a STOP, not a thread to settle — see the
+# checklist below.
 
 # 4. Codecov — Step 7.2's codecov result for MERGE_HEAD: `not configured`, or clean
 #    per resolve-pr-feedback's references/codecov.md — 0 missing lines in the comment
@@ -917,7 +934,7 @@ gh pr view [NUMBER] --json reviewThreads \
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#required-checks-gate-every-merge
 duvet= type=implication
-duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed.
+duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 -->
 
 <!--
@@ -930,13 +947,13 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
-- [ ] ALL CI checks green
+- [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check whose failure is **exclusively** the rate limit, **confirmed on `MERGE_HEAD`** — read the check's own result for that SHA (its conclusion, plus the check run's output title/summary/text or the status's description) and it names the rate limit and nothing else — once Step 6.3 has recorded CodeRabbit `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). The recorded degradation alone never qualifies a red check: confirm its reason on this head. Nothing else is waived — a `CodeRabbit` check failing for any other reason, one whose reason you cannot read, or one slow with no rate-limit signal blocks like any other check. This is the canonical statement of the exception; Step 7.2 and `team` gate 1 apply it by reference
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
-- [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge.
+- [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge — but a red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
 - [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
 - [ ] Codecov `not configured` (its § Configured check), or Step 7.2 assessed it clean on `MERGE_HEAD` — 0 missing lines in the Codecov comment, not only passing `codecov/*` statuses. `configured, no report on head` is unmet and goes to the user
-- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation
+- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation. **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review
 
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#merge-gates-apply-regardless-of-change-size
@@ -965,7 +982,7 @@ Confirm in the diff:
 - If this PR completes the whole change document, its status field — where it has one — says so
 - Adopted only: `docs/index.yml` and `docs/index.md` agree with it
 
-**A missing tracking update here is a Step 4 defect, and fixing it costs a full re-verification cycle.** Have an implementer sub-agent (`dev`, Implementer role) write and push it anyway — the docs must not lie on `main` — then treat the new SHA as a candidate head: re-run Step 7 and re-verify Step 8.1 against it (`references/head-discipline.md` § The candidate head). Do not merge on the gates you collected for the parent commit.
+**A missing tracking update here is a Step 4 defect, and fixing it costs a full re-verification cycle.** Have an implementer sub-agent (`dev`, Implementer role) write and push it anyway — the docs must not lie on `main` — then treat the new SHA as a candidate head and re-enter exactly as Step 8.1 prescribes for a forced commit — 6.1's material-change test, Step 6.3 on the delta, then Step 7 — and re-verify Step 8.1 against it (`references/head-discipline.md` § The candidate head). Do not merge on the gates you collected for the parent commit.
 
 **`(PR #N)` annotations are optional and never worth a commit.** The PR number is unknown when tracking is written in Step 4; add it only if some other batched push happens to be going out anyway. A tracking line without it is not a defect — the merge commit links the two.
 
@@ -981,6 +998,8 @@ Changes:
 
 Awaiting your approval to merge.
 ```
+
+**If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 
 If Step 2.5 recorded a layer as not adopted and a step was skipped or redirected because of it, append the matching block from `fx-setup` → `references/adoption.md` § Report — once, here, not at each step.
 
@@ -1021,9 +1040,9 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 1. Complete STEPS 1-8 for first PR
 2. **STOP** - Wait for user approval
 3. Only after approval: Start next PR
-4. Track with TodoWrite
+4. Track the remaining PRs in the working brief
 
-**NEVER have multiple PRs open simultaneously**
+**In a standalone `dev` run, never start the next PR until the user has approved the previous one.** `dev` never merges, so the approved PR may well still be open when the next one starts — that is expected. The one-at-a-time rule belongs to this attended lifecycle only: `team` replaces it and runs changes concurrently under its own rules (`team` § What `team` adds to `dev`).
 
 ---
 
@@ -1078,6 +1097,6 @@ Workflow complete when ALL true:
 - ✅ PR test plan items checked off or annotated with verification results in the PR description
 - ✅ Head, metadata and integration check done (Step 6.1), findings batched into the same fix push as the hosted reviewers'
 - ✅ Automated review feedback classified and settled; blocking findings resolved and the latest affected delta verified without unrelated review restarts
-- ✅ CI waited on only after review converged, and green on the exact merge SHA
+- ✅ CI waited on only after review converged, and green on the exact merge SHA (Step 8.1's rate-limited `CodeRabbit` exception aside)
 - ✅ Task tracking docs verified present in the diff — not committed after the merge gates ran
 - ✅ User notified, awaiting merge approval

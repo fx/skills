@@ -19,7 +19,7 @@ duvet= type=implication
 duvet# The `team` coordinator MUST NOT implement a task's code itself and MUST route all implementation work through agents it spawns.
 -->
 
-**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires. `dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
+**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged except where § What `team` adds to `dev` replaces it — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires. `dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
 
 ## ⛔ First action: load `dev` (BLOCKING)
 
@@ -29,9 +29,9 @@ duvet# The `team` coordinator MUST NOT implement a task's code itself and MUST r
 
 ## What `team` adds to `dev`
 
-- **Automatic, end to end.** Runs every `dev` step for every change in the approved scope without pausing for confirmation — several changes, waves, parallel implementers in worktrees (STEP 2.5).
+- **Automatic, end to end.** Runs every `dev` step for every change in the approved scope without pausing for confirmation — several changes, waves, parallel implementers in worktrees (STEP 2.5). **This replaces `dev` § Multi-PR Tasks**: that one-PR-at-a-time, wait-for-approval rule belongs to the attended `dev` lifecycle, and `team` may have several PRs open at once.
 - **Merges each PR itself.** Once a PR passes `dev`'s Step 8.1 merge gates and this skill's MERGE GATE CHECKLIST, `team` merges it. That replaces `dev`'s Step 8.4 hand-off: `team` never stops at a PR boundary while approved work remains.
-- **Runs to the end.** Keeps going until everything in scope is merged, then shuts down (STEP 4).
+- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule — then shuts down (STEP 4).
 
 Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the three points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.
 
@@ -134,6 +134,7 @@ Stop and inform the user **only** when a task requires something the approved co
 - An architectural decision no approved document has made
 - A migration, dependency, or breaking change the contract never mentioned
 - A destructive or irreversible action not implied by the request
+- An unresolved review thread opened by a person on one of your PRs. That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -220,7 +221,7 @@ from it only when your prompt says to.
 
 ### 2.5.4 Track the worktrees for cleanup
 
-Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down.
+Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's, which it leaves in place.
 
 ## STEP 3: Execute Tasks (Coordinator-Driven SDLC)
 
@@ -274,7 +275,7 @@ Choose by the **shape of the task**, not by how important it feels.
 | Size | Use for |
 |---|---|
 | **large** | Implementers. Fix agents on an **undiagnosed** bug. Anything requiring design judgment. |
-| **medium** | PR preparer. Browser verification. Fix agents handed an **exact, specified** patch. Mechanical work with a clear spec. |
+| **medium** | Browser verification. Fix agents handed an **exact, specified** patch. Mechanical work with a clear spec. |
 | **small** | The worktree isolation probe (STEP 2.5.2). Pure inspection or summarisation with no judgment call. |
 
 **Request the tier, not a model name.** "Spawn a large-model sub-agent" resolves to whatever the host currently offers at that tier, so this table does not go stale every time a model ships — and a hardcoded name silently becomes wrong rather than failing loudly. Where the host requires an explicit model, map the tier to its general-purpose **coding** models and nothing else; a model specialised for another domain is the wrong choice at every tier regardless of its size. In Claude Code that means the three coding tiers only — **never select `fable`.**
@@ -296,11 +297,11 @@ Two constraints worth knowing rather than rediscovering:
 
 **In an fx-adopted repo** (`dev` Step 2.5 recorded `FX_DOCS=adopted`), when you spawn the implementer for the FINAL piece of a change, your prompt MUST include: "This is the final implementing PR for <change>. In the same commit, flip `**Status:** draft` → `**Status:** complete` in `docs/changes/<NNNN>-*.md` AND flip `status: draft` → `status: complete` for that change's entry in `docs/index.yml`. Sync `docs/index.md` if present." For every NON-final implementer on the same change, your prompt MUST include: "Leave the change-doc `**Status:**` field and `docs/index.yml` entry untouched — the final PR flips them." This split prevents rebase-conflict storms across multi-PR changes and ensures the final PR carries the Status flip atomically. For a native contract document, flip its own status field only if it has one and its convention sets it on implementation, under the same final-PR-only rule; otherwise there is nothing to flip.
 
-**⛔ Every spawn prompt that may open or edit a PR MUST carry the PR conventions block verbatim (BLOCKING).** Load `github` BEFORE you author your first spawn prompt, and paste its **"PR conventions block"** into the prompt of every agent that might run `gh pr create` or `gh pr edit` — a PR preparer, or any other agent you let touch PR metadata. Implementers never do: the Implementer role opens and edits no PR. A convention that lives only in a skill nobody loads does not survive delegation: a spawned agent inherits your prompt, not your skills.
+**⛔ No spawned agent opens or edits a PR (BLOCKING).** PR creation and every PR metadata edit are yours, run in this session with `gh pr create` / `gh pr edit` and the `github` skill's **"PR conventions block"** in hand — `dev` Step 5 forbids spawning a sub-agent for them, and the Implementer role opens and edits no PR. Load `github` before your first PR.
 
-This is not hypothetical. In an observed run, three implementation agents that opened their own PRs all received the TITLE rule — because this skill restates it inline below and gates it at merge — and none received the BODY rule, which lives only in `github`. All three PRs shipped hard-wrapped bodies that render ragged on GitHub, while PRs whose preparer pasted the `github` PR conventions block, in the same repo, did not. Restating a rule here is what makes it propagate; anything you do not restate or gate, you will not get.
+This is not hypothetical. In an observed run, three implementation agents that opened their own PRs all received the TITLE rule — because this skill restates it inline below and gates it at merge — and none received the BODY rule, which lives only in `github`. All three PRs shipped hard-wrapped bodies that render ragged on GitHub. A spawned agent inherits your prompt, not your skills, so a convention that lives only in a skill it never loaded does not reach it; keeping PR metadata in the session that loaded `github` removes that gap rather than patching it per prompt.
 
-**PR creation** → `dev` Step 5: either do it yourself via `gh pr create`, or spawn a focused PR preparer agent — never an implementer, whose role opens no PR. Only after `dev` Step 4.5 has converged on the branch and Step 4.7 has pushed its candidate head. Load `github` skill first, and pass its PR conventions block into the prompt whenever you delegate. **⛔ Whoever creates the PR — you or an agent you spawned — the `--title` MUST be a conventional-commit subject — `type(scope): description` — matching the canonical regex `^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+` (see the github skill's "Use Conventional Formats"). Do NOT write a prose title; running `gh pr create` directly does NOT exempt you from the conventional-commit rule. Verify the title against the regex before AND after creation.** (Prose titles written without the PR conventions block in hand are exactly how non-conventional titles have slipped onto `main`.)
+**PR creation** → `dev` Step 5, done by you via `gh pr create`, never delegated. Only after `dev` Step 4.5 has converged on the branch and Step 4.7 has pushed its candidate head. Load `github` skill first. **⛔ The `--title` MUST be a conventional-commit subject — `type(scope): description` — matching the canonical regex `^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+` (see the github skill's "Use Conventional Formats"). Do NOT write a prose title; running `gh pr create` directly does NOT exempt you from the conventional-commit rule. Verify the title against the regex before AND after creation.** (Prose titles written without the PR conventions block in hand are exactly how non-conventional titles have slipped onto `main`.)
 
 **Review and CI steps** (Copilot review, CodeRabbit review, CI monitoring, feedback resolution) → **Own these as the coordinator: you read the output, you classify, you decide.** They are lightweight skill/command invocations, and the judgment in them is never delegated. On a host whose long waits require a waiter child (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits — Codex), that child does one mechanical thing, running the script and reporting its `STATUS=` line, and it does not classify anything; ownership stays here. **Pass the STEP 0 Scope Brief into every reviewer invocation that accepts one, and apply it when triaging every reviewer that does not** (Copilot and the CodeRabbit GitHub App accept nothing). A finding covered by the brief's out-of-scope list is recorded as deferred with the covering exclusion — never silently fixed, never silently dropped, and never a reason to widen a teammate's PR. Use each reviewer's waiter or read-only inspection first, classify and deduplicate findings under `dev` Step 2.5, then invoke feedback resolvers only for the classified disposition. Never let a resolver implement unclassified feedback or modify task trackers for deferred feedback.
 
@@ -316,7 +317,7 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 - **Size every wave to your host's concurrency limit, and read the limit rather than assuming it.** Codex 0.145.0 gives four slots *including the coordinator* — three live teammates, and a fourth spawn queues silently, which is indistinguishable from a hung one. Claude Code does not publish a fixed number; treat a wave beyond a handful as its own risk.
 - Spawn multiple implementers simultaneously for independent tasks — but ONLY after giving each its own **pre-created worktree** per STEP 2.5 (the `isolation: "worktree"` flag does NOT work for teammates). Each implementer works in its own worktree on its own branch.
-- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer
+- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer. If that PR is blocked instead (e.g. on human review), its dependents are blocked with it — report them alongside it, never start them on an unmerged base
 - After merging, repeat for newly-unblocked tasks
 - If you skip STEP 2.5, you MUST run implementers strictly one-at-a-time (never two alive at once) — concurrent implementers without real worktrees share one working tree and clobber each other
 
@@ -384,7 +385,7 @@ Every waiter has its own 900 s budget and always exits, so its wake — a notifi
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#required-checks-gate-every-merge
 duvet= type=implication
-duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed.
+duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 -->
 
 <!--
@@ -395,10 +396,11 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 
 | # | Gate | How to verify | Blocking? |
 |---|------|--------------|-----------|
-| 1 | **Required CI checks green** | `gh pr checks <NUMBER>` — every required non-CodeRabbit check must pass | YES |
+| 1 | **CI checks green** | `gh pr checks <NUMBER>` — every check must pass, the `CodeRabbit` check included, with the one exception `dev` Step 8.1 names: a `CodeRabbit` check whose own result on the merge head names the rate limit as its only failure — confirmed on that SHA as Step 8.1 prescribes, never inferred from gate 2b's record alone — once gate 2b recorded `skipped (rate-limited)`. One failing for any other reason, or whose reason cannot be read, blocks | YES |
 | 1b | **Codecov clean (if configured)** | `dev` Step 7.2's `codecov` result for the head: `not configured`, or 0 missing lines in the Codecov comment with `codecov/*` statuses passing — a green `codecov/patch` alone does not pass, and `configured, no report on head` is unmet and goes to the user | YES |
 | 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads and a clean newest head review (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b) | YES |
-| 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking | NO when rate-limited |
+| 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking. That record does not by itself excuse a red `CodeRabbit` check: gate 1's exception still requires the check's own result on the merge head to name the rate limit and nothing else | NO when rate-limited |
+| 2c | **No unresolved human review thread** | Read every thread per `github` → `references/graphql-patterns.md` § Pagination Pattern, as `dev` Step 8.1's thread gate runs it (`gh pr view` cannot return threads). A failed or short read leaves this gate unmet — never "no threads". A thread whose opening comment has no readable author counts as a person's. An unresolved thread opened by a person is a STOP for this PR, not a thread to settle: do not reply, do not resolve, do not merge — record it `blocked on human review — reported, not merged` and carry on with every other PR (sprawl STOP rule) | YES |
 | 3 | **Implementation matches spec/task** | Read the diff and verify against requirements | YES |
 | 4 | **Spec task marked complete** | Per `dev` Step 8.2 — the `[DOC_PATH]` diff check; N/A when `[DOC_PATH]` is `none` | YES |
 | 5 | **PR description is clear** | Read PR body | YES |
@@ -507,7 +509,7 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 
 ### Whose job is it?
 
-**The implementer is responsible for the flip** when they are shipping the final piece of a change: they MUST include the Status flip in the same commit series as the code. The PR body — which you or the PR preparer write — notes "this completes 0094".
+**The implementer is responsible for the flip** when they are shipping the final piece of a change: they MUST include the Status flip in the same commit series as the code. The PR body — which you write — notes "this completes 0094".
 
 **Verify the flip is in the PR's diff as early as you can** — at PR inspection, not at the merge gate. A flip added after the gates have run is a new head, and it invalidates the CI and review evidence those gates just collected (`[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head). Fold it into the same batch as the reviewer findings if any are still open.
 
@@ -532,21 +534,23 @@ If a single PR is only a partial implementation of its change doc (more PRs to c
 
 ## STEP 4: Shutdown
 
-When all tasks are complete and all PRs merged:
+When all tasks are complete and every PR is merged — or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, which the final summary lists:
 
-1. Verify all spec tasks are marked done — `dev` Step 8.2's check against each PR's `[DOC_PATH]`; skip where it was `none`
-2. **In an fx-adopted repo,** **verify every implemented change is `status: complete`** on `main` — check both `docs/changes/<NNNN>-*.md` front-matter AND `docs/index.yml`. If any are still `draft`, you missed the pre-merge gate; open a corrective PR right now (the goal is the gate catches it pre-merge, but if it slipped, fix it before declaring done).
+**Checks 1 and 2 apply to merged work only.** A blocked PR's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
+
+1. Verify every spec task a **merged** PR completed is marked done — `dev` Step 8.2's check against each merged PR's `[DOC_PATH]`; skip where it was `none`
+2. **In an fx-adopted repo,** **verify every change whose final PR merged is `status: complete`** on `main` — check both `docs/changes/<NNNN>-*.md` front-matter AND `docs/index.yml`. If any are still `draft`, you missed the pre-merge gate; open a corrective PR right now (the goal is the gate catches it pre-merge, but if it slipped, fix it before declaring done). A change whose final PR is blocked stays `draft`: never open a corrective PR for it.
 3. Send shutdown requests to all active teammates (refer to each by `name`); each teammate approves and exits gracefully
-4. **Tear down every worktree created in STEP 2.5.** For each one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin). Confirm `git worktree list` shows only the main repo and `git status` is clean before continuing.
+4. **Tear down every worktree created in STEP 2.5, except a blocked PR's.** A blocked PR's worktree and branch survive untouched — the user picks that PR up from them, and its open PR still points at that branch. For each other one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin). Confirm `git worktree list` shows only the main repo plus the blocked PRs' worktrees, and `git status` is clean, before continuing.
 
    ```bash
    rm -f <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>/node_modules
    git worktree remove --force <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>
    git worktree prune
-   git branch -D <branch>   # only if unmerged/abandoned
+   git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's branch
    ```
 5. **There is no teardown step.** Do not look for one, and on Claude Code do not call `TeamDelete` — it no longer exists. Session-scoped team state is cleaned up automatically on exit; a shared task list that persists locally does so by design, so resumed sessions keep their tasks. That is expected, not a leak. Your only manual cleanup is the worktrees in step 4.
-6. Report final summary to user
+6. Report final summary to user — merged PRs, then every blocked PR with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it
 
 ---
 
@@ -557,18 +561,17 @@ When all tasks are complete and all PRs merged:
 - **NEVER push a candidate head or open a PR before `dev` Step 4.5's local review has converged on it** (gate 7).
 - **ALWAYS pass a handle to EVERY spawn** — implementer, verify, fix, anything; `name` on Claude Code, `task_name` on Codex. The handle is what makes the teammate addressable for a correction and identifiable in its report; omitting it produces an anonymous worker you can't steer by name. No exceptions.
 - **NEVER provision or tear down a team.** On Claude Code that means never passing `team_name` (accepted-but-ignored) and never calling `TeamCreate`/`TeamDelete` (removed) — the team is implicit, session-scoped, and cleaned up on exit. On any host: there is nothing to create, so an attempt to create it is a bug.
-- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs as a full session in the lead's working directory, so the flag is a no-op. For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4.
+- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs as a full session in the lead's working directory, so the flag is a no-op. For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's.
 - **NEVER write code yourself** — all implementation goes through implementers
 - **NEVER create branches or commits** — implementers handle this
 - **NEVER delegate the full SDLC to a single agent** (`dev`'s Lifecycle role) — it inlines everything and skips the later steps. True on every host: the failure is prompt scope, not whether delegates can nest
-- **ALWAYS paste the `github` PR conventions block into every spawn prompt whose agent may open or edit a PR** — load that skill before authoring your first prompt. A spawned agent inherits your prompt, not your skills; a rule you do not restate is a rule that does not reach it.
-- **NEVER skip PR inspection** — every PR gets reviewed before marking ready
+- **NEVER delegate PR creation or a PR metadata edit** — load `github` and run `gh pr create` / `gh pr edit` yourself (`dev` Step 5). A spawned agent inherits your prompt, not your skills, so the PR conventions would not reach it.
+- **NEVER skip PR inspection** — read every teammate's branch diff against its task before you open its PR (PRs open ready for review, `dev` Step 5, so there is no later "mark ready" step to inspect at)
 - **NEVER merge without completing the MERGE GATE CHECKLIST** — every gate must pass, every time, for every PR
 - **NEVER merge without Copilot review** — always invoke `fx-review with copilot` yourself. No exceptions.
-- **ALWAYS attempt CodeRabbit when configured, but never block on its rate limits** — invoke `fx-review with coderabbit`; resolve feedback already received, then record `skipped (rate-limited)` and continue immediately if throttled.
+- **ALWAYS attempt CodeRabbit when configured, but never block on its rate limits** — invoke `fx-review with coderabbit`; resolve feedback already received, then record `skipped (rate-limited)` and continue immediately if throttled. A red `CodeRabbit` check still clears gate 1 only when its own result on the merge head names the rate limit and nothing else.
 - **NEVER `sleep` or poll on a wait.** Every reviewer and CI wait is a long-running script whose result you reconcile once, on the wake your host provides (notification on Claude Code, a returning `wait_agent` on Codex — **Waiting and reconciliation**), or — in a headless session — by blocking on it in the foreground and never ending your turn while one is outstanding. The only timer permitted in a run is one long `ScheduleWakeup` silence backstop. The full wait discipline — what counts as an external completion, and how a hand-rolled wait fails silently and totally — is in `[SKILLS_DIR]/dev/references/background-waits.md`.
 - **ALWAYS run each PR through `[SKILLS_DIR]/dev/references/head-discipline.md`** — § The candidate head for the order, § Evidence is SHA-scoped for what a result proves, § Batch findings before any fix spawn, § Waiter scheduling order for launches, § Reviewer availability is cached for the run for `NOT_CONFIGURED`. Those rules live there and are not restated here; a coordinator that has not read them will reproduce the CI churn this workflow was rewritten to remove.
-- **NEVER mark a teammate's PR as ready** until you've inspected it
 - **ALWAYS own Copilot review and CI monitoring** — reading the result and classifying it are coordinator responsibilities, never a sub-agent's. Launch their waiters concurrently in your host's shape (§ Long waits); where that shape is a waiter child, it reports `STATUS=` and nothing more.
 - **ALWAYS pass a deliberate tier to every spawn** — see the size table in STEP 3. Implementers are `large`; never downgrade them. On Codex that also requires `fork_turns: "none"`, or the override is rejected and the teammate silently inherits your model.
 - **ALWAYS verify task tracking per `dev` Step 8.2**, never by loading `project-management` — an implementation run checks the tracking its own PRs wrote; it does not manage the backlog
