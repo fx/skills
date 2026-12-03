@@ -147,8 +147,12 @@ creates an entry with no transport, and codex refuses to load any config at all
 (`invalid transport in mcp_servers.<name>`, observed on 0.162.1). The script
 therefore also gives every override a transport — `command="/bin/false"` for a
 stdio server, `url="http://127.0.0.1:9/"` for any other — then **verifies
-the flag set** with `codex <flags> mcp list --json` — the config must load and
-every server must report disabled — and refuses to run (exit 3) otherwise.
+the flag set** with `codex <flags> mcp list --json` — the config must load, and
+the listing must name exactly the enumerated servers, each once, each with
+`enabled` literally `false` — and refuses to run (exit 3) otherwise. A server
+missing from the listing, an extra or duplicate name, an absent or null
+`enabled`, or a listing that is not an array is a server in an unknown state,
+not a disabled one.
 
 **Enumerate with `codex mcp list --json`, never by parsing `config.toml`.** Not
 every active server is declared there — servers can also arrive from
