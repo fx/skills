@@ -395,7 +395,7 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 
 | # | Gate | How to verify | Blocking? |
 |---|------|--------------|-----------|
-| 1 | **Required CI checks green** | `gh pr checks <NUMBER>` — every required non-CodeRabbit check must pass | YES |
+| 1 | **CI checks green** | `gh pr checks <NUMBER>` — every check must pass, the `CodeRabbit` check included, with the one exception `dev` Step 8.1 names: a `CodeRabbit` check not green only because CodeRabbit is rate-limited, once gate 2b recorded `skipped (rate-limited)` | YES |
 | 1b | **Codecov clean (if configured)** | `dev` Step 7.2's `codecov` result for the head: `not configured`, or 0 missing lines in the Codecov comment with `codecov/*` statuses passing — a green `codecov/patch` alone does not pass, and `configured, no report on head` is unmet and goes to the user | YES |
 | 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads and a clean newest head review (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b) | YES |
 | 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking | NO when rate-limited |

@@ -866,7 +866,7 @@ Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, source
 
 **⚠️ Maximum 3 iterations.** Track the current iteration count. If checks still fail after 3 fix attempts, STOP and report the persistent failures to the user with full details.
 
-**⛔ DO NOT PROCEED until all checks pass and Step 7.2 returns nothing to fix, or max iterations reached**
+**⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
 
 ---
 
@@ -885,7 +885,8 @@ MERGE_HEAD=$(gh pr view [NUMBER] --json headRefOid --jq '.headRefOid')   # must 
 **Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own.
 
 ```bash
-# 1. CI checks — ALL must be green (includes the CodeRabbit check)
+# 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
+#    named rate-limit exception in the checklist below
 gh pr checks [NUMBER]
 
 # 2. Automated reviewers — MUST be settled and resolved (if not already done in Step 6.3)
@@ -930,7 +931,7 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
-- [ ] ALL CI checks green
+- [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check that is not green only because CodeRabbit is rate-limited, once Step 6.3 has recorded it `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). Nothing else is waived — a `CodeRabbit` check failing for any other reason, or slow with no rate-limit signal, blocks like any other check. This is the canonical statement of the exception; `team` gate 1 applies it by reference
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
 - [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
@@ -1078,6 +1079,6 @@ Workflow complete when ALL true:
 - ✅ PR test plan items checked off or annotated with verification results in the PR description
 - ✅ Head, metadata and integration check done (Step 6.1), findings batched into the same fix push as the hosted reviewers'
 - ✅ Automated review feedback classified and settled; blocking findings resolved and the latest affected delta verified without unrelated review restarts
-- ✅ CI waited on only after review converged, and green on the exact merge SHA
+- ✅ CI waited on only after review converged, and green on the exact merge SHA (Step 8.1's rate-limited `CodeRabbit` exception aside)
 - ✅ Task tracking docs verified present in the diff — not committed after the merge gates ran
 - ✅ User notified, awaiting merge approval
