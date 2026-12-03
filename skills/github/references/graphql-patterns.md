@@ -75,7 +75,7 @@ gh api graphql -f query='
 
 ```bash
 # Get thread ID first
-THREAD_ID="RT_kwDOQipvu86RqL7d"
+THREAD_ID="<thread-node-id>"   # starts with RT_
 
 # Resolve the thread
 gh api graphql -f query='
@@ -93,7 +93,7 @@ gh api graphql -f query='
 
 ```bash
 # Get the pull request review thread comment ID
-COMMENT_ID="PRRC_kwDOQipvu86RqL7e"
+COMMENT_ID="<comment-node-id>"   # starts with PRRC_
 
 # Add a reply to the thread
 gh api graphql -f query='

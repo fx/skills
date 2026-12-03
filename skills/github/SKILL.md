@@ -32,29 +32,13 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 2. **Compare with latest release:**
    - Check https://github.com/cli/cli/releases for the current stable version
-   - If your version is >6 months old, upgrade
+   - The hard floor for this skill is **2.48.0**: `references/graphql-patterns.md` § Pagination Pattern needs `--slurp`
 
-3. **Upgrade `gh` CLI:**
+3. **If it is too old, stop and tell the user** — the installed version, the version needed, and why. Do not upgrade `gh` yourself. The user upgrades it with their own package manager, pinned to a specific version. A global install you run unasked (`mise use -g`, `sudo apt install`) changes their machine outside the task, and a floating `latest` is not a pinned version.
 
-   **Preferred method (mise):**
-   ```bash
-   mise use -g gh@latest
-   ```
-
-   **Alternative (apt):**
-   ```bash
-   sudo apt update && sudo apt install -y gh
-   ```
-
-   **Why mise is preferred:**
-   - Always gets the latest version (apt repos lag behind)
-   - No sudo required
-   - Consistent across environments
-
-4. **Verify upgrade:**
+4. **Verify after they upgrade:**
    ```bash
    gh --version
-   # Should show version 2.80+ (as of Dec 2025)
    ```
 
 **Known version issues:**
@@ -344,13 +328,13 @@ When users refer to repositories, recognize the `owner/repo` shorthand format an
 
 ### Shorthand Format
 
-The pattern `owner/repo` (e.g., `fx/dotfiles`, `cli/cli`) refers to a GitHub repository. Always expand this to a full URL.
+The pattern `owner/repo` (e.g., `cli/cli`) refers to a GitHub repository. Always expand this to a full URL.
 
 ### Examples
 
 | User says | Interpretation |
 |-----------|----------------|
-| "clone fx/dotfiles" | Clone `git@github.com:fx/dotfiles.git` |
+| "clone <owner>/<repo>" | Clone `git@github.com:<owner>/<repo>.git` |
 | "look at cli/cli" | Repository at `github.com/cli/cli` |
 | "fork vercel/next.js" | Fork from `github.com/vercel/next.js` |
 
@@ -359,13 +343,13 @@ The pattern `owner/repo` (e.g., `fx/dotfiles`, `cli/cli`) refers to a GitHub rep
 When cloning, **always try SSH first**, then fall back to `gh` CLI:
 
 ```bash
-# User: "clone fx/dotfiles"
+# User: "clone <owner>/<repo>"
 
 # 1. Try SSH first (preferred)
-git clone git@github.com:fx/dotfiles.git
+git clone git@github.com:<owner>/<repo>.git
 
 # 2. If SSH fails, use gh CLI (handles auth automatically)
-gh repo clone fx/dotfiles
+gh repo clone <owner>/<repo>
 ```
 
 ### URL Expansion Rules
@@ -373,7 +357,6 @@ gh repo clone fx/dotfiles
 | Shorthand | SSH URL | HTTPS URL |
 |-----------|---------|-----------|
 | `owner/repo` | `git@github.com:owner/repo.git` | `https://github.com/owner/repo.git` |
-| `fx/dotfiles` | `git@github.com:fx/dotfiles.git` | `https://github.com/fx/dotfiles.git` |
 
 **When the user typed the `owner/repo` themselves, do not ask them to clarify it** — assume GitHub and proceed with cloning. That rule covers only a name the user gave you. A repository a workflow *resolved* — from a manifest, a registry, or a guess — is confirmed however that workflow says before anything is cloned (`upstream-contrib` Phase 0.2 confirms both upstream and package with the user), because a wrong guess sends work to someone else's project.
 
@@ -495,7 +478,7 @@ Use GraphQL mutations to resolve an automated reviewer's threads:
 
 ```bash
 # Get thread ID (must be an automated reviewer's thread, never a human's)
-THREAD_ID="RT_kwDOQipvu86RqL7d"
+THREAD_ID="<thread-node-id>"   # starts with RT_
 
 # Resolve it
 gh api graphql -f query='
