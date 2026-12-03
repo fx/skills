@@ -55,12 +55,18 @@ When it finds anything needing those — a `CLAUDE.md` full of conventions, an o
 ### Step 1: Check Existing Structure (explicit mode)
 
 ```bash
-ls -la docs/ 2>/dev/null
-ls docs/specs/ docs/changes/ 2>/dev/null
-test -f docs/tasks.md && echo "tasks.md exists" || echo "tasks.md missing"
-test -f docs/index.yml && echo "index.yml exists" || echo "index.yml missing"
-test -f docs/index.md && echo "index.md exists" || echo "index.md missing"
+if [ -L docs ]; then
+  echo "docs: symlink — skipped (nothing under it is created)"
+else
+  for p in docs docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
+    if [ -L "$p" ]; then echo "$p: symlink — skipped"
+    elif [ -e "$p" ]; then echo "$p: exists"
+    else echo "$p: missing"; fi
+  done
+fi
 ```
+
+**A path reported `symlink — skipped` is never created or written in Steps 2–5, and neither is anything under it.** `test -f` and `mkdir -p` follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository (`references/adoption.md` § Who gates on what). Name each skipped path in the Step 10 report.
 
 **If all docs/ files exist**, skip to Step 5.5 (instruction files). Do not overwrite existing docs/ files.
 
@@ -317,7 +323,9 @@ That single line is the whole file. Claude Code expands the import at load time,
 If Step 5.5 found one, do not touch it and do not create `REVIEW.md` from it — report and defer to `/fx-upgrade`, which folds its rules into `REVIEW.md`.
 
 ```bash
-test -f REVIEW.md && echo "REVIEW.md exists" || echo "REVIEW.md missing — will create"
+if [ -L REVIEW.md ]; then echo "REVIEW.md: symlink — skipped (fx-upgrade migrates it)"
+elif [ -f REVIEW.md ]; then echo "REVIEW.md exists"
+else echo "REVIEW.md missing — will create"; fi
 ```
 
 #### 8.2 Check for CURRENT language

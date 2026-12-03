@@ -103,6 +103,16 @@ first CI run fails with "Could not read report snapshot". If a step's command is
 not shown with `cd "$repo_root"` already applied, it is still subject to this
 rule.
 
+**Check every write target before the first write.** Adoption writes the mise
+config step 1 chooses (or a new `mise.toml`), `.duvet/config.toml`,
+`.duvet/snapshot.txt`, `.gitignore`, and `.github/workflows/duvet.yml` or the
+existing workflow step 6 edits. Each passes `adoption.md` § Who gates on what's
+write rule — relative, no `..`, no symlink at any component — once step 1 has
+settled the install method and step 6's branch is known, and before anything is
+written. Check them together rather than step by step: a target that fails after
+step 3 leaves `.duvet/` created and the rest unwritten — the half-adoption below.
+If any fails, abort adoption with nothing written and name the path.
+
 ### 1. Install duvet
 
 **If the repo has a mise config**, pin duvet in its `[tools]` table — merging into

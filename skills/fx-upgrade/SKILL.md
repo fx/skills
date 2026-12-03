@@ -119,8 +119,14 @@ fi
 echo "--- coderabbit config ---"
 if is_plain .coderabbit.yaml; then
   cat .coderabbit.yaml
+elif [ -L .coderabbit.yaml ]; then
+  t=$(canonicalize .coderabbit.yaml)
+  case "${t:-UNRESOLVED}" in
+    "$repo_root"/*) echo ".coderabbit.yaml: SYMLINK -> in-repo: $t  [MIGRATE]" ;;
+    *)              echo ".coderabbit.yaml: SYMLINK -> ESCAPES REPO: ${t:-unresolvable}  [MIGRATE, do not read]" ;;
+  esac
 else
-  echo ".coderabbit.yaml: absent or a symlink  [MIGRATE]"
+  echo ".coderabbit.yaml: absent  [MIGRATE]"
 fi
 ```
 
@@ -390,6 +396,7 @@ CodeRabbit's defaults cover `**/AGENTS.md` and `**/CLAUDE.md` but **not**
 | Found | Apply |
 |-------|-------|
 | No `.coderabbit.yaml` | Create it with the block below |
+| A symlink | Replace the link with a regular file first, per Step 1's classification and Step 2's table — in-repo target: its content; escaping or unresolvable: do not read it, seed the block below fresh and report the path. Then apply the rows below. Writing through the link edits its target, possibly outside the repo |
 | Exists, `code_guidelines.enabled: false` | Set `enabled: true` and add the pattern — but **call this out explicitly in the Step 3 plan**. Someone disabled it deliberately, and flipping it back changes review behaviour beyond instruction-file plumbing. If the user declines this one, leave the file alone and report that CodeRabbit will not see `REVIEW.md` |
 | Exists, `**/REVIEW.md` not in `filePatterns` | Add it — including when `filePatterns` is absent, since the defaults do not cover it |
 | Exists, `enabled` true/absent **and** `**/REVIEW.md` present | Nothing to do |
