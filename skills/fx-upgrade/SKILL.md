@@ -107,7 +107,7 @@ fi
 
 echo "--- stale task language (M1.6) ---"
 if is_plain AGENTS.md; then
-  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs' AGENTS.md \
+  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md \
     && echo "  ^ review these: obsolete task rules may survive alongside the current marker  [MIGRATE]" \
     || echo "AGENTS.md: no stale task language"
 else
@@ -412,6 +412,7 @@ Legacy instruction files often carry task rules that predate `/project-managemen
 | Remove | Keep |
 |---|---|
 | Sentences and bullets describing how to mark tasks done (`- [x]`, "mark complete", PR-number conventions) | Every rule in the same section that is not about task tracking |
+| The MUST-load trigger earlier `fx-setup` versions seeded (`You MUST load the /project-management skill before …` and the rest of that paragraph). It turns every task edit into a skill load, which the explicit-use rule forbids, and it carries the `/project-management` marker, so nothing else replaces it | The current block, which states the rules and names the command |
 | References to `PROJECT.md` or `docs/specs/` **as the place tasks live** | References to `docs/specs/` as the place specs live |
 | A heading whose body is *entirely* obsolete task rules | A heading with any surviving content |
 

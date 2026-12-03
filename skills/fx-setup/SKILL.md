@@ -9,7 +9,7 @@ description: "Explicit-use only — invoke when the user explicitly names this s
 > the parent of the directory containing this `SKILL.md`. Substitute its absolute path;
 > every skill referenced below is installed as a sibling there.
 
-This skill scaffolds the `docs/` folder structure required for spec-driven development and creates the standard AI instruction files (`AGENTS.md`, `REVIEW.md`, plus the `CLAUDE.md` pointer and `.coderabbit.yaml`) so that task tracking defers to the `/project-management` skill. **It writes only when the user explicitly invokes it** (§ Invocation mode); every other load is a read-only adoption check.
+This skill scaffolds the `docs/` folder structure required for spec-driven development and creates the standard AI instruction files (`AGENTS.md`, `REVIEW.md`, plus the `CLAUDE.md` pointer and `.coderabbit.yaml`) including the `AGENTS.md` block that tells agents where tasks live and names `/project-management` as the command for managing them. **It writes only when the user explicitly invokes it** (§ Invocation mode); every other load is a read-only adoption check.
 
 ## Invocation mode — decide before anything else
 
@@ -223,7 +223,7 @@ The dangerous case is `AGENTS.md` missing while `CLAUDE.md` holds real conventio
 
 ---
 
-### Step 6: Ensure `AGENTS.md` Defers to /project-management
+### Step 6: Ensure `AGENTS.md` Carries the Task-Tracking Block
 
 `AGENTS.md` at the repo root is the canonical project-conventions file. Codex, Copilot, and CodeRabbit all read it natively.
 
@@ -242,17 +242,17 @@ Search `AGENTS.md` for the exact string `/project-management`. This is the only 
 - **If `/project-management` is found** → the current marker is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
 
   ```bash
-  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs' AGENTS.md
+  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md
   ```
 
-  Any hit means the file carries both the current rule and a conflicting older one. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
+  Any hit means the file carries both the current rule and a conflicting older one — the last alternative is the MUST-load trigger earlier versions of this step seeded, which carries the marker and so reads as current. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
 - **If NOT found** → missing. Proceed to 6.3.
 
 #### 6.3 Handle stale or missing language
 
 **Append** the block below to the end of `AGENTS.md`. That is the only write fx-setup makes to this file.
 
-**If stale task-tracking language exists** (anything referencing `PROJECT.md`, `docs/specs/` for tasks, `- [x]`, `mark.*done`, or task-tracking rules that don't mention `/project-management`) → **do not remove it.** Append the new block anyway so the current rule is present, and report the stale section so the user can run `/fx-upgrade` to clear it. Deleting a section from someone's file is not fx-setup's call.
+**If stale task-tracking language exists** (anything referencing `PROJECT.md`, `docs/specs/` for tasks, `- [x]`, `mark.*done`, a MUST-load `/project-management` trigger, or task-tracking rules that don't mention `/project-management`) → **do not remove it.** Append the new block anyway so the current rule is present, and report the stale section so the user can run `/fx-upgrade` to clear it. Deleting a section from someone's file is not fx-setup's call.
 
 **The EXACT block to insert (do NOT add to, modify, or expand this):**
 
@@ -260,17 +260,25 @@ Search `AGENTS.md` for the exact string `/project-management`. This is the only 
 
 ## Task Tracking
 
-**You MUST load the `/project-management` skill before creating, modifying, or completing any task.** It owns all task-tracking rules and knows where tasks belong. Do not manage tasks without it.
+Each task lives in exactly one place:
+
+- `docs/changes/NNNN-<name>.md` — the `## Tasks` checklist of the change document the work belongs to. Work tied to a spec or change document goes here.
+- `docs/tasks.md` — orphan work tied to no change document. Never copy a change document's tasks into it.
+
+A PR that finishes a task checks its box in the file where it lives, in that same PR. When that finishes every task in a change document, the same PR sets the document's `**Status:**` to `complete` and updates its entries in `docs/index.yml` and `docs/index.md`.
+
+Run `/project-management` to add, break down, or pick up tasks.
 ```
 
+**The block states the rules and names the command; it never tells an agent it MUST load a skill.** A MUST-load line in `AGENTS.md` turns every task edit into a skill invocation, which this catalog's explicit-use rule forbids (`project-management` § Invocation Boundary: reading or editing a task list does not by itself load it). An agent editing a task list follows the rules above directly; `/project-management` is there for a user who wants the full workflow.
+
+**Keep its wording clear of Step 6.2's stale-language grep** — no checkbox literal, no "mark … done", no task sentence naming `docs/specs` — or the next fx-setup run reports the block it just wrote as stale, and `fx-upgrade` M1.6 deletes it.
+
 **⛔ FORBIDDEN: Do NOT add ANY of the following to AGENTS.md:**
-- Descriptions of docs/ folder structure
-- Rules about `- [x]`, PR numbers, status fields, or task placement
+- Task-tracking rules beyond the block above — the full procedure stays in `/project-management`
 - Explanations of specs vs changes vs tasks.md
 - Review rules — those belong in `REVIEW.md` (Step 8)
 - Anything beyond the exact block above
-
-The `/project-management` skill contains all the rules. AGENTS.md just says "load it."
 
 ---
 
@@ -420,7 +428,7 @@ Docs structure ready:
   └── index.md        (human-readable index)
 
 Instruction files:
-  ├── AGENTS.md       (project conventions; defers task tracking to /project-management)
+  ├── AGENTS.md       (project conventions; task-tracking rules, /project-management named)
   ├── REVIEW.md       (review conventions; PR review checks)
   ├── CLAUDE.md       -> @AGENTS.md
   └── .coderabbit.yaml (points CodeRabbit at REVIEW.md)
