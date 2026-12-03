@@ -362,6 +362,14 @@ Check these separately; none of them implies the others:
   `hasNextPage`, and a numeric `totalCount`.** This also closes the case where the
   body is not the JSON the checks above assumed. A page with no `pageInfo` gives
   no evidence of where the connection ends.
+- **Every thread node is an object with a boolean `isResolved` and a first comment
+  whose `author` is either `null` or carries a string `login`.** The filters below
+  select by `isResolved` and by the first comment's author, so a node missing either
+  is silently dropped from every per-reviewer count — a fail-open zero. A `null`
+  author is legal: GitHub returns one for a deleted account, which is never the
+  reviewer being filtered for. These are the same node rules both reviewer waiters
+  enforce (`fx-review`'s `wait-for-copilot-review.sh` and
+  `wait-for-coderabbit-review.sh`).
 - **`hasNextPage` is `true` on every page but the last, and `false` on the last.**
   A traversal that ended while the server still reported a next page did not read
   everything, whatever the count says.
@@ -411,15 +419,24 @@ fi
 
 # Positive shape check — the body is an array of pages and every page carries the
 # connection, an object pageInfo with a boolean hasNextPage, and a numeric
-# totalCount. Also catches a body that is not the JSON the query asked for.
+# totalCount; every node has a boolean isResolved and a first comment whose author
+# is null (deleted account) or has a string login. A node the filters below cannot
+# read would otherwise drop out of every count. Also catches a body that is not
+# the JSON the query asked for.
 if ! jq -e 'type == "array" and length > 0
       and all(.[]; (.data.repository.pullRequest.reviewThreads | type) == "object"
                and (.data.repository.pullRequest.reviewThreads.nodes | type) == "array"
                and (.data.repository.pullRequest.reviewThreads.pageInfo | type) == "object"
                and (.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage | type) == "boolean"
-               and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number")' \
+               and (.data.repository.pullRequest.reviewThreads.totalCount | type) == "number"
+               and all(.data.repository.pullRequest.reviewThreads.nodes[];
+                   type == "object" and (.isResolved | type) == "boolean"
+                   and (.comments.nodes | type) == "array" and (.comments.nodes | length) > 0
+                   and (.comments.nodes[0] | type) == "object"
+                   and (.comments.nodes[0].author == null
+                        or (.comments.nodes[0].author.login | type) == "string")))' \
      <<< "$PAGES" > /dev/null 2>&1; then
-  echo "FATAL: response carried no reviewThreads pages, or a page without pageInfo, for $OWNER/$REPO#$PR" >&2
+  echo "FATAL: response carried no reviewThreads pages, a page without pageInfo, or a thread node the filters cannot read, for $OWNER/$REPO#$PR" >&2
   printf '%s\n' "$PAGES" >&2
   exit 1
 fi
