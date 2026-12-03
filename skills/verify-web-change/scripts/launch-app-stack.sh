@@ -8,9 +8,13 @@
 #   VERIFY_DIR=<absolute path> printed to stdout first — a fresh mktemp -d directory
 #   DEV_PID written to $VERIFY_DIR/dev-server.pid (also the dev server's process group)
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
-#   $VERIFY_DIR/compose-started (+ compose-file) when this run created the
-#     compose project, $VERIFY_DIR/env-created (+ env-identity) when it copied
-#     a template to .env
+#   $VERIFY_DIR/compose-started (project directory + compose file) when this
+#     run created the compose project, $VERIFY_DIR/env-created (path +
+#     identity) when it created .env from a template — each written to a .tmp
+#     name and moved into place, so a record is complete or absent
+#   Ownership and identity are judged at the moment of each check; a concurrent
+#     change to the same project or .env between two consecutive commands of
+#     this run is not guarded against
 #   Run SKILL.md Step 8 with that VERIFY_DIR after ANY exit: it stops the server
 #     by its process group, never by pattern, and undoes only what those
 #     records say this run started or created
@@ -210,9 +214,10 @@ start_compose_services() {
     elif [[ -n "$containers$networks" ]]; then
         echo "[Compose] ⚠️  Project $project already has containers or networks — using it as found; cleanup leaves it alone."
     else
-        # Record first: an `up` that fails halfway has still created resources
-        if ! printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started" \
-           || ! printf '%s\n' "$compose_file" > "$VERIFY_DIR/compose-file"; then
+        # Record first: an `up` that fails halfway has still created resources.
+        # One record, directory + file, moved into place so it is never half-written.
+        if ! printf '%s\n%s\n' "$PWD" "$compose_file" > "$VERIFY_DIR/compose-started.tmp" \
+           || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
             echo "[Compose] ❌ could not record the stack as this run's — not starting it" >&2
             return 1
         fi
@@ -253,10 +258,12 @@ start_compose_services() {
 
 # --- Environment files ---
 
-# Copy a template only when no env file exists, never through a symlink (-f
-# follows links: a dangling .env link reads as missing and cp writes wherever it
-# points), and record the copy so cleanup removes it and nothing else.
-# Under set -e, a failed cp or record write ends the script.
+# Create .env from a template only when no env file exists, never through a
+# symlink (-f follows links: a dangling .env link reads as missing and a copy
+# writes wherever it points). The create is no-clobber (set -C), so it fails if
+# a .env appears after the check; ownership is recorded only after it succeeded,
+# with the file's identity (inode + checksum, each read checked) so cleanup
+# removes it only while it is unchanged. SKILL.md Step 4.2 is the same logic.
 check_env_files() {
     if [[ -L ".env" ]]; then
         echo "[Env] ⚠️  .env is a symlink — copying nothing"
@@ -266,14 +273,25 @@ check_env_files() {
                 echo "[Env] ⚠️  $tmpl is a symlink — skipped"
             elif [[ -f "$tmpl" ]]; then
                 echo "[Env] Found $tmpl but no .env or .env.local — copying to .env"
-                cp -- "$tmpl" .env
-                # Identity too (inode + checksum): cleanup removes the file only
-                # while both still match. `command ls`: an aliased ls prints a
-                # different shape.
-                printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created"
-                printf '%s %s\n' "$(command ls -di -- .env | awk '{print $1}')" "$(cksum < .env)" \
-                    > "$VERIFY_DIR/env-identity"
-                return
+                if ! ( set -C; cat -- "$tmpl" > .env ); then
+                    echo "[Env] ⚠️  Could not create .env from $tmpl — this run recorded nothing; check .env by hand" >&2
+                    return 0
+                fi
+                local ls_out env_inode env_rest env_sum env_id=""
+                if ls_out=$(command ls -di -- .env) \
+                   && read -r env_inode env_rest <<< "$ls_out" \
+                   && [[ "$env_inode" =~ ^[0-9]+$ ]] \
+                   && env_sum=$(cksum < .env) \
+                   && [[ "$env_sum" =~ ^[0-9]+[[:space:]][0-9]+$ ]]; then
+                    env_id="$env_inode $env_sum"
+                fi
+                if [[ -z "$env_id" ]] \
+                   || ! printf '%s\n%s\n' "$PWD/.env" "$env_id" > "$VERIFY_DIR/env-created.tmp" \
+                   || ! mv -f -- "$VERIFY_DIR/env-created.tmp" "$VERIFY_DIR/env-created"; then
+                    echo "[Env] ❌ Created $PWD/.env but could not record it — remove it by hand" >&2
+                    return 1
+                fi
+                return 0
             fi
         done
     fi
@@ -308,6 +326,11 @@ install_dependencies() {
 
 stop_dev_server() {
     local pid="$1"
+    # A strictly positive integer only: `kill -- -0` signals this script's own group
+    if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
+        echo "[Server] ❌ Not a usable PID: '$pid'" >&2
+        return 1
+    fi
     kill -TERM -- "-$pid" 2>/dev/null || true
     for i in $(seq 1 10); do
         kill -0 -- "-$pid" 2>/dev/null || return 0
@@ -336,7 +359,7 @@ wait_for_server() {
         fi
 
         # Check if the dev server's process group died
-        if [[ -n "$pid" ]] && ! kill -0 -- "-$pid" 2>/dev/null; then
+        if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && ! kill -0 -- "-$pid" 2>/dev/null; then
             echo "[Server] ❌ Process exited unexpectedly. Last output:"
             tail -20 "$VERIFY_DIR/dev-server.log" 2>/dev/null || true
             return 1
@@ -401,6 +424,10 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
     $PACKAGE_MANAGER run $DEV_COMMAND > "$VERIFY_DIR/dev-server.log" 2>&1 < /dev/null &
     DEV_PID=$!
     set +m
+    if [[ ! "$DEV_PID" =~ ^[1-9][0-9]*$ ]]; then
+        echo "[Server] ❌ No usable PID for the dev server: '$DEV_PID'" >&2
+        exit 1
+    fi
     echo "$DEV_PID" > "$VERIFY_DIR/dev-server.pid"
     echo "Dev server PID: $DEV_PID"
 
