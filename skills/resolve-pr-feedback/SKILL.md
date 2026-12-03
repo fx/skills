@@ -88,7 +88,7 @@ Skill tool: skill="resolve-pr-feedback",
 
 | Reviewer | Author logins — exact, GraphQL / REST | Reference |
 |---|---|---|
-| GitHub Copilot | `copilot-pull-request-reviewer` / `copilot-pull-request-reviewer[bot]` — **never** the bare `Copilot`, which matches nothing | `references/copilot.md` |
+| GitHub Copilot | `copilot-pull-request-reviewer` / `copilot-pull-request-reviewer[bot]` — **never** the bare `Copilot`, which no thread or review carries (`references/copilot.md` § Identify) | `references/copilot.md` |
 | CodeRabbit | `coderabbitai` / `coderabbitai[bot]` | `references/coderabbit.md` |
 | Codecov | `codecov` / `codecov[bot]`, and `codecov-commenter` | `references/codecov.md` |
 

@@ -333,6 +333,8 @@ fi
 # Copilot bot identifiers vary by API:
 #   REST /reviews:            user.login = "copilot-pull-request-reviewer[bot]"
 #   gh pr view --json:        author.login = "copilot-pull-request-reviewer"
+#   REST /pulls/N/comments:   user.login = "Copilot" — never matched here; the
+#                             opened-thread count selects by review id instead.
 #   REST requested_reviewers: login = "Copilot" — but it is always empty (D1),
 #                             so this script never reads it.
 # Matched exactly, both forms — a prefix test also claims any login that merely
