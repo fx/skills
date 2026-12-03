@@ -63,9 +63,9 @@ A `team` run MAY merge a pull request it produced without seeking further user a
 
 Autonomy is bounded by verification, not replaced by it. A run that may merge without asking is precisely the run that must not merge on an unverified branch.
 
-A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose only failure is a recorded rate-limit degradation, after everything CodeRabbit already delivered is settled.
+A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 
-The exception is named because CodeRabbit is the one reviewer whose throttling the workflows treat as a degradation rather than a failure: a quota or cooldown says nothing about the branch, and waiting it out would stall every merge in a run on a third party's billing. It waives only the review that never ran. A `CodeRabbit` check failing for any other reason, one that is merely slow with no rate-limit signal, and every finding or thread CodeRabbit delivered before the limit all still gate the merge, and no other check is excepted.
+The exception is named because CodeRabbit is the one reviewer whose throttling the workflows treat as a degradation rather than a failure: a quota or cooldown says nothing about the branch, and waiting it out would stall every merge in a run on a third party's billing. It waives only the review that never ran. The rate limit must be the check's own stated reason, read for that commit: a recorded degradation does not by itself explain a red check, which can fail for some other reason on a later head. A `CodeRabbit` check failing for any other reason, one whose reason cannot be read, one that is merely slow with no rate-limit signal, and every finding or thread CodeRabbit delivered before the limit all still gate the merge, and no other check is excepted.
 
 #### Scenario: A check is still running
 
@@ -75,9 +75,15 @@ The exception is named because CodeRabbit is the one reviewer whose throttling t
 
 #### Scenario: CodeRabbit is rate-limited
 
-- **GIVEN** a pull request whose only failing check is `CodeRabbit`, failing because CodeRabbit hit a rate limit, with that degradation recorded and every finding and thread it already delivered settled
+- **GIVEN** a pull request whose only failing check is `CodeRabbit`, whose own result on the commit being merged names a rate limit and nothing else, with that degradation recorded and every finding and thread it already delivered settled
 - **WHEN** the merge decision is reached
 - **THEN** that check does not block the merge
+
+#### Scenario: CodeRabbit is rate-limited but its check fails for another reason
+
+- **GIVEN** a pull request where CodeRabbit's rate limit is recorded, but the `CodeRabbit` check's own result on the commit being merged names some other failure, or cannot be read
+- **WHEN** the merge decision is reached
+- **THEN** the merge does not happen at that point
 
 ### Unresolved Reviewer Threads Gate Every Merge
 
@@ -220,4 +226,4 @@ The skills contain a great deal of ordering: numbered SDLC steps, review passes,
 |------|--------|----------|
 | 2026-08-09 | Initial spec created — merge and write authority for `dev`, `team`, and `spec-writer`, transcribed from the current skill documents | — |
 | 2026-10-09 | Added Implementer Delegates Hold No Merge Authority — `dev` gains an Implementer role that replaces the removed `coder` skill as the delegate every coordinator sends implementation to | — |
-| 2026-12-03 | Required Checks Gate Every Merge names its one exception — a `CodeRabbit` check failing only on a recorded rate limit, once its delivered feedback is settled — with a scenario; the human-thread open question is resolved (an open human thread hands the pull request back to the user in both `dev` and `team`) | — |
+| 2026-12-03 | Required Checks Gate Every Merge names its one exception — a `CodeRabbit` check whose own result on the merged commit names a rate limit as its only failure, once the degradation is recorded and its delivered feedback is settled — with a scenario; the human-thread open question is resolved (an open human thread hands the pull request back to the user in both `dev` and `team`) | — |
