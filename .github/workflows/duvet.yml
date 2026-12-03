@@ -11,23 +11,26 @@ permissions:
 jobs:
   duvet:
     name: Requirements traceability
-    runs-on: ubuntu-latest
+    # A specific image label, not `ubuntu-latest`: no floating ref may be
+    # reachable from this workflow.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Two independent pins. The action ref must be immutable like every other
-      # `uses:`; v0.4.2 is the newest tag awslabs/duvet has — there is no
-      # v0.4.3 tag even though crate 0.4.3 exists on crates.io. The action is a
-      # thin wrapper that installs the duvet crate at `version:`, so its own ref
-      # does not constrain that version. Pin `version:` explicitly: the action's
-      # default input is a stale 0.3.0.
+      # Installed directly with the runner image's preinstalled cargo rather than
+      # through the awslabs/duvet action, which internally uses a floating
+      # third-party action tag and installs the floating `stable` toolchain.
+      # `--version` pins duvet itself and `--locked` pins its dependency tree to
+      # the crate's own Cargo.lock, so no floating ref is reachable from here.
+      # Keep the version in step with the one AGENTS.md names for regenerating
+      # .duvet/snapshot.txt.
       - name: Install duvet
-        uses: awslabs/duvet@0c8d07860e0652af7e9d19c5997ebf035ca1a1b8 # v0.4.2
-        with:
-          version: 0.4.3
+        run: |
+          cargo install duvet --version 0.4.3 --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # The actual coverage gate. `duvet report --ci` only diffs the committed
       # snapshot — duvet skips its own coverage enforcement whenever a snapshot
