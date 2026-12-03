@@ -219,7 +219,7 @@ fi
 gh_version=$(gh --version | head -1 | grep -oP '\d+\.\d+\.\d+' || echo "0.0.0")
 if ! printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1 | grep -q "^${MIN_GH_VERSION}$"; then
     echo "Error: gh CLI version $gh_version is too old. Minimum required: $MIN_GH_VERSION" >&2
-    echo "Upgrade with: mise use -g gh@latest" >&2
+    echo "Ask the user to upgrade gh with their own package manager, pinned to a specific version." >&2
     finish ERROR
 fi
 
