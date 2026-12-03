@@ -219,10 +219,12 @@ Then run `mise install` from `$repo_root`.
 - `rust` is needed because that backend needs a cargo toolchain.
 - **Pin both versions explicitly — never `latest`.** `latest` would let one
   contributor regenerate the snapshot with a different duvet than CI verifies it
-  with, which is the exact failure the pinning rationale below exists to prevent;
-  a floating `rust` reintroduces it one level down. `1.97.1` is a placeholder for
-  a current stable — substitute the version the repo actually wants, but
-  substitute *a version*.
+  with; a floating `rust` reintroduces that one level down. `1.97.1` is a
+  placeholder for a current stable — substitute the version the repo actually
+  wants, but substitute *a version*.
+- **CI installs these same two versions** (step 6), for the same reason: a
+  snapshot regenerated with one duvet and verified with another fails with no
+  change in the specs.
 
 **If no mise config exists at any of those paths**, do not assume — ask:
 
@@ -234,7 +236,7 @@ AskUserQuestion:
     - label: "Create mise.toml"
       description: "Minimal mise.toml pinning rust + cargo:duvet. Reproducible for every contributor, but introduces mise to a repo that does not use it"
     - label: "cargo install"
-      description: "cargo install duvet --locked. No new tooling, but the version is pinned nowhere in-repo, so contributors can drift and regenerate the snapshot inconsistently"
+      description: "cargo install duvet --version 0.4.3 --locked. No new tooling, but the only in-repo pin is the CI workflow's --version, so contributors must match it by hand or regenerate the snapshot inconsistently"
     - label: "Abort adoption"
       description: "Change nothing and continue without duvet"
 ```
@@ -275,10 +277,10 @@ snapshot. That is precisely the half-adopted state this ordering exists to avoid
 There are exactly two exceptions, and both are text written *for somewhere else* —
 neither is this procedure running a command:
 
-1. **The CI workflow** in step 6 deliberately calls a bare `duvet`: the
-   `awslabs/duvet` action installs the binary onto the runner's `PATH`, so
-   `$duvet` — a path or `mise exec` prefix valid only on this machine — must
-   **not** be substituted there.
+1. **The CI workflow** in step 6 deliberately calls a bare `duvet`: its
+   install step puts `~/.cargo/bin` on the runner's `PATH`, so `$duvet` — a path
+   or `mise exec` prefix valid only on this machine — must **not** be
+   substituted there.
 2. **The regeneration comment** in the `.duvet/config.toml` header written in
    step 3e, for the same reason: it is instructions for every future
    contributor on every machine, so pinning it to this machine's `$duvet` would
@@ -296,7 +298,7 @@ that applies:
 - **mise path** — the `[tools]` entries added to `<mise config path>` are the only
   change; reverting means removing them (and the `[tools]` header too, if step 1's
   branch B created it).
-- **`cargo install duvet --locked` path** — **nothing in the repo was modified at
+- **`cargo install duvet --version <v> --locked` path** — **nothing in the repo was modified at
   all.** No mise config was touched, so there is nothing to revert; only the
   machine-local binary was installed. Do not tell the user to undo a mise edit
   that does not exist.
@@ -421,7 +423,7 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
-# `cargo install duvet --locked`.
+# `cargo install duvet --version <the version CI installs> --locked`.
 #
 # The `cd` is not decoration. duvet resolves this config, every specification
 # source, and every source pattern relative to the current working directory and
@@ -533,24 +535,31 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   duvet:
     name: Requirements traceability
-    runs-on: ubuntu-latest
+    # A specific image label, not `ubuntu-latest`: no floating ref may be
+    # reachable from this workflow.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      # Two independent pins. The action ref must be immutable like every other
-      # `uses:`; v0.4.2 is the newest tag awslabs/duvet has — there is no
-      # v0.4.3 tag even though crate 0.4.3 exists on crates.io. The action is a
-      # thin wrapper that installs the duvet crate at `version:`, so its own ref
-      # does not constrain that version. Pin `version:` explicitly: the action's
-      # default input is a stale 0.3.0.
-      - name: Install duvet
-        uses: awslabs/duvet@v0.4.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 0.4.3
+          persist-credentials: false
+
+      # Installed directly rather than through the awslabs/duvet action, which
+      # internally uses a floating third-party action tag and installs the
+      # floating `stable` toolchain. Every version is pinned here: rustup
+      # installs the pinned Rust, `--version` pins duvet itself, and `--locked`
+      # pins its dependency tree to the crate's published Cargo.lock.
+      - name: Install duvet
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 install duvet --version 0.4.3 --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       # The actual coverage gate. `duvet report --ci` only diffs the committed
       # snapshot — duvet skips its own coverage enforcement whenever a snapshot
@@ -565,20 +574,32 @@ jobs:
         run: duvet report --ci
 ```
 
+- **Take both versions from step 1.** `0.4.3` is the `cargo:duvet` pin and
+  `1.97.1` the `rust` pin step 1 wrote or found, the existing pins included. On
+  the `cargo install` path the repo pins neither: use the duvet version step 1
+  installed and a current stable Rust, and this workflow becomes the repo's only
+  pin. duvet 0.4.3 needs Rust 1.88 or newer. Building with the image's
+  preinstalled Rust instead would let the toolchain change whenever the image
+  does.
+- **Never reach a floating ref.** Pin every `uses:` to a full commit SHA with its
+  tag in a comment — resolve a tag with `gh api
+  repos/<owner>/<action>/commits/<tag> --jq .sha` — and pin `runs-on` to an image
+  label. Do not use the `awslabs/duvet` action: it runs a third-party action by
+  floating tag and installs the floating `stable` Rust, neither of which its own
+  ref pins.
 - **`main` in the `push` trigger is a placeholder** — substitute the repo's
   actual default branch (`gh repo view --json defaultBranchRef -q
-  .defaultBranchRef.name`), the same way step 1's `1.97.1` is substituted. The
+  .defaultBranchRef.name`), the same way step 1's versions are substituted. The
   `pull_request:` trigger is branch-agnostic, so the merge gate is correct either
   way; a wrong `push` branch fails silently instead, dropping snapshot-drift
   verification for direct pushes to the default branch on any repo that is not on
   `main`.
-- **The `awslabs/duvet` action only installs the binary.** Running duvet is a
-  separate step; the action alone gates nothing.
 - **Both commands are needed.** `duvet report --ci` does not check coverage when
   a snapshot is configured; `duvet query -c implementation` is the real coverage
   gate.
-- **Do not add a `~/.cargo` cache step.** Measured, the whole job takes ~9
-  seconds — the action fetches a prebuilt artifact rather than compiling.
+- **Install time is a build, not a download.** `cargo install` compiles duvet on
+  every run. A cache step would be another `uses:` to SHA-pin; add one only if
+  the repo wants the speed.
 - A new job is not a **required** check until branch protection says so. Report
   that, since an unrequired duvet job blocks nothing.
 - Both run steps rely on the default working directory being the checkout root.
@@ -610,7 +631,7 @@ AskUserQuestion:
 ```
 
 **That description is conditional, like the report lines.** On the `cargo install
-duvet --locked` path no mise config was edited, so offering to "undo the mise
+duvet --version <v> --locked` path no mise config was edited, so offering to "undo the mise
 edits" names a change that does not exist; drop the clause and revert only
 `.duvet/` and the `.gitignore` entries. The installed binary is machine-local and
 outside the repo either way — reverting adoption does not require uninstalling it.
@@ -661,7 +682,7 @@ was not written:
 Duvet adopted:
   <mise config path>  + cargo:duvet 0.4.3 (rust already pinned / + rust <version>)
                         — or: cargo:duvet <version> already pinned, left as-is
-                        — or: cargo install duvet --locked, no in-repo pin
+                        — or: cargo install duvet --version <v> --locked; pinned in-repo only by CI
   .duvet/config.toml  created (snapshot + JSON report, no specifications yet)
                         [[source]]: <the confirmed patterns, with comment styles>
   .duvet/snapshot.txt bootstrapped (empty — no specs registered yet)
