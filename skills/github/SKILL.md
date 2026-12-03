@@ -207,7 +207,7 @@ This applies however the body is authored — heredoc, `--body-file`, or `gh api
 
 ### PR conventions block (paste verbatim into any agent prompt that may open or edit a PR)
 
-A convention that lives only in this skill does not survive delegation: an agent spawned with an ad-hoc prompt never loads it. Whenever you delegate PR creation — a `/team` PR preparer opening a PR, an agent editing a body, any sub-agent running `gh pr create` — paste this block into that agent's prompt verbatim. Quote it by name ("the github skill's PR conventions block") when referring to it from another skill.
+A convention that lives only in this skill does not survive delegation: an agent spawned with an ad-hoc prompt never loads it. The `dev` and `team` lifecycles never delegate PR creation or PR metadata edits — their coordinator runs `gh pr create` and `gh pr edit` itself (`dev` Step 5). Outside those lifecycles, whenever you delegate one — an agent editing a body, any sub-agent running `gh pr create` — paste this block into that agent's prompt verbatim. Quote it by name ("the github skill's PR conventions block") when referring to it from another skill.
 
 ~~~markdown
 ### PR conventions (mandatory)
@@ -261,7 +261,7 @@ Do not substitute `awk '{print length}' | sort -rn | head -3`. The three longest
 
 **Use Conventional Formats:**
 - **Commit messages**: Follow conventional commit format (`feat:`, `fix:`, `refactor:`, `docs:`, etc.)
-- **PR titles**: MUST use conventional commit format — `type(scope): description` (e.g., `feat: add user authentication`, `fix(api): handle null token`). **BLOCKING**: on squash-merge the PR title becomes the commit subject, so a plain prose title (no `type:` prefix) permanently pollutes a conventional-commit history. **Canonical check** — every PR title, no matter who creates it (the `/dev` coordinator, a `/team` coordinator, or any agent either one spawned), MUST match this regex; verify before creating AND before merging:
+- **PR titles**: MUST use conventional commit format — `type(scope): description` (e.g., `feat: add user authentication`, `fix(api): handle null token`). **BLOCKING**: on squash-merge the PR title becomes the commit subject, so a plain prose title (no `type:` prefix) permanently pollutes a conventional-commit history. **Canonical check** — every PR title, no matter who creates it (the `/dev` coordinator, a `/team` coordinator, or an agent working outside those lifecycles), MUST match this regex; verify before creating AND before merging:
   ```bash
   gh pr view <N> --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+' \
     && echo "OK: conventional" || echo "⛔ NOT conventional — gh pr edit <N> --title \"type(scope): …\""
