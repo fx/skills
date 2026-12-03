@@ -385,7 +385,7 @@ Every waiter has its own 900 s budget and always exits, so its wake — a notifi
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#required-checks-gate-every-merge
 duvet= type=implication
-duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed.
+duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose only failure is a recorded rate-limit degradation, after everything CodeRabbit already delivered is settled.
 -->
 
 <!--
