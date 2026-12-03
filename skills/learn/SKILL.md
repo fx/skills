@@ -110,7 +110,7 @@ The directory name is what agents actually invoke, and the spec requires the fro
 
 1. `git mv skills/<old> skills/<new>`
 2. Update `name:` in its `SKILL.md`
-3. Update every cross-reference: `grep -rn '<old>' skills/`
+3. Update every cross-reference: `grep -rn '<old>' skills/ docs/` — the specs under `docs/` name skills too, and a dangling reference surfaces only when a workflow reaches it
 4. Check the new name against the reserved names listed in `AGENTS.md` — a skill whose name collides with a host agent's built-in silently shadows it
 
 ### Step 4: No Sync Step
@@ -130,7 +130,7 @@ cd <repo-root> && git diff
 Confirm no cross-reference was left dangling:
 
 ```bash
-cd <repo-root> && grep -rn '<any-renamed-skill>' skills/
+cd <repo-root> && grep -rn '<any-renamed-skill>' skills/ docs/
 ```
 
 ### Step 6: Leave for Manual Review
