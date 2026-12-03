@@ -8,8 +8,9 @@
 #   VERIFY_DIR=<absolute path> printed to stdout first — a fresh mktemp -d directory
 #   DEV_PID written to $VERIFY_DIR/dev-server.pid (also the dev server's process group)
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
-#   $VERIFY_DIR/compose-started (+ compose-file) when this run started the
-#     compose stack, $VERIFY_DIR/env-created when it copied a template to .env
+#   $VERIFY_DIR/compose-started (+ compose-file) when this run created the
+#     compose project, $VERIFY_DIR/env-created (+ env-identity) when it copied
+#     a template to .env
 #   Run SKILL.md Step 8 with that VERIFY_DIR after ANY exit: it stops the server
 #     by its process group, never by pattern, and undoes only what those
 #     records say this run started or created
@@ -183,16 +184,41 @@ start_compose_services() {
         dc=(docker-compose)
     fi
 
-    # A stack already up belongs to whoever started it: use it, never stop it
-    if [[ -n "$("${dc[@]}" -f "$compose_file" ps -q 2>/dev/null)" ]]; then
-        echo "[Compose] Services from $compose_file already running — using them as found; cleanup leaves them up."
-        return 0
+    # Claim the project only when it has no resources at all — no container in
+    # any state, no project-labelled network. Anything already there belongs to
+    # whoever created it, and `down` would remove it. Every read is checked on
+    # its own status: a failed read prints nothing, and nothing reads as "no
+    # resources". SKILL.md Step 3.3 gives the full reasoning.
+    local config project containers networks=""
+    if ! config=$("${dc[@]}" -f "$compose_file" config); then
+        echo "[Compose] ❌ compose config failed — not starting or claiming the stack" >&2
+        return 1
+    fi
+    project=$(printf '%s\n' "$config" | sed -n 's/^name: *//p' | head -n 1)
+    if ! containers=$("${dc[@]}" -f "$compose_file" ps -a -q); then
+        echo "[Compose] ❌ compose ps failed — not starting or claiming the stack" >&2
+        return 1
+    fi
+    if [[ -n "$project" ]] \
+       && ! networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project"); then
+        echo "[Compose] ❌ docker network ls failed — not starting or claiming the stack" >&2
+        return 1
+    fi
+
+    if [[ -z "$project" ]]; then
+        echo "[Compose] ⚠️  Project name unreadable — this run claims nothing; cleanup leaves the stack up."
+    elif [[ -n "$containers$networks" ]]; then
+        echo "[Compose] ⚠️  Project $project already has containers or networks — using it as found; cleanup leaves it alone."
+    else
+        # Record first: an `up` that fails halfway has still created resources
+        if ! printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started" \
+           || ! printf '%s\n' "$compose_file" > "$VERIFY_DIR/compose-file"; then
+            echo "[Compose] ❌ could not record the stack as this run's — not starting it" >&2
+            return 1
+        fi
     fi
 
     echo "[Compose] Starting services from $compose_file..."
-    # Record first: an `up` that fails halfway has still started containers
-    printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started"
-    printf '%s\n' "$compose_file" > "$VERIFY_DIR/compose-file"
     "${dc[@]}" -f "$compose_file" up -d
 
     # Wait for healthchecks if defined
@@ -230,6 +256,7 @@ start_compose_services() {
 # Copy a template only when no env file exists, never through a symlink (-f
 # follows links: a dangling .env link reads as missing and cp writes wherever it
 # points), and record the copy so cleanup removes it and nothing else.
+# Under set -e, a failed cp or record write ends the script.
 check_env_files() {
     if [[ -L ".env" ]]; then
         echo "[Env] ⚠️  .env is a symlink — copying nothing"
@@ -240,7 +267,12 @@ check_env_files() {
             elif [[ -f "$tmpl" ]]; then
                 echo "[Env] Found $tmpl but no .env or .env.local — copying to .env"
                 cp -- "$tmpl" .env
+                # Identity too (inode + checksum): cleanup removes the file only
+                # while both still match. `command ls`: an aliased ls prints a
+                # different shape.
                 printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created"
+                printf '%s %s\n' "$(command ls -di -- .env | awk '{print $1}')" "$(cksum < .env)" \
+                    > "$VERIFY_DIR/env-identity"
                 return
             fi
         done

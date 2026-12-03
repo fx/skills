@@ -153,7 +153,11 @@ fi
 
 #### 3.3 Start Compose Services
 
-Start the stack only if none of it is running, and record that this run started it. A stack that was already up belongs to whoever started it: use it as found, and Step 8 leaves it running.
+Skip this if Step 3.2 left Docker not running.
+
+Claim the stack as this run's only when its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made. A project that already exists is used as found — `up -d` starts only what is missing — and Step 8 leaves it alone; say so in the report. A name that cannot be read claims nothing either.
+
+Every read is checked on its own status. A failed `ps` — daemon down, invalid compose file — prints nothing, and nothing reads as "no resources", so a suppressed error would claim someone else's project. If this block fails, report it and go to Step 8.
 
 ```bash
 # Prefer `docker compose` (v2 plugin) over `docker-compose` (standalone)
@@ -162,13 +166,33 @@ if docker compose version > /dev/null 2>&1; then
 else
     DC=(docker-compose)
 fi
-if [[ -n "$("${DC[@]}" ps -q 2>/dev/null)" ]]; then
-    echo "Compose services already running — using them as found; Step 8 leaves them up."
-else
-    # Record first: an `up` that fails halfway has still started containers
-    printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started"
-    "${DC[@]}" up -d
+if ! COMPOSE_CONFIG=$("${DC[@]}" config); then
+    echo "❌ compose config failed — not starting or claiming the stack" >&2
+    exit 1
 fi
+PROJECT=$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^name: *//p' | head -n 1)
+if ! CONTAINERS=$("${DC[@]}" ps -a -q); then
+    echo "❌ compose ps failed — not starting or claiming the stack" >&2
+    exit 1
+fi
+NETWORKS=""
+if [[ -n "$PROJECT" ]] \
+   && ! NETWORKS=$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT"); then
+    echo "❌ docker network ls failed — not starting or claiming the stack" >&2
+    exit 1
+fi
+if [[ -z "$PROJECT" ]]; then
+    echo "⚠️  Compose project name unreadable — this run claims nothing; Step 8 leaves the stack up."
+elif [[ -n "$CONTAINERS$NETWORKS" ]]; then
+    echo "⚠️  Compose project $PROJECT already has containers or networks — using it as found; Step 8 leaves it alone."
+else
+    # Record first: an `up` that fails halfway has still created resources
+    if ! printf '%s\n' "$PWD" > "$VERIFY_DIR/compose-started"; then
+        echo "❌ could not record the stack as this run's — not starting it" >&2
+        exit 1
+    fi
+fi
+"${DC[@]}" up -d
 ```
 
 **Wait for services to be healthy** — don't just sleep:
@@ -228,6 +252,8 @@ echo "Package manager: $PM"
 
 Many apps won't start without environment configuration. Copy a template only when no env file exists, and record the copy so Step 8 removes it — never a `.env` this run did not create. Copy nothing through a symlink: `-f` follows links, so a dangling `.env` link reads as missing and `cp` would write wherever it points, and a linked template would copy an out-of-repo file into `.env`.
 
+Record the copy's identity too — its inode and checksum. Step 8 removes the file only while both still match: a `.env` someone replaced or edited during the run is theirs now.
+
 ```bash
 # Check for env templates that need to be copied
 if [[ -L ".env" ]]; then
@@ -238,7 +264,13 @@ elif [[ ! -e ".env" ]] && [[ ! -e ".env.local" ]]; then
             echo "⚠️  $tmpl is a symlink — skipped"
         elif [[ -f "$tmpl" ]]; then
             echo "⚠️  Found $tmpl but no .env or .env.local — copying $tmpl to .env"
-            cp -- "$tmpl" .env && printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created"
+            if cp -- "$tmpl" .env; then
+                # `command ls`: an aliased ls (eza, lsd) prints a different shape
+                printf '%s\n' "$PWD/.env" > "$VERIFY_DIR/env-created" \
+                  && printf '%s %s\n' "$(command ls -di -- .env | awk '{print $1}')" "$(cksum < .env)" \
+                       > "$VERIFY_DIR/env-identity" \
+                  || echo "❌ could not record the .env this run created — remove $PWD/.env by hand" >&2
+            fi
             break
         fi
     done
@@ -521,30 +553,41 @@ Dev Server Logs: [relevant lines from $VERIFY_DIR/dev-server.log]
 
 ### Step 8: Cleanup
 
-Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group). Then undo only what `VERIFY_DIR` records this run started or created — a compose stack that was already running, or an `.env` that already existed, is not this run's to remove:
+Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group). Then undo only what `VERIFY_DIR` records this run started or created — a compose project that already existed, or an `.env` that already existed or has changed since, is not this run's to remove.
+
+**Every step's status is checked, and any failure keeps `VERIFY_DIR`.** Its records are the only way to finish the cleanup later; deleting them after a partial failure turns a leftover into one nobody can attribute. An unreadable or empty record is a failure too — an empty directory would make `cd ""` stay where it is and run `down` on the wrong project.
 
 ```bash
 CLEANUP_FAILED=false
+if [[ -z "${VERIFY_DIR:-}" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ VERIFY_DIR is unset or missing — nothing to clean up from" >&2
+    exit 1
+fi
 
 # Stop the dev server's process group by PID
 if [[ -f "$VERIFY_DIR/dev-server.pid" ]]; then
     DEV_PID=$(cat "$VERIFY_DIR/dev-server.pid")
-    kill -TERM -- "-$DEV_PID" 2>/dev/null
-    for i in $(seq 1 10); do
-        kill -0 -- "-$DEV_PID" 2>/dev/null || break
-        sleep 0.5
-    done
-    if kill -0 -- "-$DEV_PID" 2>/dev/null; then
-        kill -KILL -- "-$DEV_PID"
-        sleep 0.5
-    fi
-    if kill -0 -- "-$DEV_PID" 2>/dev/null; then
-        echo "❌ Dev server process group $DEV_PID survived KILL" >&2
+    if [[ ! "$DEV_PID" =~ ^[0-9]+$ ]]; then
+        echo "❌ Unreadable dev server PID record" >&2
         CLEANUP_FAILED=true
+    else
+        kill -TERM -- "-$DEV_PID" 2>/dev/null
+        for i in $(seq 1 10); do
+            kill -0 -- "-$DEV_PID" 2>/dev/null || break
+            sleep 0.5
+        done
+        if kill -0 -- "-$DEV_PID" 2>/dev/null; then
+            kill -KILL -- "-$DEV_PID"
+            sleep 0.5
+        fi
+        if kill -0 -- "-$DEV_PID" 2>/dev/null; then
+            echo "❌ Dev server process group $DEV_PID survived KILL" >&2
+            CLEANUP_FAILED=true
+        fi
     fi
 fi
 
-# Stop the compose stack only if this run started it (Step 3.3)
+# Take the compose project down only if this run created it (Step 3.3)
 if [[ -f "$VERIFY_DIR/compose-started" ]]; then
     COMPOSE_DIR=$(cat "$VERIFY_DIR/compose-started")
     COMPOSE_ARGS=()
@@ -556,20 +599,34 @@ if [[ -f "$VERIFY_DIR/compose-started" ]]; then
     else
         DC=(docker-compose)
     fi
-    if ! (cd "$COMPOSE_DIR" && "${DC[@]}" "${COMPOSE_ARGS[@]}" down); then
+    if [[ -z "$COMPOSE_DIR" ]] || [[ ! -d "$COMPOSE_DIR" ]]; then
+        echo "❌ Unreadable compose record — stack not stopped" >&2
+        CLEANUP_FAILED=true
+    elif ! (cd "$COMPOSE_DIR" && "${DC[@]}" "${COMPOSE_ARGS[@]}" down); then
         echo "❌ Compose stack this run started in $COMPOSE_DIR did not stop" >&2
         CLEANUP_FAILED=true
     fi
 fi
 
-# Remove the .env only if this run created it (Step 4.2)
+# Remove the .env only if this run created it and it is unchanged (Step 4.2)
 if [[ -f "$VERIFY_DIR/env-created" ]]; then
     ENV_FILE=$(cat "$VERIFY_DIR/env-created")
-    if [[ -L "$ENV_FILE" ]]; then
-        echo "❌ $ENV_FILE is now a symlink — not removed" >&2
+    ENV_WANT=$(cat "$VERIFY_DIR/env-identity" 2>/dev/null)
+    if [[ -z "$ENV_FILE" ]]; then
+        echo "❌ Unreadable .env record — nothing removed" >&2
         CLEANUP_FAILED=true
-    else
-        rm -f -- "$ENV_FILE"
+    elif [[ ! -e "$ENV_FILE" ]] && [[ ! -L "$ENV_FILE" ]]; then
+        :   # already gone
+    elif [[ -L "$ENV_FILE" ]] || [[ ! -f "$ENV_FILE" ]]; then
+        echo "❌ $ENV_FILE is no longer a regular file — not removed" >&2
+        CLEANUP_FAILED=true
+    elif [[ -z "$ENV_WANT" ]] \
+         || [[ "$(command ls -di -- "$ENV_FILE" | awk '{print $1}') $(cksum < "$ENV_FILE")" != "$ENV_WANT" ]]; then
+        echo "❌ $ENV_FILE was replaced or edited since this run created it — not removed" >&2
+        CLEANUP_FAILED=true
+    elif ! rm -f -- "$ENV_FILE"; then
+        echo "❌ Could not remove $ENV_FILE" >&2
+        CLEANUP_FAILED=true
     fi
 fi
 
@@ -578,10 +635,13 @@ if "$CLEANUP_FAILED"; then
     echo "❌ Cleanup incomplete — kept $VERIFY_DIR" >&2
     exit 1
 fi
-rm -rf -- "${VERIFY_DIR:?}"
+if ! rm -rf -- "${VERIFY_DIR:?}"; then
+    echo "❌ Could not remove $VERIFY_DIR" >&2
+    exit 1
+fi
 ```
 
-If Step 8 fails, report what survived and the kept `VERIFY_DIR` to the user; do not report cleanup as done.
+If Step 8 fails, report what survived, why, and the kept `VERIFY_DIR` to the user; do not report cleanup as done.
 
 ## Reference
 
