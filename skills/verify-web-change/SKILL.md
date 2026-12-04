@@ -240,11 +240,15 @@ else
 fi
 ```
 
-**Wait for services to be healthy** — don't just sleep. Every read is checked: a failed `ps` stops the step rather than reading as "no healthchecks", and a stack still not healthy after 30 checks stops it too, naming the services — it never falls through as if healthy. A service with no healthcheck reports an empty health and is not waited on.
+**Wait for services to be healthy** — don't just sleep. Health is judged against the services the compose file defines, read once with `config --services`, never from `ps` alone: a container that exits drops out of `ps`, and judging only what `ps` lists would report the stack healthy. On every check, a defined service missing from `ps` counts as not healthy, as does one whose health is anything but `healthy`; a service with no healthcheck reports an empty health and only has to be running. Every read is checked: a failed read stops the step, and a stack still not healthy after 30 checks stops it too, naming the services — it never falls through as if healthy.
 
 ```bash
-HEALTH_CMD=(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format '{{.Service}} {{.Health}}')
-if ! HEALTH=$("${HEALTH_CMD[@]}"); then
+DCP=(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE")
+if ! EXPECTED=$("${DCP[@]}" config --services) || [[ -z "$EXPECTED" ]]; then
+    echo "❌ could not read the services the compose file defines" >&2
+    exit 1
+fi
+if ! HEALTH=$("${DCP[@]}" ps --format '{{.Service}} {{.Health}}'); then
     echo "❌ compose ps failed while checking service health" >&2
     exit 1
 fi
@@ -253,31 +257,39 @@ while read -r SVC STATE; do
     [[ -n "$STATE" ]] && HAS_CHECKS=true
 done <<< "$HEALTH"
 if ! "$HAS_CHECKS"; then
-    echo "No healthchecks defined. Waiting 5s for services..."
+    echo "No healthchecks defined. Waiting 5s, then checking every service is running..."
     sleep 5
-else
-    NOT_HEALTHY=" (health never read)"
-    for i in $(seq 1 30); do
-        if ! HEALTH=$("${HEALTH_CMD[@]}"); then
-            echo "❌ compose ps failed while checking service health" >&2
-            exit 1
-        fi
-        NOT_HEALTHY=""
-        while read -r SVC STATE; do
-            if [[ -n "$STATE" ]] && [[ "$STATE" != healthy ]]; then
-                NOT_HEALTHY="$NOT_HEALTHY $SVC ($STATE)"
-            fi
-        done <<< "$HEALTH"
-        [[ -z "$NOT_HEALTHY" ]] && break
-        echo "  Waiting for:$NOT_HEALTHY ($i/30)"
-        sleep 2
-    done
-    if [[ -n "$NOT_HEALTHY" ]]; then
-        echo "❌ Services not healthy after 30 checks:$NOT_HEALTHY" >&2
+fi
+NOT_HEALTHY=" (health never read)"
+for i in $(seq 1 30); do
+    if ! HEALTH=$("${DCP[@]}" ps --format '{{.Service}} {{.Health}}'); then
+        echo "❌ compose ps failed while checking service health" >&2
         exit 1
     fi
-    echo "All services healthy."
+    NOT_HEALTHY=""
+    while read -r WANT; do
+        [[ -z "$WANT" ]] && continue
+        FOUND=false; BAD=""
+        while read -r SVC STATE; do
+            [[ "$SVC" == "$WANT" ]] || continue
+            FOUND=true
+            if [[ -n "$STATE" ]] && [[ "$STATE" != healthy ]]; then BAD="$STATE"; fi
+        done <<< "$HEALTH"
+        if ! "$FOUND"; then
+            NOT_HEALTHY="$NOT_HEALTHY $WANT (not running)"
+        elif [[ -n "$BAD" ]]; then
+            NOT_HEALTHY="$NOT_HEALTHY $WANT ($BAD)"
+        fi
+    done <<< "$EXPECTED"
+    [[ -z "$NOT_HEALTHY" ]] && break
+    echo "  Waiting for:$NOT_HEALTHY ($i/30)"
+    sleep 2
+done
+if [[ -n "$NOT_HEALTHY" ]]; then
+    echo "❌ Services not healthy after 30 checks:$NOT_HEALTHY" >&2
+    exit 1
 fi
+echo "All services running and healthy."
 ```
 
 #### 3.4 Verify Key Services
@@ -455,13 +467,13 @@ fi
 
 Start the server in its own process group, so Step 8 can stop the server child the package-manager script launches, and keep its PID and log in the Step 3.0 `VERIFY_DIR` (`shell` → `references/process-control.md` § Start it in its own process group). The start runs in `bash` because zsh refuses `set -m` without a terminal.
 
-The PID record holds the PID and, on its second line, the process's start time. **Every stop of the dev server — here, in Step 4.7 and in Step 8 — goes through one routine, `[SKILLS_DIR]/verify-web-change/scripts/stop-dev-server.sh`,** which signals the group only while the PID is provably the process this run started (its header states the rules), so a PID the system has since handed to another process is never signalled. Start time, not the command line: a Node process can rewrite its own command line (`process.title`), and `LC_ALL=C TZ=UTC` keeps the format stable between reads.
+The PID record holds the PID and, on its second line, the process's start time. **Every stop of the dev server — here, in Step 4.7 and in Step 8 — goes through one routine, `[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh`,** which signals the group only while the PID is provably the process this run started, and marks the record in flight before it signals (its header states the rules). A PID the system has since handed to another process is never signalled. Start time, not the command line: a Node process can rewrite its own command line (`process.title`), and `LC_ALL=C TZ=UTC` keeps the format stable between reads.
 
 The start-time probe's status is checked. A server that cannot be recorded — the probe failed, or the record could not be written — is stopped at once through that routine, nothing is recorded, and the step fails. That stop uses `--fresh`, which skips the start-time comparison: the PID was taken from `$!` moments ago by the shell that launched it, which is the only identity available when the probe itself failed. A server that has already exited, process group and all, leaves nothing to stop or record; the step fails with its log:
 
 ```bash
 if ! PM="$PM" DEV_CMD="$DEV_CMD" VERIFY_DIR="$VERIFY_DIR" \
-     STOP="[SKILLS_DIR]/verify-web-change/scripts/stop-dev-server.sh" bash <<'EOF'
+     UNDO="[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh" bash <<'EOF'
 set -m
 "$PM" run "$DEV_CMD" > "$VERIFY_DIR/dev-server.log" 2>&1 < /dev/null &
 pid=$!
@@ -482,7 +494,7 @@ else
     exit 1
 fi
 rm -f -- "$VERIFY_DIR/dev-server.pid.tmp"
-if ! bash "$STOP" "$pid" "$ident"; then
+if ! bash "$UNDO" dev-server-unrecorded "$pid" "$ident"; then
     echo "❌ Dev server (process group $pid) could not be stopped — stop it by hand" >&2
 fi
 exit 1
@@ -502,7 +514,7 @@ echo "Dev server started (PID and process group: $DEV_PID)"
 
 #### 4.7 Wait for Server to be Ready
 
-**Do NOT use a fixed sleep.** Poll until the server answers 2xx/3xx. If it never does, this step stops the server's process group — through `stop-dev-server.sh`, with the recorded start time — and fails — do not go on to Step 5 against a server that is not ready. Report the failure (Step 7), then run Step 8 anyway: the compose stack and `.env` this run started or created still need undoing. `curl -f` is what makes a 500 count as not ready; plain `curl -s` exits 0 on any HTTP response.
+**Do NOT use a fixed sleep.** Poll until the server answers 2xx/3xx. If it never does, this step stops the server's process group — through `cleanup-record.sh dev-server`, which checks the recorded start time and marks the record in flight first — and fails — do not go on to Step 5 against a server that is not ready. Report the failure (Step 7), then run Step 8 anyway: the compose stack and `.env` this run started or created still need undoing. `curl -f` is what makes a 500 count as not ready; plain `curl -s` exits 0 on any HTTP response.
 
 ```bash
 DEV_PID=""; DEV_START=""
@@ -537,8 +549,8 @@ if ! "$READY"; then
     curl -fsS -o /dev/null "http://localhost:$PORT" || true   # shows the error; decides nothing
     echo "Last output (log kept at $VERIFY_DIR/dev-server.log):"
     tail -20 "$VERIFY_DIR/dev-server.log"
-    if ! bash "[SKILLS_DIR]/verify-web-change/scripts/stop-dev-server.sh" "$DEV_PID" "$DEV_START"; then
-        echo "❌ Dev server not stopped — its PID record stays in $VERIFY_DIR for Step 8" >&2
+    if ! bash "[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh" dev-server "$VERIFY_DIR"; then
+        echo "❌ Dev server not stopped — see above; Step 8 reports what is left in $VERIFY_DIR" >&2
     fi
     exit 1
 fi
@@ -675,11 +687,13 @@ Stop processes by their tracked PIDs, never by pattern — the `shell` skill's �
 
 **Every step's status is checked, and any failure keeps `VERIFY_DIR`.** Its records are the only way to finish the cleanup later; deleting them after a partial failure turns a leftover into one nobody can attribute. An incomplete or unreadable record is a failure too, and nothing is undone from it — an empty directory would make `cd ""` stay where it is and run `down` on the wrong project, and a PID of `0` would make `kill -- -0` signal this shell's own process group.
 
-**Mark each record before acting on it.** Before stopping, running `down` or removing anything, the record is renamed to `<name>.inflight`; if that rename fails, nothing is done. When the action succeeds the `.inflight` file is deleted; when it fails, the record is renamed back so a retry can act on it again. So a failed cleanup keeps only the records a retry still needs, and a record whose action succeeded can never be acted on twice — a retry must not run `down` on a project that has since taken the same name, or signal a PID the system has since given to another process. **A `*.inflight` file found at the start of a run means an earlier run stopped between acting and settling, and its outcome is unknown:** it is reported for the user to check by hand, never acted on, and the run fails with `VERIFY_DIR` kept.
+**Each record type has one routine, and every caller goes through it:** `[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh` with `dev-server`, `compose` or `env` (its header states the rules). Step 4.7's timeout stop uses the same `dev-server` routine as this step, so no path stops, takes down or removes anything on its own.
+
+**The routine marks the record before acting on it.** Every check runs first; then the record is renamed to `<name>.inflight`, and if that rename fails nothing is done. When the action succeeds the `.inflight` file is deleted, so a record whose action succeeded is never acted on twice — a retry must not run `down` on a project that has since taken the same name, or signal a PID the system has since given to another process. Once the action has started and not succeeded, its outcome is unknown and the `.inflight` file stays. **A `*.inflight` file found later is refused:** it is reported for the user to check by hand, never acted on, and the run fails with `VERIFY_DIR` kept. A check that fails before the action leaves the record as it was, for a retry.
 
 A record that is a symlink, incomplete, or unreadable is refused: nothing is done from it, `VERIFY_DIR` is kept, and the step fails. Presence is tested with `-e` or `-L`, because a dangling symlink fails `-e` alone and would otherwise be skipped as though there were no record.
 
-**The dev server is stopped through `stop-dev-server.sh`**, which signals it only while it is provably the one this run started (Step 4.6). A PID that now belongs to another process is not signalled; the server this run started has exited, so that counts as done.
+The dev server is signalled only while it is provably the one this run started (Step 4.6). A PID that now belongs to another process is not signalled; the server this run started has exited, so that counts as done.
 
 ```bash
 CLEANUP_FAILED=false
@@ -687,126 +701,13 @@ if [[ -z "${VERIFY_DIR:-}" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR"
     echo "❌ VERIFY_DIR is unset, missing or a symlink — nothing to clean up from" >&2
     exit 1
 fi
-STOP="[SKILLS_DIR]/verify-web-change/scripts/stop-dev-server.sh"
-has() { [[ -e "$VERIFY_DIR/$1" ]] || [[ -L "$VERIFY_DIR/$1" ]]; }
-# Mark a record in flight before acting; never act when the mark fails
-claim() {
-    if ! mv -f -- "$VERIFY_DIR/$1" "$VERIFY_DIR/$1.inflight"; then
-        echo "❌ Could not mark the $1 record in flight — not acted on" >&2
-        CLEANUP_FAILED=true
-        return 1
-    fi
-}
-# The action succeeded: drop the in-flight record
-settle() {
-    if ! rm -f -- "$VERIFY_DIR/$1.inflight"; then
-        echo "❌ $1 was cleaned up, but $VERIFY_DIR/$1.inflight could not be removed — delete it by hand" >&2
-        CLEANUP_FAILED=true
-    fi
-}
-# The action failed: put the record back so a retry can act on it again
-restore() {
-    CLEANUP_FAILED=true
-    if ! mv -f -- "$VERIFY_DIR/$1.inflight" "$VERIFY_DIR/$1"; then
-        echo "❌ Could not restore the $1 record — $VERIFY_DIR/$1.inflight now needs checking by hand" >&2
-    fi
-}
-
-# An earlier run stopped between acting and settling: outcome unknown, never acted on
-for REC in dev-server.pid compose-started env-created; do
-    if has "$REC.inflight"; then
-        echo "❌ $VERIFY_DIR/$REC.inflight: an earlier cleanup of this record did not finish and its outcome is unknown — not acted on; check it by hand, then delete the file" >&2
-        CLEANUP_FAILED=true
-    fi
+UNDO="[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh"
+# One routine per record type; each checks, marks in flight, acts and settles
+for KIND in dev-server compose env; do
+    bash "$UNDO" "$KIND" "$VERIFY_DIR" || CLEANUP_FAILED=true
 done
 
-# Stop the dev server's process group — only while it is provably this run's
-if ! has dev-server.pid.inflight && has dev-server.pid; then
-    DEV_PID=""; DEV_START=""
-    if [[ -L "$VERIFY_DIR/dev-server.pid" ]] \
-       || ! { IFS= read -r DEV_PID && IFS= read -r DEV_START; } < "$VERIFY_DIR/dev-server.pid" \
-       || [[ ! "$DEV_PID" =~ ^[1-9][0-9]*$ ]] || [[ -z "$DEV_START" ]]; then
-        echo "❌ Unreadable dev server PID record — nothing signalled" >&2
-        CLEANUP_FAILED=true
-    elif claim dev-server.pid; then
-        STOP_RC=0
-        bash "$STOP" "$DEV_PID" "$DEV_START" || STOP_RC=$?
-        if [[ "$STOP_RC" == 0 ]] || [[ "$STOP_RC" == 3 ]]; then
-            settle dev-server.pid      # stopped, or it had exited and its PID was reused
-        else
-            echo "❌ Dev server not stopped (stop-dev-server.sh exit $STOP_RC)" >&2
-            restore dev-server.pid
-        fi
-    fi
-fi
-
-# Take the compose project down only if this run created it (Step 3.3).
-# The record is three lines — project directory, compose file, project name — all
-# required; the name is passed with -p, never re-derived from the directory or .env.
-if ! has compose-started.inflight && has compose-started; then
-    REC_DIR=""; REC_FILE=""; REC_PROJECT=""
-    if [[ -L "$VERIFY_DIR/compose-started" ]] \
-       || ! { IFS= read -r REC_DIR && IFS= read -r REC_FILE && IFS= read -r REC_PROJECT; } < "$VERIFY_DIR/compose-started" \
-       || [[ -z "$REC_DIR" ]] || [[ -z "$REC_FILE" ]] \
-       || [[ ! "$REC_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
-       || [[ ! -d "$REC_DIR" ]] || [[ ! -f "$REC_DIR/$REC_FILE" ]]; then
-        echo "❌ Incomplete or unreadable compose record — stack not stopped" >&2
-        CLEANUP_FAILED=true
-    elif ! docker compose version > /dev/null 2>&1; then
-        echo '❌ Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported — stack not stopped' >&2
-        CLEANUP_FAILED=true
-    elif claim compose-started; then
-        if (cd "$REC_DIR" && docker compose -p "$REC_PROJECT" -f "$REC_FILE" down); then
-            settle compose-started
-        else
-            echo "❌ Compose stack this run started in $REC_DIR did not stop" >&2
-            restore compose-started
-        fi
-    fi
-fi
-
-# Remove the .env only if this run created it and it is unchanged (Step 4.2).
-# The record is two lines — path, identity — and both are required.
-if ! has env-created.inflight && has env-created; then
-    ENV_FILE=""; ENV_WANT=""
-    if [[ -L "$VERIFY_DIR/env-created" ]] \
-       || ! { IFS= read -r ENV_FILE && IFS= read -r ENV_WANT; } < "$VERIFY_DIR/env-created" \
-       || [[ -z "$ENV_FILE" ]] || [[ -z "$ENV_WANT" ]]; then
-        echo "❌ Incomplete or unreadable .env record — nothing removed" >&2
-        CLEANUP_FAILED=true
-    elif [[ ! -e "$ENV_FILE" ]] && [[ ! -L "$ENV_FILE" ]]; then
-        claim env-created && settle env-created     # already gone
-    elif [[ -L "$ENV_FILE" ]] || [[ ! -f "$ENV_FILE" ]]; then
-        echo "❌ $ENV_FILE is no longer a regular file — not removed" >&2
-        CLEANUP_FAILED=true
-    else
-        # Same identity read as Step 4.2, each value checked
-        ENV_ID=""
-        if LS_OUT=$(command ls -di -- "$ENV_FILE") \
-           && read -r ENV_INODE ENV_REST <<< "$LS_OUT" \
-           && [[ "$ENV_INODE" =~ ^[0-9]+$ ]] \
-           && ENV_SUM=$(cksum < "$ENV_FILE") \
-           && [[ "$ENV_SUM" =~ ^[0-9]+[[:space:]][0-9]+$ ]]; then
-            ENV_ID="$ENV_INODE $ENV_SUM"
-        fi
-        if [[ -z "$ENV_ID" ]]; then
-            echo "❌ Could not read the identity of $ENV_FILE — not removed" >&2
-            CLEANUP_FAILED=true
-        elif [[ "$ENV_ID" != "$ENV_WANT" ]]; then
-            echo "❌ $ENV_FILE was replaced or edited since this run created it — not removed" >&2
-            CLEANUP_FAILED=true
-        elif claim env-created; then
-            if rm -f -- "$ENV_FILE"; then
-                settle env-created
-            else
-                echo "❌ Could not remove $ENV_FILE" >&2
-                restore env-created
-            fi
-        fi
-    fi
-fi
-
-# Keep VERIFY_DIR while anything is left: the failed steps' records are what a retry needs
+# Keep VERIFY_DIR while anything is left: the outstanding records are what a retry needs
 if "$CLEANUP_FAILED"; then
     echo "❌ Cleanup incomplete — kept $VERIFY_DIR with only the records still outstanding" >&2
     exit 1
@@ -826,7 +727,7 @@ For detailed Playwright MCP tool documentation, see: `references/playwright-mcp.
 ## Bundled Scripts
 
 - `scripts/launch-app-stack.sh` - Detect and launch application stack (standalone usage); prints the `VERIFY_DIR` that Step 8 cleans up from, with the same records Steps 3.3 and 4.2 write
-- `scripts/stop-dev-server.sh` - The one routine every dev-server stop goes through (Steps 4.6, 4.7, 8 and `launch-app-stack.sh`): signals the process group only while the recorded PID still has its recorded start time
+- `scripts/cleanup-record.sh` - The one routine per record type (`dev-server`, `compose`, `env`) that every stop, `down` and `.env` removal goes through (Steps 4.6, 4.7, 8 and `launch-app-stack.sh`): checks the record, marks it in flight, acts, then settles; signals the dev server only while its PID still has the recorded start time
 - `scripts/check-playwright-mcp.sh` - Verify Playwright MCP availability
 
 ## Common Application Ports

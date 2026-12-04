@@ -30,15 +30,15 @@
 #   2 - The dev server never became ready and could not be stopped
 #       (the PID stays in $VERIFY_DIR/dev-server.pid)
 #
-# Every stop of the dev server goes through stop-dev-server.sh beside this
+# Every stop of the dev server goes through cleanup-record.sh beside this
 # script, which signals the group only while the PID still has its recorded
-# start time.
+# start time, and marks the record in flight before it signals.
 
 set -e
 
 if ! SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) \
-   || [[ ! -f "$SCRIPT_DIR/stop-dev-server.sh" ]]; then
-    echo "❌ Cannot locate stop-dev-server.sh beside this script" >&2
+   || [[ ! -f "$SCRIPT_DIR/cleanup-record.sh" ]]; then
+    echo "❌ Cannot locate cleanup-record.sh beside this script" >&2
     exit 1
 fi
 
@@ -264,10 +264,16 @@ start_compose_services() {
         fi
     fi
 
-    # Wait for healthchecks if defined. Every read is checked: a failed `ps` is a
-    # failure, not "no healthchecks", and a stack still unhealthy at the timeout
-    # fails naming the services (SKILL.md Step 3.3).
-    local health svc state has_checks=false not_healthy=" (health never read)"
+    # Wait for the stack: judged against the services the compose file defines
+    # (config --services, read once), never from `ps` alone — a container that
+    # exits drops out of `ps`. A defined service missing from `ps` is not healthy;
+    # so is any health other than `healthy`. Every read is checked; a stack not
+    # healthy after 30 checks fails naming the services (SKILL.md Step 3.3).
+    local expected health svc state want found bad has_checks=false not_healthy=" (health never read)"
+    if ! expected=$("${dc[@]}" config --services) || [[ -z "$expected" ]]; then
+        echo "[Compose] ❌ could not read the services the compose file defines" >&2
+        return 1
+    fi
     if ! health=$("${dc[@]}" ps --format '{{.Service}} {{.Health}}'); then
         echo "[Compose] ❌ compose ps failed while checking service health" >&2
         return 1
@@ -276,31 +282,38 @@ start_compose_services() {
         [[ -n "$state" ]] && has_checks=true
     done <<< "$health"
     if ! "$has_checks"; then
-        echo "[Compose] No healthchecks defined. Waiting 5s..."
+        echo "[Compose] No healthchecks defined. Waiting 5s, then checking every service is running..."
         sleep 5
-    else
-        echo "[Compose] Waiting for services to be healthy..."
-        for i in $(seq 1 30); do
-            if ! health=$("${dc[@]}" ps --format '{{.Service}} {{.Health}}'); then
-                echo "[Compose] ❌ compose ps failed while checking service health" >&2
-                return 1
-            fi
-            not_healthy=""
-            while read -r svc state; do
-                if [[ -n "$state" ]] && [[ "$state" != healthy ]]; then
-                    not_healthy="$not_healthy $svc ($state)"
-                fi
-            done <<< "$health"
-            [[ -z "$not_healthy" ]] && break
-            echo "[Compose]   Waiting for:$not_healthy ($i/30)"
-            sleep 2
-        done
-        if [[ -n "$not_healthy" ]]; then
-            echo "[Compose] ❌ Services not healthy after 30 checks:$not_healthy" >&2
+    fi
+    for i in $(seq 1 30); do
+        if ! health=$("${dc[@]}" ps --format '{{.Service}} {{.Health}}'); then
+            echo "[Compose] ❌ compose ps failed while checking service health" >&2
             return 1
         fi
-        echo "[Compose] All services healthy."
+        not_healthy=""
+        while read -r want; do
+            [[ -z "$want" ]] && continue
+            found=false; bad=""
+            while read -r svc state; do
+                [[ "$svc" == "$want" ]] || continue
+                found=true
+                if [[ -n "$state" ]] && [[ "$state" != healthy ]]; then bad="$state"; fi
+            done <<< "$health"
+            if ! "$found"; then
+                not_healthy="$not_healthy $want (not running)"
+            elif [[ -n "$bad" ]]; then
+                not_healthy="$not_healthy $want ($bad)"
+            fi
+        done <<< "$expected"
+        [[ -z "$not_healthy" ]] && break
+        echo "[Compose]   Waiting for:$not_healthy ($i/30)"
+        sleep 2
+    done
+    if [[ -n "$not_healthy" ]]; then
+        echo "[Compose] ❌ Services not healthy after 30 checks:$not_healthy" >&2
+        return 1
     fi
+    echo "[Compose] All services running and healthy."
 
     echo "[Compose] Service status:"
     "${dc[@]}" ps
@@ -384,12 +397,19 @@ install_dependencies() {
 
 # --- Server startup and readiness ---
 
-# Stop through the identity-checked routine: <pid> <recorded start time | --fresh>
-stop_dev_server() {
-    local rc=0
-    bash "$SCRIPT_DIR/stop-dev-server.sh" "$1" "$2" || rc=$?
-    if (( rc != 0 )); then
-        echo "[Server] ❌ Dev server not stopped (stop-dev-server.sh exit $rc) — PID record kept in $VERIFY_DIR" >&2
+# Every stop goes through cleanup-record.sh. A recorded server: its dev-server
+# routine (identity check, mark in flight, signal, settle). A server that was
+# never recorded (launch paths only): dev-server-unrecorded <pid> <start|--fresh>.
+stop_recorded_dev_server() {
+    if ! bash "$SCRIPT_DIR/cleanup-record.sh" dev-server "$VERIFY_DIR"; then
+        echo "[Server] ❌ Dev server not stopped — see above; SKILL.md Step 8 reports what is left in $VERIFY_DIR" >&2
+        return 1
+    fi
+}
+
+stop_unrecorded_dev_server() {
+    if ! bash "$SCRIPT_DIR/cleanup-record.sh" dev-server-unrecorded "$1" "$2"; then
+        echo "[Server] ❌ Dev server (process group $1) could not be stopped — stop it by hand" >&2
         return 1
     fi
 }
@@ -397,7 +417,6 @@ stop_dev_server() {
 wait_for_server() {
     local port="$1"
     local pid="$2"
-    local start="$3"
     local max_attempts=30
 
     echo "[Server] Waiting for http://localhost:$port..."
@@ -424,7 +443,7 @@ wait_for_server() {
     curl -fsS -o /dev/null "http://localhost:$port" 2>&1 || true   # shows the error; decides nothing
     echo "[Server] Last output (log kept at $VERIFY_DIR/dev-server.log):"
     tail -20 "$VERIFY_DIR/dev-server.log" 2>/dev/null || true
-    stop_dev_server "$pid" "$start" || return 2
+    stop_recorded_dev_server || return 2
     return 1
 }
 
@@ -487,12 +506,12 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
            || ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
             echo "[Server] ❌ Could not record the dev server — stopping it; nothing recorded" >&2
             rm -f -- "$VERIFY_DIR/dev-server.pid.tmp"
-            stop_dev_server "$DEV_PID" "$DEV_START"
+            stop_unrecorded_dev_server "$DEV_PID" "$DEV_START"
             exit 1
         fi
     elif kill -0 "$DEV_PID" 2>/dev/null || kill -0 -- "-$DEV_PID" 2>/dev/null; then
         echo "[Server] ❌ Could not read the dev server's start time — stopping it; nothing recorded" >&2
-        stop_dev_server "$DEV_PID" --fresh
+        stop_unrecorded_dev_server "$DEV_PID" --fresh
         exit 1
     else
         echo "[Server] ❌ Dev server exited at once — nothing to stop or record. Last output:" >&2
@@ -501,7 +520,7 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
     fi
     echo "Dev server PID: $DEV_PID"
 
-    wait_for_server "$PORT" "$DEV_PID" "$DEV_START"
+    wait_for_server "$PORT" "$DEV_PID"
 
     echo ""
     echo "=== Stack is running ==="
