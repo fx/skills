@@ -104,6 +104,15 @@ For required actions:
 **IMPORTANT:** Always do X before Y.
 ```
 
+#### Editing a sentence that carries a duvet annotation
+
+**CRITICAL:** Never weaken, drop, or reword a sentence that carries a duvet annotation without updating the spec requirement it cites in the same change. The annotation is the HTML comment block with `duvet=` and `duvet#` lines (`AGENTS.md` § Specs and duvet); its `duvet=` line names the requirement in `docs/specs/` that the sentence beside it carries. Read that requirement before you edit the sentence.
+
+- **The rule stays as strong as the requirement states it** — a clarification, an added reason, a moved paragraph: leave the requirement alone, and move the annotation with the sentence.
+- **The rule gets weaker, narrower, or goes away** — update the requirement in the same change: the spec section, the `duvet#` quote in every annotation citing it (it must match the spec byte for byte), and the snapshot, regenerated as `AGENTS.md` § Specs and duvet prescribes. Name the requirement change in your report so the user reviews it as a contract change, not a wording tweak. If you cannot tell whether the spec should change, make no edit to that sentence and ask.
+
+**Why:** the annotation is the only link between a property the user relies on and the sentence that delivers it, and a silent drift breaks that traceability while every check stays green. CI catches only a removed citation — `duvet query -c implementation` fails when a requirement loses its last one — never a sentence weakened under an annotation that still quotes the old requirement.
+
 #### Renaming or adding a skill
 
 Hosts differ on whether they invoke a skill by its directory name or its frontmatter `name`, and the spec requires the two to match. If you rename a skill:
