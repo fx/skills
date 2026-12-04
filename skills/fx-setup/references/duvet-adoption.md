@@ -550,8 +550,8 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 #
 # The loop lists duvet's default output paths, which this config uses. If you
 # change a [report.*] path below, add it and its parent directories to the loop.
-# It must stay relative and inside the repository, with no `..` segment: any
-# other path is refused, not guarded.
+# It must stay relative and inside the repository, with no `..` segment and
+# only the characters A-Za-z0-9._/- : any other path is refused, not guarded.
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
@@ -845,11 +845,16 @@ step 3e seeds, `spec-writer`'s report, and every regeneration anyone is told to
 run use this text, with the list matched to the config that way and nothing else
 changed.
 
-**Before adding a configured path, refuse it if it is empty, absolute, or has
-any `..` segment.** Every write stays inside the repository (`adoption.md` §
-Who gates on what), and the loop only refuses links — it cannot keep `/tmp/x`
-or `../x` inside the root, so listing such a path would guard nothing and duvet
-would write outside the repository anyway. On a refused path, regenerate
+**Before adding a configured path, refuse it if it is empty, absolute, has
+any `..` segment, or does not match `^[A-Za-z0-9._/-]+$`.** Every write stays
+inside the repository (`adoption.md` § Who gates on what), and the loop only
+refuses links — it cannot keep `/tmp/x` or `../x` inside the root, so listing
+such a path would guard nothing and duvet would write outside the repository
+anyway. The character set is what lets an accepted path go into the loop as a
+bare word, unquoted, under both bash and zsh: a space would split it, `*`, `?`
+or `[` would glob it, and a leading `=` or `~` would expand it, so the loop
+would check a different path from the one duvet writes. Refusing is the fix,
+not quoting — no path duvet needs is outside that set. On a refused path, regenerate
 nothing and report no command: name the offending `[report.<name>] path =
 "<value>"` in `.duvet/config.toml`, say that duvet's output must stay inside
 the repository, and leave the config edit to the user. Otherwise, the command
