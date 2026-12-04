@@ -459,7 +459,7 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
+#     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
@@ -530,7 +530,7 @@ reports and `.duvet/requirements/` — then verify, in the same command so nothi
 can replace a freshly written file in between:
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report && duvet report --ci   # must exit 0
+(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report && duvet report --ci)   # must exit 0
 ```
 
 Substitute step 2's form for each `duvet` word, as § What duvet writes says.
@@ -729,14 +729,15 @@ step 4, the config header step 3e seeds, `spec-writer`'s report, and every
 regeneration anyone is told to run use exactly this text:
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
+(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 ```
 
 It needs no skill installed, and runs unchanged under bash and zsh: no glob, no
-`=word`, no unquoted expansion. The loop runs in a subshell so a refusal's
-`exit 1` stops the command without closing an interactive shell. Where `duvet`
-is not on `PATH`, replace each `duvet` word with the form step 2 recorded — as
-text, never through an unquoted variable, which zsh does not word-split.
+`=word`, no unquoted expansion. The whole command runs in a subshell, so a
+refusal's `exit 1` stops it without closing an interactive shell, and the
+caller's working directory is left unchanged. Where `duvet` is not on `PATH`,
+replace each `duvet` word with the form step 2 recorded — as text, never
+through an unquoted variable, which zsh does not word-split.
 
 `.duvet/requirements/` holds a TOML per spec section at paths derived from the
 specs, so its descendants cannot be listed ahead of time. Checking the directory
@@ -748,7 +749,9 @@ command before anything is removed or written; report the path and stop, as for
 any failed step.
 
 `duvet report --ci` and `duvet query` write only paths the guarded command has
-just checked or recreated, so they run directly after it, in the same command. A CI run
+just checked or recreated, so they run directly after it, inside the same
+parentheses as step 4 does — appended after the closing parenthesis they would
+run from the caller's directory, not the root. A CI run
 needs no check: a fresh checkout holds none of these paths except the committed
 snapshot, which `--ci` only reads.
 

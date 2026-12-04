@@ -619,7 +619,7 @@ Skip entirely if `.duvet/` does not exist.
 **2. The snapshot needs regenerating.** `.duvet/snapshot.txt` is committed and CI runs `duvet report --ci`, which fails whenever the re-derived report disagrees with the committed snapshot. Adding, renaming, or removing **any** requirement turns that job red. Report this exact command — `fx-setup` → `references/duvet-adoption.md` § What duvet writes' guarded command, which owns the path list:
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
+(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 ```
 
 The loop is not optional. duvet writes through a symlinked `.duvet/snapshot.txt` or report file without noticing, so the command refuses a symlink at every path duvet writes, and at their parent directories, before anything is removed or written.
@@ -666,7 +666,7 @@ After completing all phases, report:
 5. **Requirements needing traces** (duvet mode only) — list every requirement you created or renamed **by REQ ID and heading**, so an implementing skill can establish the annotations. Call out renamed headings separately: those break existing annotations and need them re-pointed, not newly written.
 6. **duvet wiring to apply** (duvet mode only) — everything from Phase 6.3 that you reported instead of applying, because it lives outside `docs/`:
    - the `[[specification]]` stanza for each new spec, with its `format = "markdown"` warning
-   - the snapshot regeneration command — the guarded command from `fx-setup` → `references/duvet-adoption.md` § What duvet writes, root-qualified, because duvet is cwd-relative and the un-`cd`'d form is a silent no-op from a subdirectory
+   - the snapshot regeneration command — the exact guarded command Phase 6.3 item 2 shows, unaltered: its `cd` matters because duvet is cwd-relative and the un-`cd`'d form is a silent no-op from a subdirectory, and its loop matters because duvet writes through a symlinked output path
    - any `[[source]]` pattern gap that would leave the new requirements untraceable
    - the warning that the spec PR's duvet check stays red until traces land, plus your recommended sequencing
 7. **Suggested next steps**:
