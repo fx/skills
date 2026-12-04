@@ -299,12 +299,14 @@ If the binary is not on `PATH`, try `"$HOME/.cargo/bin/duvet" help` (the
 valid invocation, just differently located.
 
 **Whichever form succeeds here is `$duvet` for every later duvet call in this
-procedure.** Record it and use it verbatim — step 4's bootstrap, and any re-run or
-re-verification you do afterwards, each through § What duvet writes' guarded
-command when it writes:
+procedure.** Record it and write it in place of `duvet`, as text, in every later
+call — step 4's bootstrap, and any re-run or re-verification you do afterwards,
+each through § What duvet writes' guarded command when it writes. Never call it
+through an unquoted `$duvet`: zsh does not word-split it, so `mise exec -- duvet`
+becomes one missing command name.
 
 ```bash
-duvet="duvet"                          # or "$HOME/.cargo/bin/duvet", or "mise exec -- duvet"
+duvet                          # or "$HOME/.cargo/bin/duvet", or mise exec -- duvet
 ```
 
 No later step may fall back to a bare `duvet`. On the mise path in a
@@ -457,14 +459,19 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     cd "$(git rev-parse --show-toplevel)" && rm -rf .duvet/requirements && duvet report
+#     cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
 # `cargo install duvet --version <v> --locked`.
 #
-# The `cd` is not decoration. duvet resolves this config, every specification
+# The loop is not decoration. duvet writes through a symlink at any path it
+# writes, sending the snapshot or a report wherever the link points, so the
+# command refuses a symlink at each of those paths and their parent directories
+# before anything is removed or written.
+#
+# The `cd` is not decoration either. duvet resolves this config, every specification
 # source, and every source pattern relative to the current working directory and
 # never searches upwards, so the same command run from a subdirectory loads 0
 # specifications, writes no snapshot, and still exits 0 — a silent no-op that
@@ -523,11 +530,13 @@ reports and `.duvet/requirements/` — then verify, in the same command so nothi
 can replace a freshly written file in between:
 
 ```bash
-<§ What duvet writes' guarded command> && $duvet report --ci   # must exit 0
+cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report && duvet report --ci   # must exit 0
 ```
 
-Both parts matter. A bare `duvet` here breaks the mise install path (step 2), and
-running from anywhere but `$repo_root` makes both commands exit 0 without writing
+Substitute step 2's form for each `duvet` word, as § What duvet writes says.
+
+Both matter. An unsubstituted `duvet` here breaks the mise install path (step 2),
+and running from anywhere but `$repo_root` makes both commands exit 0 without writing
 a snapshot — so this step would "succeed" while leaving the repo in exactly the
 broken state it exists to prevent. Verify `<root>/.duvet/snapshot.txt` actually
 exists before moving on.
@@ -699,9 +708,9 @@ the same way `fx-upgrade` leaves its migrations.
 
 ## What duvet writes
 
-**Every duvet command that writes runs only after the paths it writes pass
-fx-setup's write-rule check.** duvet opens its output files without checking for
-links, so a `.duvet/reports/report.json` or `.duvet/snapshot.txt` that is a
+**Every duvet command that writes runs only after no path it writes, and no
+parent directory of one below the root, is a symlink.** duvet opens its output
+files without checking for links, so a `.duvet/reports/report.json` or `.duvet/snapshot.txt` that is a
 symlink sends the write wherever it points (verified on duvet 0.4.3: both were
 written through to targets outside the repository). Verified on 0.4.3, from
 `$repo_root`:
@@ -714,31 +723,32 @@ written through to targets outside the repository). Verified on 0.4.3, from
 | `duvet help` | nothing |
 
 The snapshot and JSON paths are the config's `[report.*] path` values; if the
-config names others, check those instead. This is the one list — every check
-below and in step 4 uses it, and no other place restates it.
-
-The guarded command, for the bootstrap in step 4 and every later regeneration
-this procedure runs:
+config names others, list those and their parent directories instead. This is
+the one list, and the guarded command below is the one regeneration command:
+step 4, the config header step 3e seeds, `spec-writer`'s report, and every
+regeneration anyone is told to run use exactly this text:
 
 ```bash
-cd "$repo_root" &&
-  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh \
-    .duvet/snapshot.txt .duvet/reports/report.json .duvet/reports/report.html \
-    .duvet/requirements &&
-  rm -rf .duvet/requirements &&
-  $duvet report
+cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
 ```
+
+It needs no skill installed, and runs unchanged under bash and zsh: no glob, no
+`=word`, no unquoted expansion. The loop runs in a subshell so a refusal's
+`exit 1` stops the command without closing an interactive shell. Where `duvet`
+is not on `PATH`, replace each `duvet` word with the form step 2 recorded — as
+text, never through an unquoted variable, which zsh does not word-split.
 
 `.duvet/requirements/` holds a TOML per spec section at paths derived from the
 specs, so its descendants cannot be listed ahead of time. Checking the directory
 and then removing it closes that gap: once `.duvet/requirements` is known to be a
 real in-repo directory, `rm -rf` deletes it and every descendant, links included,
 without following any of them, and duvet recreates the tree fresh. The removal is
-also the stale-TOML fix the config header explains. A `REFUSED` line stops the
-command before duvet runs; report the path and stop, as for any failed step.
+also the stale-TOML fix the config header explains. A `refusing:` line stops the
+command before anything is removed or written; report the path and stop, as for
+any failed step.
 
 `duvet report --ci` and `duvet query` write only paths the guarded command has
-just recreated, so they run directly after it, in the same command. A CI run
+just checked or recreated, so they run directly after it, in the same command. A CI run
 needs no check: a fresh checkout holds none of these paths except the committed
 snapshot, which `--ci` only reads.
 

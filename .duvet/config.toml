@@ -4,14 +4,19 @@
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     cd "$(git rev-parse --show-toplevel)" && rm -rf .duvet/requirements && duvet report
+#     cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
 # `cargo install duvet --locked`.
 #
-# The `cd` is not decoration. duvet resolves this config, every specification
+# The loop is not decoration. duvet writes through a symlink at any path it
+# writes, sending the snapshot or a report wherever the link points, so the
+# command refuses a symlink at each of those paths and their parent directories
+# before anything is removed or written.
+#
+# The `cd` is not decoration either. duvet resolves this config, every specification
 # source, and every source pattern relative to the current working directory and
 # never searches upwards, so the same command run from a subdirectory loads 0
 # specifications, writes no snapshot, and still exits 0 — a silent no-op that

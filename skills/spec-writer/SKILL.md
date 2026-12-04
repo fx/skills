@@ -616,7 +616,13 @@ Skip entirely if `.duvet/` does not exist.
 
 **1. The `[[specification]]` stanza for every new spec.** Emit it filled in and ready to paste, and repeat the `format = "markdown"` warning verbatim — see "Report the registration a new spec needs" above.
 
-**2. The snapshot needs regenerating.** `.duvet/snapshot.txt` is committed and CI runs `duvet report --ci`, which fails whenever the re-derived report disagrees with the committed snapshot. Adding, renaming, or removing **any** requirement turns that job red. Report the exact command — `fx-setup` → `references/duvet-adoption.md` § What duvet writes' guarded command, with `$repo_root` as `"$(git rev-parse --show-toplevel)"`, `$duvet` as `duvet`, and `[SKILLS_DIR]` resolved to its absolute path. It checks every path duvet writes before running it: duvet writes through a symlinked `.duvet/snapshot.txt` or report file without noticing, and that section is the one list of those paths.
+**2. The snapshot needs regenerating.** `.duvet/snapshot.txt` is committed and CI runs `duvet report --ci`, which fails whenever the re-derived report disagrees with the committed snapshot. Adding, renaming, or removing **any** requirement turns that job red. Report this exact command — `fx-setup` → `references/duvet-adoption.md` § What duvet writes' guarded command, which owns the path list:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
+```
+
+The loop is not optional. duvet writes through a symlinked `.duvet/snapshot.txt` or report file without noticing, so the command refuses a symlink at every path duvet writes, and at their parent directories, before anything is removed or written.
 
 The `cd` is not optional. duvet resolves the config, every specification source, and every source pattern relative to the current working directory and never searches upwards, so the same command run from a subdirectory loads 0 specifications, writes no snapshot, and still exits 0 — a silent no-op that looks like success.
 

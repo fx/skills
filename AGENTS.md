@@ -144,7 +144,13 @@ The `<!--` and `-->` delimiters must sit on their own lines; duvet reads the who
 
 `.duvet/snapshot.txt` is committed, and the `Requirements traceability` workflow (`.github/workflows/duvet.yml`) runs `duvet query -c implementation` and `duvet report --ci` on every pull request and every push to `main`: it fails when a requirement has no citing annotation, or when the re-derived report disagrees with the committed snapshot. Any change to a spec or an annotation therefore regenerates and commits the snapshot in the same PR.
 
-Regenerate it from the repository root with `rm -rf .duvet/requirements && duvet report`, using duvet 0.4.3 — the version CI pins. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
+Regenerate it with this command, using duvet 0.4.3 — the version CI pins:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" && (for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done) && rm -rf .duvet/requirements && duvet report
+```
+
+The loop is not optional — duvet writes through a symlink at any path it writes, so the command refuses one at each of them and their parent directories before anything is removed or written. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
 
 ## Testing
 
