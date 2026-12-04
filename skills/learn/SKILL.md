@@ -106,10 +106,10 @@ For required actions:
 
 #### Editing a sentence that carries a duvet annotation
 
-**CRITICAL:** Never weaken, drop, or reword a sentence that carries a duvet annotation without updating the spec requirement it cites in the same change. The annotation is the HTML comment block with `duvet=` and `duvet#` lines (`AGENTS.md` § Specs and duvet); its `duvet=` line names the requirement in `docs/specs/` that the sentence beside it carries. Read that requirement before you edit the sentence.
+**CRITICAL:** Never change what a sentence carrying a duvet annotation requires without updating the spec requirement it cites in the same change. The annotation is the HTML comment block with `duvet=` and `duvet#` lines (`AGENTS.md` § Specs and duvet); its `duvet=` line names the requirement in `docs/specs/` that the sentence beside it carries. Read that requirement before you edit the sentence, then decide which of these two the edit is:
 
-- **The rule stays as strong as the requirement states it** — a clarification, an added reason, a moved paragraph: leave the requirement alone, and move the annotation with the sentence.
-- **The rule gets weaker, narrower, or goes away** — update the requirement in the same change: the spec section, the `duvet#` quote in every annotation citing it (it must match the spec byte for byte), and the snapshot, regenerated as `AGENTS.md` § Specs and duvet prescribes. Name the requirement change in your report so the user reviews it as a contract change, not a wording tweak. If you cannot tell whether the spec should change, make no edit to that sentence and ask.
+- **It changes what the sentence requires** — weakens, drops, narrows, or broadens the rule: update the requirement in the same change — the spec section, the `duvet#` quote in every annotation citing it (it must match the spec byte for byte), and the snapshot, regenerated as `AGENTS.md` § Specs and duvet prescribes. Name the requirement change in your report so the user reviews it as a contract change, not a wording tweak. If you cannot tell whether the meaning changes, make no edit to that sentence and ask.
+- **It preserves what the sentence requires** — a clarifying reword, an added reason, a moved paragraph: leave the requirement alone, and keep the annotation directly beside the sentence that carries it, moving the two together.
 
 **Why:** the annotation is the only link between a property the user relies on and the sentence that delivers it, and a silent drift breaks that traceability while every check stays green. CI catches only a removed citation — `duvet query -c implementation` fails when a requirement loses its last one — never a sentence weakened under an annotation that still quotes the old requirement.
 
