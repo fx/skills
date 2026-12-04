@@ -247,7 +247,7 @@ The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` t
 
 ### Two Authority Models, One Gate Set
 
-`dev` and `team` differ on **who decides to merge** and agree on **what must be true to merge**. The user's approval is per-pull-request in `dev` and up-front-and-once in `team`; the verification a pull request must pass is identical in both, and is specified once, in [Merge Gates](../merge-gates/index.md), without naming either skill.
+`dev` and `team` differ on **who decides to merge** and agree on **what must be true to merge**. After a `dev` handoff the user approves each pull request, and the agent merges it as a standalone request outside the lifecycle (REQ-001); in `team` the user approves up front and once, and the run merges within that scope. The verification a pull request must pass is identical on both paths, and is specified once, in [Merge Gates](../merge-gates/index.md), without naming either skill.
 
 Release pull requests sit outside both models. No agent merges one, whichever model it runs under (REQ-002).
 

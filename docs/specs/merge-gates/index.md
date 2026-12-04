@@ -2,7 +2,7 @@
 
 ## Overview
 
-Two workflows in this catalog end in a merge: `dev`, when the user later asks for one, and `team`, within the scope the user approved up front. They differ on who decides to merge and agree on what must be true first. This spec states that shared part — the conditions a pull request, and the evidence about it, have to meet before anyone merges it.
+An agent running this catalog's skills merges a pull request by one of two paths: `team`'s autonomous merge, within the scope the user approved up front, and a merge the agent executes on the user's standalone approval — the "merge it" that follows a `dev` handoff, which is a request of its own rather than a stage of the lifecycle, since `dev` itself ends at an unmerged pull request. The two paths differ on who decides to merge and agree on what must be true first. This spec states that shared part — the conditions a pull request, and the evidence about it, have to meet before an agent merges it on either path.
 
 Who may decide to merge, and who may write, is owned by [Agent Authority](../fx-dev-authority/index.md). This spec says nothing about who; it says only when.
 
@@ -14,7 +14,7 @@ The filter is the authority spec's, unchanged: specify only properties a user re
 
 Scope boundaries:
 
-- **In scope:** the conditions on a pull request before it is merged by any workflow in this catalog — required checks, review threads, human review, the commit the evidence covers, how an unknown result is read, test integrity, the test plan, degraded reviewers, and review loops that fail to converge.
+- **In scope:** the conditions on a pull request before an agent merges it, on either merge path — required checks, review threads, human review, the commit the evidence covers, how an unknown result is read, test integrity, the test plan, degraded reviewers, and review loops that fail to converge.
 - **Out of scope, deliberately:** who decides to merge ([Agent Authority](../fx-dev-authority/index.md)); how reviews are requested, triaged, classified, and settled; the concrete list of checks a repository configures; pull request title and body conventions; step order, timeouts, iteration counts, and script names.
 
 ## Requirements
@@ -233,7 +233,7 @@ A review loop that reaches its bound without converging MUST be escalated to the
 
 ### Gates Belong to the Merge, Not to a Workflow
 
-None of the requirements above names a skill. They are properties of the merge, so `dev` and `team` reach them identically, and a workflow added later inherits them without restating them. The difference between the two workflows — whether the user decides per pull request or once up front — lives in [Agent Authority](../fx-dev-authority/index.md).
+None of the requirements above names a skill or a merge path. They are properties of the merge, so `team`'s autonomous merge and an agent merge on the user's standalone approval meet them identically, and a merge path added later inherits them without restating them. The difference between the paths — whether the user decides per pull request or once up front — lives in [Agent Authority](../fx-dev-authority/index.md).
 
 ### Degraded and Absent Reviewers
 
@@ -259,7 +259,7 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 - A user's waiver of a procedural pass does not waive a merge gate. A user may narrow or stop a workflow's own procedure; correctness, security, privacy, test, and merge-gate requirements stay in force.
 - A contract amendment may change what a run is building, but it cannot waive a merge gate.
-- The gates bind merges made by this catalog's workflows. They do not describe what a user may do by hand.
+- The gates bind every merge an agent executes under this catalog's skills: `team`'s autonomous merge, and a standalone merge the user approved after a `dev` handoff, which rechecks them live rather than relying on what the lifecycle saw (see [Agent Authority](../fx-dev-authority/index.md), REQ-001). They do not describe what a user may do by hand.
 
 ## Open Questions
 
@@ -278,4 +278,4 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 | Date | Change | Document |
 |------|--------|----------|
-| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and unconverged review loops | — |
+| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class; scope is stated as every agent merge path, a standalone merge after a `dev` handoff included. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and unconverged review loops | — |
