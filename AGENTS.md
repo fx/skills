@@ -27,7 +27,7 @@ Flat only. The [`skills`](https://github.com/vercel-labs/skills) CLI supports ca
 
 ## Naming
 
-**The directory name is the invocable name.** Claude Code invokes a skill by its directory name even when frontmatter `name` differs, and the [Agent Skills spec](https://agentskills.io) requires `name:` to match the directory. Keep them identical.
+**The directory name and frontmatter `name` are one name.** The [Agent Skills spec](https://agentskills.io) requires `name:` to match the directory, and hosts disagree on which of the two they invoke by: Claude Code shows `name` in its `/` menu and accepts the directory name too (docs: "The directory name also invokes the skill"), Pi takes its command from `name` (`/skill:<name>`), and Codex lists skills by `name`. A mismatch gives one skill two names, and on Pi and Codex only `name` works. Keep them identical.
 
 Format: `[a-z0-9-]+`, 1–64 chars, no leading/trailing hyphen, no `--`. That satisfies the spec, Codex (≤64 chars), and Pi (which warns but still loads on violation).
 
