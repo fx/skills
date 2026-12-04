@@ -33,12 +33,6 @@ This skill defines the **mandatory** workflow for one explicitly invoked `/dev` 
 
 When the user explicitly invokes `dev`, or `team` runs it for one change. Run Steps 0–8 below for **one** change and **stop at the first PR boundary**: the PR is open, reviewed, CI green, its merge gates verified, and handed to the user (Step 8.4). `dev` **never merges on its own** — a later "merge it" is a standalone user request (Step 8.4). The only workflow that merges autonomously is `team`, which wraps this lifecycle and replaces the Step 8.4 hand-off with its own merge.
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#team-runs-may-merge-within-approved-scope
-duvet= type=implication
-duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
--->
-
 Everything from **CRITICAL RULES** to the end of this document is the Lifecycle role's procedure. An Implementer reads only its **Scope Discipline**, **Test Policy**, and task-reporting (sub-agent restriction) sections.
 
 ### Implementer
