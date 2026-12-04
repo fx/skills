@@ -27,7 +27,7 @@ Flat only. The [`skills`](https://github.com/vercel-labs/skills) CLI supports ca
 
 ## Naming
 
-**The directory name is the invocable name.** Claude Code takes the command from the directory, not from frontmatter, and the [Agent Skills spec](https://agentskills.io) requires `name:` to match the directory. Keep them identical.
+**The directory name and frontmatter `name` are one name.** The [Agent Skills spec](https://agentskills.io) requires `name:` to match the directory, and hosts disagree on which of the two they invoke by: Claude Code shows `name` in its `/` menu and accepts the directory name too (docs: "The directory name also invokes the skill"), Pi takes its command from `name` (`/skill:<name>`), and Codex lists skills by `name`. A mismatch gives one skill two names, and on Pi and Codex only `name` works. Keep them identical.
 
 Format: `[a-z0-9-]+`, 1–64 chars, no leading/trailing hyphen, no `--`. That satisfies the spec, Codex (≤64 chars), and Pi (which warns but still loads on violation).
 
@@ -43,9 +43,9 @@ Everything else stays bare, however generic. Do not add a prefix to a name no ho
 
 Skills install into a flat shared directory, so a name that matches a host agent's built-in **silently shadows it** — no warning, no error, the built-in just stops working. Check any new name before using it, and if it collides, add the `fx-` prefix rather than inventing a descriptive substitute.
 
-**Claude Code** reserves the names of all built-in slash commands and bundled skills, *including when those are disabled in the session*. Overriding is silent (docs: "A skill at any of these levels also overrides a bundled skill with the same name"). Verify against the current [commands reference](https://code.claude.com/docs/en/commands) rather than a stale copy; the list has ~127 entries and grows. Names this catalog specifically avoids: `review`, `upgrade`, `code-review`, `run`, `init`, `verify`, `debug`, `doctor`, `simplify`, `loop`, `schedule`, `security-review`, `plan`, `team-onboarding`, `workflows`, `workflow-authoring`. The directory name `synced` is reserved outright.
+**Claude Code** reserves the names of all built-in slash commands and bundled skills, *including when those are disabled in the session*. Overriding is silent (docs: a project skill named like a bundled one is used "unless Claude Code reserves the name", and in a local terminal session "your skill replaces the built-in command, but not its aliases"). Verify against the current [commands reference](https://code.claude.com/docs/en/commands) rather than a stale copy; the list has ~127 entries and grows. Names this catalog specifically avoids: `review`, `upgrade`, `code-review`, `run`, `init`, `verify`, `debug`, `doctor`, `simplify`, `loop`, `schedule`, `security-review`, `plan`, `team-onboarding`, `workflows`, `workflow-authoring`. The directory name `synced` is reserved outright.
 
-**Codex** ships six system skills — `imagegen`, `openai-docs`, `plugin-creator`, `review-agent`, `skill-creator`, `skill-installer`. Codex does not shadow: a duplicate name yields two ambiguous entries in the picker, which is its own failure mode. Avoid them.
+**Codex** ships six system skills — `create-statusline`, `imagegen`, `openai-docs`, `review-agent`, `skill-creator`, `skill-installer` (checked against the openai/codex source on 2026-12-04; `plugin-creator` was removed). Codex does not shadow: a duplicate name yields two ambiguous entries in the picker, which is its own failure mode. Avoid them.
 
 **Pi** has no bundled skills and namespaces commands as `/skill:<name>`, so it constrains nothing. On a collision it keeps the first found and warns.
 
@@ -83,7 +83,7 @@ The orchestration skills are written against **seven operations** — delegate, 
 
 Two rules keep that honest:
 
-- **Never state a host's limitation as a universal.** "Sub-agents cannot spawn sub-agents" is true of Claude Code and false of Codex; written flatly it becomes a false architectural law that a reader on another host will either obey pointlessly or dismiss along with the rules around it. Put the limit in the host-notes block and keep the *rule* separate from the *reason* — a rule that survives on every host should say so, and say why.
+- **Never state a host's limitation as a universal.** "Teammates cannot spawn teammates" is true of Claude Code's agent teams and false of Codex, whose children spawn children; written flatly it becomes a false architectural law that a reader on another host will either obey pointlessly or dismiss along with the rules around it. Put the limit in the host-notes block and keep the *rule* separate from the *reason* — a rule that survives on every host should say so, and say why.
 - **Concrete syntax is an example, not the contract.** Showing a Claude Code `Agent tool:` block is fine and keeps the skills readable; writing every call twice is not, because the copies drift. Say once, near the first use, that the syntax is illustrative and point at the adapter.
 
 Model names are never hardcoded — request a tier (`large`/`medium`/`small`) and let the host resolve it. See the size tables in `dev` and `team`.
@@ -98,7 +98,7 @@ A skill referencing a sibling's bundled script writes it as:
 
 `[SKILLS_DIR]` is the directory holding the skill's own folder — the parent of the directory containing its `SKILL.md`. Any `SKILL.md` using the placeholder must define it in a note directly under its H1; copy the wording from an existing one so it stays uniform.
 
-Never hardcode `.claude/skills/` — these skills install into 70+ different agent directories.
+Never hardcode `.claude/skills/` — these skills install into the skill directories of 70+ different agents.
 
 ### `[AGENT_DIR]` — scratch space and worktrees
 

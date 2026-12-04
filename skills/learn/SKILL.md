@@ -106,7 +106,7 @@ For required actions:
 
 #### Renaming or adding a skill
 
-The directory name is what agents actually invoke, and the spec requires the frontmatter `name` to match it. If you rename a skill:
+Hosts differ on whether they invoke a skill by its directory name or its frontmatter `name`, and the spec requires the two to match. If you rename a skill:
 
 1. `git mv skills/<old> skills/<new>`
 2. Update `name:` in its `SKILL.md`

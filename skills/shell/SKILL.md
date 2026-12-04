@@ -106,7 +106,7 @@ Observed on the version named — verify on yours. The per-host mechanisms for l
 - A self-kill shows as **exit 144**, with no output from the steps after it.
 - Stdin is `/dev/null`, so most prompts fail at once rather than hang.
 - zsh refuses `set -m` without a terminal (`can't change option: -m`), so the process-group start in `references/process-control.md` runs from a bash script file.
-- A command that hits the foreground timeout is moved to the background, not killed; older versions killed it with exit 143. The run-long mechanism is `run_in_background: true`.
+- A command that hits the foreground timeout is moved to the background, or stopped where backgrounding is disabled (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, bare mode); older versions killed it with exit 143. The run-long mechanism is `run_in_background: true`.
 - The working directory is reset between calls ("Shell cwd was reset"); use absolute paths.
 
 **Codex** (codex-cli 0.159.0):

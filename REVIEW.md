@@ -22,14 +22,14 @@ reference another file.
 
 ### Skill Naming
 
-- A skill's directory name is what agents invoke, and the frontmatter `name` must match it exactly. Flag any mismatch.
+- A skill's directory name and frontmatter `name` must match exactly: the spec requires it, and hosts differ on which of the two they invoke by. Flag any mismatch.
 - Flag a name colliding with a Claude Code built-in command or bundled skill — the collision silently shadows it. Avoid-list in `AGENTS.md`.
 - Names are bare by default; `fx-` only on a name a host agent reserves. Flag a prefix on a name no host reserves, and a reserved name left unprefixed. `fx-review` and `fx-upgrade` are the current cases; `fx-setup` keeps its prefix because it predates this rule — do not suggest renaming or shortening any of the three.
 - A renamed skill must have every cross-reference updated. Flag a rename whose old name still appears anywhere under `skills/` or `docs/`.
 
 ### Host Portability
 
-- Flag a host limitation stated as a universal. "Sub-agents cannot spawn sub-agents" is Claude Code's constraint, not Codex's — it belongs in a host-notes block, not an architectural rule. A rule holding on every host must say so, and why.
+- Flag a host limitation stated as a universal. "Teammates cannot spawn teammates" is Claude Code's constraint, not Codex's — it belongs in a host-notes block, not an architectural rule. A rule holding on every host must say so, and why.
 - Concrete `Agent tool:` / `Skill tool:` syntax is fine as illustration. Flag it only where presented as the sole spelling, or where a host-coupled operation has no entry in `skills/dev/references/host-adapters.md`.
 - **`host-adapters.md` is where concrete, host-specific syntax belongs — do not flag it there.** The illustrative-syntax rule governs the *skills*, and it works by pointing at the adapter file; that file's job is to carry each host's exact spelling, including a namespaced tool call such as Codex's `to=functions.collaboration.spawn_agent`. Verbatim host wording in an adapter row is a citation, not a hardcoded contract.
 - Flag hardcoded model names; tiers (`large`/`medium`/`small`) are resolved by the host.
