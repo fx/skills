@@ -151,6 +151,12 @@ Understand the project's structure and conventions:
    - Architecture decision records (ADRs)
    - Style guides and coding standards
 
+   <!--
+   duvet= docs/specs/workspace-safety/index.md#req-029-home-level-instructions-never-reach-a-repository-artifact
+   duvet= type=implication
+   duvet# `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+   -->
+
    **⛔ Never read or quote the user's home-level instructions** (`~/.claude/CLAUDE.md` and anything it imports). Those are private, machine-wide, and frequently contain internal identifiers or credentials — pulling them into a spec, issue, or PR artifact leaks them. Stay inside the repository.
 
 2. **Analyze Existing Code Patterns**:

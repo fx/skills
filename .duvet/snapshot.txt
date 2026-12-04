@@ -100,3 +100,34 @@ SPECIFICATION: [Review Protocol](docs/specs/review-protocol/index.md)
 
   SECTION: [REQ-018: A Blocking Finding Is Discharged Only by Changing the Artifact](#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact)
     TEXT[!MUST,implication]: A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+
+SPECIFICATION: [Workspace Safety](docs/specs/workspace-safety/index.md)
+  SECTION: [REQ-025: The fx Layout Is Adopted Only on the User's Request](#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request)
+    TEXT[!MUST,implication]: A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+
+  SECTION: [REQ-026: fx-setup Never Destroys Anything](#req-026-fx-setup-never-destroys-anything)
+    TEXT[!MUST,implication]: `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+
+  SECTION: [REQ-027: fx-upgrade Changes Nothing Before the User Approves](#req-027-fx-upgrade-changes-nothing-before-the-user-approves)
+    TEXT[!MUST,implication]: `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
+
+  SECTION: [REQ-028: Docs and Instruction Writes Stay Inside the Repository](#req-028-docs-and-instruction-writes-stay-inside-the-repository)
+    TEXT[!MUST,implication]: An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+
+  SECTION: [REQ-029: Home-Level Instructions Never Reach a Repository Artifact](#req-029-home-level-instructions-never-reach-a-repository-artifact)
+    TEXT[!MUST,implication]: `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+
+  SECTION: [REQ-030: Setup and Upgrade Never Read Through a Symlink](#req-030-setup-and-upgrade-never-read-through-a-symlink)
+    TEXT[!MUST,implication]: `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
+
+  SECTION: [REQ-031: Instruction and Catalog Changes Are Left Uncommitted](#req-031-instruction-and-catalog-changes-are-left-uncommitted)
+    TEXT[!MUST,implication]: `fx-upgrade` and `learn` MUST leave the changes they make uncommitted, in the working tree, for the user to review.
+
+  SECTION: [REQ-032: Processes Are Stopped by PID or Owner, Never by Pattern](#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern)
+    TEXT[!MUST,implication]: An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for one it did not start that has neither — by PIDs it listed and checked first.
+
+  SECTION: [REQ-033: verify-web-change Undoes Only What Its Run Created](#req-033-verify-web-change-undoes-only-what-its-run-created)
+    TEXT[!MUST,implication]: `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
+
+  SECTION: [REQ-034: Skipped and Failed Writes Are Reported, Never Called Done](#req-034-skipped-and-failed-writes-are-reported-never-called-done)
+    TEXT[!MUST,implication]: An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.

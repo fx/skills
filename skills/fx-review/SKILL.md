@@ -327,11 +327,26 @@ review.**
   the `.github` directory as well as the file (`fx-setup` →
   `references/adoption.md` § Who gates on what). Treat a failing target as case 3
   and name the symlink in the report.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+  duvet= type=implication
+  duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+  -->
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+  duvet= type=implication
+  duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+  -->
 - **Never create `REVIEW.md` or `.github/copilot-instructions.md`, and never run
   `fx-setup` or `fx-upgrade` from a review** — they scaffold `docs/`, `AGENTS.md`
   and `.coderabbit.yaml`, and burying one review rule in a large unrelated diff is
   not an acceptable change. Where `REVIEW.md` exists,
   `.github/copilot-instructions.md` is obsolete: never edit it there either.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+  duvet= type=implication
+  duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+  -->
 - **Keep `REVIEW.md`'s top section under 4000 characters.** Copilot reads roughly
   the first 4000 when reviewing, and every reviewer takes the file verbatim, where
   length dilutes the rules that matter. Put the most important rules in a

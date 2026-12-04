@@ -248,6 +248,12 @@ Per RFC 2119, these keywords indicate requirement levels:
 
 #### 0.0 Run the adoption check
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
 Run the read-only check — **never load `fx-setup` from here**:
 
 ```bash
@@ -260,6 +266,16 @@ Record the output in your working notes for Phases 1–6 and branch per `fx-setu
 - **`FX_DOCS=not-adopted`** → choose the native target for Phases 3–6 now (adoption.md § Following the repo's convention): one `NATIVE_SPECS` directory, picked by document type — a decision goes to an ADR directory, a feature or behaviour to a specs, RFC or design directory — asking with AskUserQuestion when several fit.
   - **The target must be under `docs/`.** For a native directory outside it (`doc/adr/`, `adr/`, `rfcs/`, `design/`), produce the document in the Output report with its intended path and write nothing: § Scope — Documentation Only does not move with the repo's convention.
   - **Every target — adopted or native, chosen or confirmed by the user — must pass adoption.md § Who gates on what's inside-the-repository rule** before Phases 3–6 write it; one that fails is reported, not written.
+    <!--
+    duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+    duvet= type=implication
+    duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+    -->
+    <!--
+    duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+    duvet= type=implication
+    duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+    -->
   - **No `NATIVE_SPECS` entry** → ask with AskUserQuestion: (1) one standalone file at a path under `docs/` the user confirms; (2) return the spec in this run's report only; (3) run `/fx-setup` now. Option 3 is an explicit invocation because the user chose it: load `fx-setup` in explicit mode, then re-run this check and proceed as adopted.
 
 **Why this replaced a prerequisite `fx-setup` load:** fx-setup writes `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` and `.coderabbit.yaml`, and on acceptance `.duvet/`, `.gitignore`, mise and CI files — all outside `docs/`, which this skill must never touch, and all an unasked-for diff in a repo with its own convention.
@@ -482,6 +498,12 @@ If updating to match existing implementation (no change document), use `—` for
 ---
 
 ### Phase 5: Propose Change Documents
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
 
 **Not adopted: skip `docs/changes/` entirely.** Put the plan where the native convention holds plans if it has such a section (an RFC's implementation plan, an ADR's consequences — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule); otherwise put the task breakdown in the Output report.
 <!--

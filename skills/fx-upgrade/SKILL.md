@@ -17,6 +17,12 @@ rewrites files in place, resolves symlinks, and deletes obsolete paths.
 
 The two skills split along one line: **who is allowed to destroy something.**
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
+duvet= type=implication
+duvet# `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+-->
+
 | | `fx-setup` | `fx-upgrade` |
 |---|---|---|
 | Invocation | **Explicit only** for writes — the user asks for it by name; any other load is a read-only check | **Explicit only** — the user asks for it by name |
@@ -25,9 +31,21 @@ The two skills split along one line: **who is allowed to destroy something.**
 | May move, merge, overwrite, or delete | **never** | yes, that is the point |
 | On finding a legacy layout | reports it and stops | migrates it |
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
 `fx-setup` writes only when a user explicitly asks for the layout, and even then
 never makes a change a user would want to review. `fx-upgrade` runs when asked,
 once, and every change it makes is reviewable in `git diff`.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
 
 **Never invoke `fx-upgrade` automatically from another skill.** If a skill detects
 a legacy layout, it reports and recommends — it does not migrate.
@@ -62,6 +80,12 @@ it writes files even on an otherwise no-op run.
 ### Step 1: Detect
 
 Run every migration's detector. Collect the ones that apply.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-030-setup-and-upgrade-never-read-through-a-symlink
+duvet= type=implication
+duvet# `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
+-->
 
 **Never read through a symlink during detection.** A `CLAUDE.md -> ~/.claude/CLAUDE.md` link means a bare `grep CLAUDE.md` reads the user's private, machine-wide instructions — before the user has approved anything. Classify a path first; only content-inspect it once it is known to be a regular in-repo file.
 
@@ -164,6 +188,12 @@ This is a privacy boundary, not a style preference. **When in doubt, do not copy
 
 ### Step 3: Confirm before touching anything
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-027-fx-upgrade-changes-nothing-before-the-user-approves
+duvet= type=implication
+duvet# `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
+-->
+
 **Present the plan and get explicit approval.** Nothing is written before this.
 
 Use AskUserQuestion with the concrete plan as the question body:
@@ -258,8 +288,19 @@ on it is a link:
   <write the new regular file at <link>>)
 ```
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-030-setup-and-upgrade-never-read-through-a-symlink
+duvet= type=implication
+duvet# `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
+-->
+
 Where Step 2 planned the target's content for it, read that content from the
 target's own in-repo path, which Step 1 printed — never through the link.
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+duvet= type=implication
+duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+-->
 **Never `cp`, `>`, or an editor's write through the old link:** each follows it
 and edits the target — `AGENTS.md` itself for a `CLAUDE.md -> AGENTS.md` link, a
 file outside the repository for an escaping one.
@@ -336,7 +377,13 @@ whenever upgrade runs from a subdirectory.
   reinvent any of its steps here.
 
 Adoption is **not** part of M1 and not an instruction-file migration, so it never
-appears in the Step 3 plan and never blocks it. It carries its own approval: the
+appears in the Step 3 plan and never blocks it.
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-027-fx-upgrade-changes-nothing-before-the-user-approves
+duvet= type=implication
+duvet# `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
+-->
+It carries its own approval: the
 adopt-or-not question, plus — on acceptance — one or more follow-ups the procedure
 cannot infer safely (install method, `[[source]]` patterns, keep-or-revert with no
 GitHub Actions). A decline changes nothing. If the user declines, finish the run
@@ -391,6 +438,12 @@ working tree and this is the only report the user gets — reproduce the report 
 from `references/duvet-adoption.md`, including its conditional CI line. On the
 Step 1 early-exit path, report adoption alone rather than skipping the report:
 "Already current — nothing to migrate" is false once adoption has written files.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+duvet= type=implication
+duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+-->
 
 If anything could not be migrated automatically, say so explicitly and name the
 file — never report a clean upgrade over a partial one.
@@ -524,7 +577,17 @@ Section deletion is the reason this lives here and not in fx-setup: removing any
 - **Plan, confirm, then write** — nothing is modified before the user approves
 - **Never delete convention content** — move it, or report it as dropped
 - **Never copy from a symlink that escapes the repo** — privacy boundary, no exceptions
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-029-home-level-instructions-never-reach-a-repository-artifact
+  duvet= type=implication
+  duvet# `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+  -->
 - **Never commit** — leave changes in the working tree for review
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-031-instruction-and-catalog-changes-are-left-uncommitted
+  duvet= type=implication
+  duvet# `fx-upgrade` and `learn` MUST leave the changes they make uncommitted, in the working tree, for the user to review.
+  -->
 - **Duvet is offered, never assumed** — if `.duvet/` is absent, ask (Step 6); if it exists, stay silent. The procedure lives only in `fx-setup` → `references/duvet-adoption.md`
 - **Migrations are idempotent** — a second run on a migrated repo finds no migration to apply and changes nothing under M1. **This does not extend to Step 6:** the duvet offer runs on every invocation, so a rerun on a repo that has no `.duvet/` will offer adoption again and, if accepted, write files. That is not a broken invariant, it is a different one — M1 is idempotent, the duvet *offer* is unconditional, and acceptance is a new decision each time. Once `.duvet/` exists the offer goes silent and the whole run is a no-op again. Never describe a rerun as "changes nothing" without checking whether Step 6 wrote anything
 - **Partial is reported** — if a migration could not complete, name the file and say so

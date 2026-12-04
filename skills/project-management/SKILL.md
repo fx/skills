@@ -32,6 +32,12 @@ Use this skill only when the user explicitly names it, or an active explicitly i
 
 ## Pre-Flight: Detect the Docs Layout
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
 **Every run starts with the read-only adoption check** — never load `fx-setup` from here:
 
 ```bash
@@ -39,7 +45,19 @@ bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh
 ```
 
 - **`FX_DOCS=adopted`** → the workflows below apply as written. A missing `docs/tasks.md` is created from `references/tasks-md-template.md` when the first orphan task needs it (`fx-setup` → `references/adoption.md` § Partial adoption). Every file the workflows below write or create — `docs/tasks.md`, a change document's task list, `docs/index.yml`, `docs/index.md` — passes `fx-setup` → `references/adoption.md` § Who gates on what's write rule first.
-- **`FX_DOCS=not-adopted`** → use the repo's own tracker, in this order: the `AGENTS.md` `task-tracking:` value (§ External Task Tracking), a `NATIVE_TRACKING` file, then open GitHub issues (`gh repo view --json hasIssuesEnabled`). Edit a tracker file only in its own format — checkbox, heading or table, whatever it already uses. Any tracker path you write or create passes adoption.md § Who gates on what's inside-the-repository rule first. Never create `docs/`, `docs/tasks.md` or `docs/changes/`. Report once per run with the docs-layer block from adoption.md § Report.
+- **`FX_DOCS=not-adopted`** → use the repo's own tracker, in this order: the `AGENTS.md` `task-tracking:` value (§ External Task Tracking), a `NATIVE_TRACKING` file, then open GitHub issues (`gh repo view --json hasIssuesEnabled`). Edit a tracker file only in its own format — checkbox, heading or table, whatever it already uses.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+  duvet= type=implication
+  duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+  -->
+  Any tracker path you write or create passes adoption.md § Who gates on what's inside-the-repository rule first.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+  duvet= type=implication
+  duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+  -->
+  Never create `docs/`, `docs/tasks.md` or `docs/changes/`. Report once per run with the docs-layer block from adoption.md § Report.
 
 ## Task Source Priority
 

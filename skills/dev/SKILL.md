@@ -341,6 +341,24 @@ Planning is not a separate step. Step 2's implementation outline — or, when on
 
 **MANDATORY: Launch a sub-agent that loads `dev` in its Implementer role.**
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+duvet= type=implication
+duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+-->
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+duvet= type=implication
+duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+-->
+
 ```
 Agent tool:
   prompt: "Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then:
