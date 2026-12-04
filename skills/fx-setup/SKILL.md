@@ -55,11 +55,11 @@ When it finds anything needing those — a `CLAUDE.md` full of conventions, an o
 ### Step 1: Check Existing Structure (explicit mode)
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" || exit 1
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
 for p in docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
   r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$p") || { echo "$r — skipped"; continue; }
   if [ -e "$p" ]; then echo "$p: exists"; else echo "$p: missing"; fi
-done
+done)
 ```
 
 **A path reported `skipped` is never created or written in Steps 2–5.** `scripts/check-write-target.sh` is the write rule of `references/adoption.md` § Who gates on what as a command: it refuses a path with a symlink at any component from the repository root down, `docs` itself included. `test -f`, `mkdir -p` and a file write all follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository. Name each skipped path in the Step 10 report.
@@ -70,17 +70,19 @@ done
 
 **If partially exists**, only create what's missing in Steps 2-5 — a path Step 1 reported `missing`, never one it reported `skipped`. Never overwrite existing files.
 
+**Every path Steps 2–9 create or write is relative to the repository root, and is written there.** A shell write runs in the same command as its check, from the root, the way Step 2 does; a file-tool write names `<root>/<path>`, the root joined to the exact path checked (`references/adoption.md` § Who gates on what). A cwd-relative write from a subdirectory lands beside a path the check never looked at.
+
 ### Step 2: Create Directory Structure
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" || exit 1
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
 for d in docs/specs docs/changes; do
   r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$d") || { echo "$r — skipped"; continue; }
   mkdir -p "$d"
-done
+done)
 ```
 
-The check runs again here, in the same command as the `mkdir`, so the guard is the command itself rather than a reading of Step 1's output.
+The check runs again here, in the same command as the `mkdir` and from the root, so the guard is the command itself rather than a reading of Step 1's output, and the `mkdir` acts on the very path the check resolved. A failed root lookup refuses: zsh treats `cd ""` as success, so without `[ -n "$root" ]` the `mkdir` would run in the working directory.
 
 ### Step 3: Create `docs/tasks.md`
 
@@ -157,6 +159,9 @@ Only if Step 1 reported it `missing`. **Use these exact column names — table s
 **fx-setup creates defaults. It never moves, merges, overwrites, or deletes anything.** The user asked for the layout, not a migration, so it must never make a change a user would want to review first. In check mode this step's bash block is the only thing that runs besides the adoption check — it only reads. Migration is `fx-upgrade`'s job.
 
 ```bash
+# Every test runs from the root: the steps these flags gate write root paths.
+root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || { echo "not inside a git repository; nothing detected" >&2; exit 2; }
+
 # -e follows symlinks, so a DANGLING link reads as absent. Always pair it with -L.
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
 # A plain file is safe to inspect or append to; a symlink is not (writing goes to its target).
@@ -251,7 +256,8 @@ Search `AGENTS.md` for the exact string `Each task lives in exactly one place` �
 - **If the marker is found** → the current block is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
 
   ```bash
-  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md
+  (root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+    grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md)
   ```
 
   Any hit means the file carries both the current rule and a conflicting older one — the last alternative is the MUST-load trigger earlier versions of this step seeded. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
@@ -326,9 +332,10 @@ That single line is the whole file. Claude Code expands the import at load time,
 If Step 5.5 found one, do not touch it and do not create `REVIEW.md` from it — report and defer to `/fx-upgrade`, which folds its rules into `REVIEW.md`.
 
 ```bash
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
 if [ -L REVIEW.md ]; then echo "REVIEW.md: symlink — skipped (fx-upgrade migrates it)"
 elif [ -f REVIEW.md ]; then echo "REVIEW.md exists"
-else echo "REVIEW.md missing — will create"; fi
+else echo "REVIEW.md missing — will create"; fi)
 ```
 
 #### 8.2 Check for CURRENT language

@@ -72,9 +72,10 @@ canonicalize() {
     || readlink -f "$1" 2>/dev/null \
     || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null
 }
-# No fallback root: "in-repo" below is a claim about the root git reports.
+# No fallback root, and every test below runs from it: "in-repo" is a claim about
+# the root git reports, and the writes these results decide act on root paths.
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
-[ -n "$repo_root" ] || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
+[ -n "$repo_root" ] && cd "$repo_root" || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
 
 # is_plain <path> -> true only for a regular file that is NOT a symlink
 is_plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
@@ -197,11 +198,25 @@ If the user cancels, stop immediately and change nothing.
 
 Work migration by migration. **Check every path before creating, writing, moving,
 or deleting it** — in this step and in Step 5 — with the write rule of `fx-setup`
-→ `references/adoption.md` § Who gates on what:
+→ `references/adoption.md` § Who gates on what, and act on it in the same
+command, from the repository root:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path> &&
+  <act on <path>>)
 ```
+
+**Every `<path>` below is relative to the repository root, and every check runs
+in one subshell with its act.** The script resolves paths from the root, but a
+bare `mv`, `rm` or redirect resolves them from the working directory: run from a
+subdirectory, `sub/.github` can be a link while the root's `.github` passes, and
+the act then deletes or writes outside the repository. Entering the root first
+makes the checked path and the path acted on the same string relative to the
+same directory. A failed root lookup refuses — zsh treats `cd ""` as success, so
+`[ -n "$root" ]` is what keeps the act out of the working directory. A write made
+with a file tool rather than the shell names `<root>/<path>`, the root joined to
+the exact path checked.
 
 A refused path is not touched; name it in the Step 7 report. Every change is one
 of two shapes, and each is checked its own way. The script refuses any path that
@@ -212,31 +227,35 @@ and fall back to plain `mv` — the file may be untracked, and `git mv` aborts o
 untracked paths. The move runs only when both paths pass:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <src> <dst> &&
-  { git mv <src> <dst> 2>/dev/null || mv <src> <dst>; }
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <src> <dst> &&
+  { git mv <src> <dst> 2>/dev/null || mv <src> <dst>; })
 ```
 
 **(b) Deleting or replacing a link Step 2 classified.** Check the link's parent
-directory — `.` for a root file, which always passes — and remove the link
-itself, without following it:
+directory — `.` for a root file — confirm the path is still a link, and remove
+the link itself, without following it:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <parent-dir> &&
-  rm -- <link>
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <parent-dir> &&
+  [ -L <link> ] && rm -- <link>)
 ```
 
 The parent must pass because a link reached through a linked directory is
 outside the repository: a symlinked `.github` makes `rm
 .github/copilot-instructions.md` delete a file wherever `.github` points. `rm`
-on the link itself removes the link, never its target.
+on the link itself removes the link, never its target. The `[ -L ]` keeps the
+command from deleting a regular file that has replaced the link since Step 1.
 
 A replacement is then created as a new regular file, only after the path passes
 the check on its own — the link is gone, so the path now passes only if nothing
 on it is a link:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <link> &&
-  <write the new regular file at <link>>
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <link> &&
+  <write the new regular file at <link>>)
 ```
 
 Where Step 2 planned the target's content for it, read that content from the
@@ -262,9 +281,11 @@ each is absent by its own marker — for the task-tracking block, fx-setup 6.2's
 `Each task lives in exactly one place`, never a bare `/project-management`
 mention, which an unrelated line elsewhere in `AGENTS.md` can satisfy.
 
-A path Step 4 (b) cleared of a link is absent here like any other: check it with
-`check-write-target.sh`, then write a regular file. Never write to a path that
-is still a link — the write lands in its target.
+A path Step 4 (b) cleared of a link is absent here like any other. Every seed
+is written the way Step 4 writes: checked with `check-write-target.sh` and
+written in the same command, from the repository root — or, with a file tool, at
+`<root>/<path>` after that check. Never write to a path that is still a link —
+the write lands in its target.
 
 **Do NOT invoke `fx-setup` here.** It also scaffolds `docs/specs`,
 `docs/changes`, `tasks.md`, and the index files. This skill migrates instruction

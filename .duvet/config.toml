@@ -4,7 +4,7 @@
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+#     (root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 #
 # The loop lists this config file and duvet's default output paths, which this
 # config uses. If you change a [report.*] path below, add it and its parent

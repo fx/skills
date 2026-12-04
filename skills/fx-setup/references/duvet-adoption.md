@@ -554,7 +554,7 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+#     (root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 #
 # The loop lists this config file and duvet's default output paths, which this
 # config uses. If you change a [report.*] path below, add it and its parent
@@ -639,7 +639,7 @@ reports and `.duvet/requirements/` — then verify, in the same command so nothi
 can replace a freshly written file in between:
 
 ```bash
-(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report && duvet report --ci)   # must exit 0
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report && duvet report --ci)   # must exit 0
 ```
 
 Substitute step 2's form for each `duvet` word, as § What duvet writes says.
@@ -885,7 +885,7 @@ the repository, and leave the config edit to the user. Otherwise, the command
 is:
 
 ```bash
-(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 ```
 
 **Run it only with the duvet version CI pins** — step 2's version check, with
@@ -896,7 +896,10 @@ red CI job on a PR that changed nothing duvet reads.
 It needs no skill installed, and runs unchanged under bash and zsh: no glob, no
 `=word`, no unquoted expansion. The whole command runs in a subshell, so a
 refusal's `exit 1` stops it without closing an interactive shell, and the
-caller's working directory is left unchanged. Where `duvet` is not on `PATH`,
+caller's working directory is left unchanged. A failed root lookup stops it
+too: outside a repository `git rev-parse` prints nothing, and zsh treats `cd ""`
+as success, so without `[ -n "$root" ]` the command would remove and write
+`.duvet/` under the working directory. Where `duvet` is not on `PATH`,
 replace each `duvet` word with the form step 2 recorded — as text, never
 through an unquoted variable, which zsh does not word-split.
 
