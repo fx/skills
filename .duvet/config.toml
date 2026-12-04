@@ -8,6 +8,8 @@
 #
 # The loop lists duvet's default output paths, which this config uses. If you
 # change a [report.*] path below, add it and its parent directories to the loop.
+# It must stay relative and inside the repository, with no `..` segment: any
+# other path is refused, not guarded.
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
