@@ -68,3 +68,66 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
 
   SECTION: [REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged](#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged)
     TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+
+SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
+  SECTION: [REQ-019: No New Pull Request Comments or Reviews](#req-019-no-new-pull-request-comments-or-reviews)
+    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+
+  SECTION: [REQ-020: An Issue Without a Tracker Needs the User's Confirmation](#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation)
+    TEXT[!MUST,implication]: Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+
+  SECTION: [REQ-021: An Upstream Contribution Confirms Its Target and Any Fork](#req-021-an-upstream-contribution-confirms-its-target-and-any-fork)
+    TEXT[!MUST,implication]: `upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+
+  SECTION: [REQ-022: Nothing Identifying a Private Consumer Reaches a Public Upstream](#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream)
+    TEXT[!MUST,implication]: When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+
+  SECTION: [REQ-023: An Upstream Contribution Stops at the Upstream Pull Request](#req-023-an-upstream-contribution-stops-at-the-upstream-pull-request)
+    TEXT[!MUST,implication]: `upstream-contrib` MUST stop once it has reported the upstream pull request ready, and MUST NOT update the consumer's dependency to the upstream change until the user confirms that pull request merged.
+
+  SECTION: [REQ-024: No Interactive Authentication](#req-024-no-interactive-authentication)
+    TEXT[!MUST,implication]: While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
+
+SPECIFICATION: [Review Protocol](docs/specs/review-protocol/index.md)
+  SECTION: [REQ-015: The Scope Brief Never Excuses a Defect in the Change](#req-015-the-scope-brief-never-excuses-a-defect-in-the-change)
+    TEXT[!MUST,implication]: Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.
+
+  SECTION: [REQ-016: A Written-Rule Violation Blocks Whatever Its Size](#req-016-a-written-rule-violation-blocks-whatever-its-size)
+    TEXT[!MUST,implication]: A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+
+  SECTION: [REQ-017: Findings Are Judged by Scope, Then Contract, Then Materiality](#req-017-findings-are-judged-by-scope-then-contract-then-materiality)
+    TEXT[!MUST,implication]: A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
+
+  SECTION: [REQ-018: A Blocking Finding Is Discharged Only by Changing the Artifact](#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact)
+    TEXT[!MUST,implication]: A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+
+SPECIFICATION: [Workspace Safety](docs/specs/workspace-safety/index.md)
+  SECTION: [REQ-025: The fx Layout Is Adopted Only on the User's Request](#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request)
+    TEXT[!MUST,implication]: A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+
+  SECTION: [REQ-026: fx-setup Never Destroys Anything](#req-026-fx-setup-never-destroys-anything)
+    TEXT[!MUST,implication]: `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+
+  SECTION: [REQ-027: fx-upgrade Changes Nothing Before the User Approves](#req-027-fx-upgrade-changes-nothing-before-the-user-approves)
+    TEXT[!MUST,implication]: `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
+
+  SECTION: [REQ-028: Docs and Instruction Writes Stay Inside the Repository](#req-028-docs-and-instruction-writes-stay-inside-the-repository)
+    TEXT[!MUST,implication]: An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+
+  SECTION: [REQ-029: Instructions From Outside the Repository Stay Out of It](#req-029-instructions-from-outside-the-repository-stay-out-of-it)
+    TEXT[!MUST,implication]: `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
+
+  SECTION: [REQ-030: Setup and Upgrade Never Read Through a Symlink](#req-030-setup-and-upgrade-never-read-through-a-symlink)
+    TEXT[!MUST,implication]: `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
+
+  SECTION: [REQ-031: Instruction and Catalog Changes Are Left Uncommitted](#req-031-instruction-and-catalog-changes-are-left-uncommitted)
+    TEXT[!MUST,implication]: `fx-upgrade` and `learn` MUST leave the changes they make uncommitted, in the working tree, for the user to review.
+
+  SECTION: [REQ-032: Processes Are Stopped by PID or Owner, Never by Pattern](#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern)
+    TEXT[!MUST,implication]: An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
+
+  SECTION: [REQ-033: verify-web-change Undoes Only What Its Run Created](#req-033-verify-web-change-undoes-only-what-its-run-created)
+    TEXT[!MUST,implication]: `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
+
+  SECTION: [REQ-034: Skipped and Failed Writes Are Reported, Never Called Done](#req-034-skipped-and-failed-writes-are-reported-never-called-done)
+    TEXT[!MUST,implication]: An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.

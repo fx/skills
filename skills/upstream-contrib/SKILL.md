@@ -63,6 +63,12 @@ UPSTREAM_SLUG=<owner/repo>
 UPSTREAM_PKG=<package name as the consumer imports it>
 ```
 
+<!--
+duvet= docs/specs/outward-actions/index.md#req-021-an-upstream-contribution-confirms-its-target-and-any-fork
+duvet= type=implication
+duvet# `upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+-->
+
 **Confirm both with the user before cloning.** Guessing the wrong upstream sends someone else's project a PR built on assumptions.
 
 ### 0.3 Visibility
@@ -93,13 +99,30 @@ Record `CONSUMER_PM` and the consumer's own build/test commands (from its manife
 **Applies whenever the upstream is public and the consumer is not** (`UPSTREAM_PUBLIC && CONSUMER_PRIVATE` from 0.3). Skip it only when both are public — and when in doubt, apply it: over-generalizing a PR description costs nothing, and a leak cannot be un-published.
 
 - **NEVER** name the consumer project, its org, its repo, its URL, or its authors in any upstream commit message, PR title, PR body, code comment, test name, story, fixture, or doc
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream
+  duvet= type=implication
+  duvet# When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+  -->
 - **NEVER** write motivation as "needed by X" or "for use in Y app"
 - **ALWAYS** describe the change on its own terms: "Add status variants to Badge", not "Add Badge variants for the internal dashboard"
 - **ALWAYS** justify it generically: "Status variants let consumers indicate workflow state", not "Required for our workspace status display"
 
+<!--
+duvet= docs/specs/outward-actions/index.md#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream
+duvet= type=implication
+duvet# When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+-->
+
 This covers every upstream artifact, not just the PR body. Write as though the consumer project does not exist.
 
 **Also: no `#<number>` in the upstream PR title** unless that number is a real PR or issue **on the upstream repo**. A consumer-repo issue number silently links to an unrelated upstream issue. No wave, phase, step, or change-doc numbers in the title either — see the `github` skill's "`#<number>` PR-Title Rule".
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream
+duvet= type=implication
+duvet# When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+-->
 
 **Values, not just words.** Do not carry consumer-specific constants upstream: brand colors, internal hostnames, tenant IDs, feature-flag names, copy strings. Upstream gets a neutral default; the consumer overrides it locally. A hex code is as identifying as a sentence.
 
@@ -139,6 +162,12 @@ gh repo view "$UPSTREAM_SLUG" --json hasIssuesEnabled,isArchived,licenseInfo
 Read `CONTRIBUTING.md` if present and follow it — it outranks this skill on branch naming, commit format, DCO/CLA sign-off, changelog entries, and whether an issue must be filed first.
 
 **Stop and ask the user if:** the repo is archived, the license does not permit the contribution, a CLA is required, or `CONTRIBUTING.md` requires discussion before a PR. Submitting into a project that does not accept drive-by PRs wastes a maintainer's time.
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-021-an-upstream-contribution-confirms-its-target-and-any-fork
+duvet= type=implication
+duvet# `upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+-->
 
 **If you lack push access, ask the user before forking.** A fork creates a repository on their account — an outward action like the upstream PR, and one that outlives this run. On their yes, fork — `gh repo fork "$UPSTREAM_SLUG" --clone=false --remote=false` — and branch from the fork. Most upstreams are contributed to this way.
 
@@ -285,11 +314,23 @@ Changes:
 ⚠️ Do not merge the consumer PR until this one merges and a version is released.
 ```
 
+<!--
+duvet= docs/specs/outward-actions/index.md#req-023-an-upstream-contribution-stops-at-the-upstream-pull-request
+duvet= type=implication
+duvet# `upstream-contrib` MUST stop once it has reported the upstream pull request ready, and MUST NOT update the consumer's dependency to the upstream change until the user confirms that pull request merged.
+-->
+
 **Stop here.** Phase 5 needs a merge that has not happened yet, and it is not yours to wait on silently.
 
 ---
 
 ## Phase 5: Post-Merge — Move the Consumer to the Released Version
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-023-an-upstream-contribution-stops-at-the-upstream-pull-request
+duvet= type=implication
+duvet# `upstream-contrib` MUST stop once it has reported the upstream pull request ready, and MUST NOT update the consumer's dependency to the upstream change until the user confirms that pull request merged.
+-->
 
 **Runs only after the user confirms the upstream PR merged.** Do not poll for it and do not proceed on your own.
 

@@ -13,6 +13,12 @@ This skill scaffolds the `docs/` folder structure required for spec-driven devel
 
 ## Invocation mode — decide before anything else
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
 **fx-setup writes only when the user explicitly asks for it.** Settle the mode first:
 
 - **Explicit mode** — the user's own message in this conversation asks for it (`/fx-setup`, "run fx-setup", "set up the fx docs layout"), or the user picked the "run `/fx-setup` now" option another skill offered. Run Steps 1–10 below, including the duvet offer.
@@ -31,6 +37,12 @@ This narrows the catalog's explicit-use rule for this one skill: a workflow may 
 **In explicit mode it still runs in repos whose owners asked for the layout, not for their existing files to be rearranged.** It must never make a change the user would want to review first.
 
 In explicit mode:
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
+duvet= type=implication
+duvet# `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+-->
 
 | fx-setup MAY | fx-setup MUST NOT |
 |---|---|
@@ -62,7 +74,18 @@ for p in docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
 done)
 ```
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+duvet= type=implication
+duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+-->
+
 **A path reported `skipped` is never created or written in Steps 2–5.** `scripts/check-write-target.sh` is the write rule of `references/adoption.md` § Who gates on what as a command: it refuses a path with a symlink at any component from the repository root down, `docs` itself included. `test -f`, `mkdir -p` and a file write all follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository. Name each skipped path in the Step 10 report.
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+duvet= type=implication
+duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+-->
 
 **If all docs/ files exist**, skip to Step 5.5 (instruction files). Do not overwrite existing docs/ files.
 
@@ -156,6 +179,12 @@ Only if Step 1 reported it `missing`. **Use these exact column names — table s
 
 ### Step 5.5: Legacy-Layout Detection (DETECT ONLY — never migrate)
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
+duvet= type=implication
+duvet# `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+-->
+
 **fx-setup creates defaults. It never moves, merges, overwrites, or deletes anything.** The user asked for the layout, not a migration, so it must never make a change a user would want to review first. In check mode this step's bash block is the only thing that runs besides the adoption check — it only reads. Migration is `fx-upgrade`'s job.
 
 ```bash
@@ -218,6 +247,12 @@ Each flag gates the steps that would **write** the affected file:
 | `legacy_rabbit` | **Step 9** | Writing through a symlink edits its target, possibly outside the repo; and an explicit `enabled: false` is not fx-setup's to reverse |
 
 Steps not listed still run — a legacy `CLAUDE.md` does not stop `docs/` from being scaffolded.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-030-setup-and-upgrade-never-read-through-a-symlink
+duvet= type=implication
+duvet# `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
+-->
 
 **Never inspect or write a path that is a symlink.** `grep`, `>>`, and `cat >` all follow links, so a `CLAUDE.md -> ~/.claude/CLAUDE.md` would be read or written despite the create-only contract. That is why every content check above is guarded by `is_plain`.
 
@@ -468,7 +503,13 @@ If everything in `docs/` and the instruction files was already current **and Ste
 
 **That short-circuit is forbidden whenever Step 9.5 adopted duvet.** An already-current repo is a common case — a re-run on a set-up repo usually needs no changes — which is exactly when "no changes needed" would print verbatim over an adoption that just created `.duvet/config.toml`, `.duvet/snapshot.txt`, a `.gitignore` edit, a mise edit, and a CI workflow. Five new files reported as zero changes is the worst possible report: the user has no idea there is anything to review. Check what Step 9.5 did before choosing which report to emit.
 
-If Step 5.5 found a legacy layout, always end the report with the specific findings and `Run /fx-upgrade to migrate.` Never report success over a skipped file.
+If Step 5.5 found a legacy layout, always end the report with the specific findings and `Run /fx-upgrade to migrate.`
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+duvet= type=implication
+duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+-->
+Never report success over a skipped file.
 
 ## Rules
 

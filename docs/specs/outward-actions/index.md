@@ -1,0 +1,173 @@
+# Outward Actions
+
+## Overview
+
+Some of what an agent does under these skills leaves the user's workspace: a comment on a pull request, an issue on a tracker, a fork or a pull request on someone else's project, text published to a public repository, a login. Once taken, those actions are visible to other people and often cannot be withdrawn. This spec states which of them an agent takes on its own, which wait for the user's confirmation, and which it never takes.
+
+Several outward actions are owned elsewhere. Merging is [Agent Authority](../fx-dev-authority/index.md) (who decides) and [Merge Gates](../merge-gates/index.md) (when). A release pull request is never an agent's to merge ([Agent Authority](../fx-dev-authority/index.md), REQ-002). A person's review thread is never replied to or resolved ([Merge Gates](../merge-gates/index.md), REQ-008). An implementer delegate never opens or edits a pull request ([Agent Authority](../fx-dev-authority/index.md), REQ-004).
+
+## Background
+
+An outward action is cheap for the agent and expensive for everyone else. A comment notifies people the user may not have chosen to involve, an issue lands in a backlog other people triage, a fork outlives the run that made it, and a detail published to a public repository cannot be un-published. The skills draw a similar line each time: where an outward action is not the requested work itself, the agent reports to the user and lets them decide.
+
+The filter for what belongs here is the one in [Agent Authority § Why Procedure Is Absent](../fx-dev-authority/index.md#why-procedure-is-absent): only properties that must survive any rewrite of the workflows. Which `gh` command, GraphQL mutation, or phase carries an action is procedure.
+
+Scope boundaries:
+
+- **In scope:** pull request comments and reviews, opening issues, the outward steps of an upstream contribution — confirming the target, forking, what reaches a public upstream, and where the run stops — and authentication.
+- **Out of scope, deliberately:** merging and its gates; release pull requests; a person's review thread; pushing a branch and opening the run's own pull request, which the `dev` lifecycle owns; pull request title and body conventions; requesting or re-requesting an automated review; which reviewers a repository configures.
+
+## Requirements
+
+### REQ-019: No New Pull Request Comments or Reviews
+
+A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly one kind of comment: a reply on a thread an automated reviewer already opened, recording how its finding was disposed of. Everything else the run has to say goes to the user or its coordinator.
+
+An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+
+#### Scenario: A review round is settled
+
+- **GIVEN** a run that has settled a round of automated review findings
+- **WHEN** it reports the outcome
+- **THEN** it reports to the user or its coordinator, and posts no pull request comment or review summarising the round
+
+#### Scenario: An automated finding is deferred
+
+- **GIVEN** an open thread from an automated reviewer whose finding the approved scope excludes
+- **WHEN** the thread is settled
+- **THEN** the agent replies on that thread with the deferral and resolves it, and adds no comment anywhere else on the pull request
+
+### REQ-020: An Issue Without a Tracker Needs the User's Confirmation
+
+Opening an issue writes to a shared system other people read and triage. Where the project has no tracker for the work, an issue is not the obvious home for it, only one option among several, and choosing it is the user's call.
+
+Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+
+#### Scenario: A spec's plan has nowhere to go
+
+- **GIVEN** `spec-writer` in a repository that has not adopted the fx docs layout and whose own convention has no place for an implementation plan
+- **WHEN** the spec's gap analysis produces a task breakdown
+- **THEN** the breakdown goes into the run's report, and an issue is opened only if the user confirms it
+
+#### Scenario: Work needs a durable record and no tracker exists
+
+- **GIVEN** `project-management` in a repository with no tracker of any kind
+- **WHEN** the request needs the work recorded durably
+- **THEN** the agent asks the user, and opens an issue only after the user confirms its text
+
+### REQ-021: An Upstream Contribution Confirms Its Target and Any Fork
+
+`upstream-contrib` resolves the upstream it contributes to from the consumer's manifest and the package registry, and a wrong resolution sends someone else's project a pull request built on assumptions. Forking creates a repository on the user's account that outlives the run. Both are outward actions on the user's behalf, so both wait for the user.
+
+`upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+
+#### Scenario: The upstream is resolved from the registry
+
+- **GIVEN** an `upstream-contrib` run that resolved the upstream repository from the package registry
+- **WHEN** it is about to clone it
+- **THEN** it asks the user to confirm the repository and the package, and clones nothing until they do
+
+#### Scenario: No push access to the upstream
+
+- **GIVEN** an `upstream-contrib` run without push access to the upstream
+- **WHEN** it needs a branch to contribute from
+- **THEN** it asks the user before forking, and creates no fork without their yes
+
+### REQ-022: Nothing Identifying a Private Consumer Reaches a Public Upstream
+
+Every upstream artifact — a commit message, the pull request title and body, a code comment, a test name, a fixture, documentation — is published once the pull request is open. A consumer-specific value is as identifying as its name: a brand colour, an internal hostname, or a tenant ID tells a reader whose product the change came from. A leak cannot be un-published, so the rule applies whenever there is doubt.
+
+When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+
+#### Scenario: The motivation for a change
+
+- **GIVEN** a private consumer contributing to a public upstream
+- **WHEN** the upstream pull request body and commit messages are written
+- **THEN** they describe the change on its own terms, never as needed by the consumer, and name nothing that identifies it
+
+#### Scenario: A consumer-specific constant
+
+- **GIVEN** a change that needs a configuration value the consumer sets to its own brand colour
+- **WHEN** the change is implemented upstream
+- **THEN** the upstream gets a neutral default, and the consumer's value stays in the consumer as a local override
+
+### REQ-023: An Upstream Contribution Stops at the Upstream Pull Request
+
+What happens after the upstream pull request is ready — its review, its merge, the release that publishes it — belongs to the upstream's maintainers and the user. A run that waited on those, or bumped the consumer onto a change that has not merged, would act on someone else's schedule and leave the consumer depending on unreleased code.
+
+`upstream-contrib` MUST stop once it has reported the upstream pull request ready, and MUST NOT update the consumer's dependency to the upstream change until the user confirms that pull request merged.
+
+#### Scenario: The upstream pull request is ready
+
+- **GIVEN** an `upstream-contrib` run whose upstream pull request has been opened and reported ready
+- **WHEN** the run would otherwise continue
+- **THEN** it stops, and neither polls the upstream pull request nor waits on it
+
+#### Scenario: The user reports the upstream merged
+
+- **GIVEN** an `upstream-contrib` run stopped at its upstream pull request
+- **WHEN** the user confirms that pull request merged
+- **THEN** the run resumes toward updating the consumer's dependency, and not before
+
+### REQ-024: No Interactive Authentication
+
+A login is an outward action on the user's own identity: it grants credentials, often through a browser, to a session the user may not be watching. A workspace that is not authenticated is a fact for the user to act on, not an obstacle for the agent to clear.
+
+While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
+
+#### Scenario: GitHub is not authenticated
+
+- **GIVEN** a `dev` run whose GitHub CLI reports no authenticated account
+- **WHEN** the run starts
+- **THEN** it stops and tells the user to authenticate, and runs no login itself
+
+#### Scenario: The local reviewer is not authenticated
+
+- **GIVEN** a `dev` run whose local reviewer CLI is installed but not authenticated
+- **WHEN** the pre-PR review would run
+- **THEN** the unavailability is reported, and no login command is run to clear it
+
+## Design
+
+### Replies and Re-Requests
+
+REQ-019 is stated by `github` and `fx-review`. `dev` loads `github` for its pull request operations and `fx-review` for each review, and `resolve-pr-feedback` loads `fx-review` first, so the rule binds those workflows through them.
+
+REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply ([Merge Gates](../merge-gates/index.md), REQ-008).
+
+### The Upstream Contribution as One Outward Path
+
+`upstream-contrib` is the one skill whose whole job is outward: it clones another project, may fork it, opens a pull request there, and later moves the consumer onto the result. REQ-021 through REQ-023 bound each step that touches the upstream or the user's account. The upstream pull request itself goes through the `dev` lifecycle and its gates, and a release pull request it needs is never merged by the run ([Agent Authority](../fx-dev-authority/index.md), REQ-002).
+
+### Enforcement and Procedure
+
+Like the authority boundaries, these rules are instructions in prompt documents and are not enforced mechanically; see [Agent Authority § Enforcement](../fx-dev-authority/index.md#enforcement).
+
+## Constraints
+
+- These requirements bind an agent working under the catalog's skills. They do not describe what a user does by hand.
+
+## Open Questions
+
+- **Should an issue in a configured tracker need confirmation too?** `project-management` creates issues in an external tracker the project's `AGENTS.md` configures, with no confirmation step, and in a repository that has not adopted the fx docs layout it falls back to the repository's open GitHub issues as its tracker without saying whether adding work there opens an issue unconfirmed. REQ-020 covers only the case with no tracker at all. Current default: a configured tracker is written to without confirmation.
+- **How does `upstream-contrib` note the prerelease pin on the consumer pull request?** After the upstream merges, it notes on the consumer pull request that a prerelease pin should move to the stable release, without saying whether the note goes in the pull request body or in a comment. A comment would conflict with REQ-019. Current default: unspecified.
+- **When does the consumer-confidentiality rule apply to a private upstream?** `upstream-contrib` says the rule applies whenever the upstream is public and the consumer is not, and also that it is skipped only when both are public. The two disagree for a private upstream. REQ-022 states only the case both readings share, plus the in-doubt case. Current default: unspecified for a private upstream.
+- **Should `github` and `upstream-contrib` state the authentication rule?** Both check `gh auth status` as a prerequisite, and neither says what to do when it fails or forbids a login; REQ-024 is stated only for the `dev` lifecycle and `fx-review`. Current default: a standalone `github` or `upstream-contrib` run is outside REQ-024's coverage.
+
+## References
+
+- [Agent Authority](../fx-dev-authority/index.md) — merge authority, release pull requests, and what an implementer delegate may do
+- [Merge Gates](../merge-gates/index.md) — a person's review thread
+- [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) — requirement level keywords
+- `skills/github/SKILL.md` — the pull request comments prohibition
+- `skills/fx-review/SKILL.md` — the shared rules on comments and authentication
+- `skills/dev/SKILL.md` — the authentication check and the local reviewer
+- `skills/spec-writer/SKILL.md` and `skills/project-management/SKILL.md` — opening issues
+- `skills/upstream-contrib/SKILL.md` — the upstream contribution workflow
+- `AGENTS.md` — repository conventions for this skill catalog
+
+## Changelog
+
+| Date | Change | Document |
+|------|--------|----------|
+| 2026-12-04 | Spec created from the skills as they stand: REQ-019 through REQ-024 — no new pull request comments or reviews, confirmation before an issue where no tracker exists, `upstream-contrib`'s confirmed target and fork, consumer confidentiality, its stop at the upstream pull request, and no interactive authentication | — |

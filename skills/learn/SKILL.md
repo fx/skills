@@ -144,6 +144,12 @@ cd <repo-root> && grep -rn '<any-renamed-skill>' skills/ docs/
 
 ### Step 6: Leave for Manual Review
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-031-instruction-and-catalog-changes-are-left-uncommitted
+duvet= type=implication
+duvet# `fx-upgrade` and `learn` MUST leave the changes they make uncommitted, in the working tree, for the user to review.
+-->
+
 **CRITICAL:** Do NOT commit the changes. Inform the user:
 
 > Changes have been made to the following files:

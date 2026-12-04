@@ -15,9 +15,27 @@ Shell mistakes agents have actually made, most damaging first — each is the ru
 
 ## Stop a process by PID or through what owns it, never by pattern
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern
+duvet= type=implication
+duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
+-->
+
 **Never stop a process with `pkill -f`, `killall`, `kill $(pgrep -f …)` or `ps | grep … | xargs kill`.** The pattern matches your own shell, which dies with the target. Observed 26 times in 15 sessions: `pkill -f "<cli> package start"; yarn build | tail -6` killed its own shell and the build never ran. Filtering the matches in a loop does not help — the loop's own command line passes its filter.
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern
+duvet= type=implication
+duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
+-->
+
 Stop it **through its owner** (`docker compose down`, `docker stop <container>`, the host's own stop for a task it backgrounded), or **by the PID you kept** at launch.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern
+duvet= type=implication
+duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
+-->
 
 **The one exception — a one-time stop of something you did not start, with no owner and no PID:** list with the bracket trick, `pgrep -af '[s]erver --port 4000'`, check the PIDs, then `kill` those PIDs. `[s]erver` does not match its own command line, but it stops working the moment the unbracketed string appears anywhere else in the same command, and it is **never a wait condition**.
 

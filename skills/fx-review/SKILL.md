@@ -148,6 +148,12 @@ each kind of reviewer).
 - **Invoked without one** — reconstruct it from the conversation and the PR
   description before reviewing, **and say in your report that you did**.
 
+<!--
+duvet= docs/specs/review-protocol/index.md#req-015-the-scope-brief-never-excuses-a-defect-in-the-change
+duvet= type=implication
+duvet# Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.
+-->
+
 **The brief never suppresses a real finding.** It excludes work deliberately not
 done; it does not excuse defects in the work that *was* done. Security, privacy,
 data-loss and correctness problems inside the change are always in scope, whatever
@@ -155,6 +161,12 @@ the brief says. An excluded finding re-enters scope only on the two conditions i
 § Three filters, filter 1 — and being merely correct is not one of them.
 
 ## Step 2: Triage in the contract's order
+
+<!--
+duvet= docs/specs/review-protocol/index.md#req-017-findings-are-judged-by-scope-then-contract-then-materiality
+duvet= type=implication
+duvet# A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
+-->
 
 **Scope, then contract, then materiality** — the three filters, in that order
 (`[SKILLS_DIR]/dev/references/scope-contract.md` § Three filters). Applying them
@@ -168,7 +180,18 @@ out of order produces the wrong verdict:
    being a rule**. It never reaches the bar, so "it changes no behaviour" cannot
    demote it. The full definition is § Three filters, filter 2; do not read this
    summary as narrower than it.
+   <!--
+   duvet= docs/specs/review-protocol/index.md#req-016-a-written-rule-violation-blocks-whatever-its-size
+   duvet= type=implication
+   duvet# A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+   -->
 3. **Materiality** — everything left is ranked by the bar.
+
+<!--
+duvet= docs/specs/review-protocol/index.md#req-016-a-written-rule-violation-blocks-whatever-its-size
+duvet= type=implication
+duvet# A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+-->
 
 A reviewer's own severity labels — CodeRabbit's `🧹 Nitpick` / `🔵 Trivial`,
 Copilot's `[nitpick]` prefix, a `P2` — are an **input** to that judgment, never a
@@ -241,6 +264,12 @@ as ONE finding naming the class and list every other site — § Reporting a cla
 
 ## Step 5: Act on the disposition
 
+<!--
+duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
+duvet= type=implication
+duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+-->
+
 | Disposition | Action |
 |---|---|
 | **blocking** | Fix it, swept as a class, and push (or commit, for a local review). A contract blocker is never discharged by a reply explaining it — the artifact has to change. |
@@ -298,11 +327,26 @@ review.**
   the `.github` directory as well as the file (`fx-setup` →
   `references/adoption.md` § Who gates on what). Treat a failing target as case 3
   and name the symlink in the report.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+  duvet= type=implication
+  duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+  -->
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+  duvet= type=implication
+  duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+  -->
 - **Never create `REVIEW.md` or `.github/copilot-instructions.md`, and never run
   `fx-setup` or `fx-upgrade` from a review** — they scaffold `docs/`, `AGENTS.md`
   and `.coderabbit.yaml`, and burying one review rule in a large unrelated diff is
   not an acceptable change. Where `REVIEW.md` exists,
   `.github/copilot-instructions.md` is obsolete: never edit it there either.
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+  duvet= type=implication
+  duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+  -->
 - **Keep `REVIEW.md`'s top section under 4000 characters.** Copilot reads roughly
   the first 4000 when reviewing, and every reviewer takes the file verbatim, where
   length dilutes the rules that matter. Put the most important rules in a
@@ -541,9 +585,19 @@ restates Steps 1–8.
   or PR-level comment, and any interaction with a human reviewer's threads. The
   only permitted operations are replying to an existing *bot* thread with
   `addPullRequestReviewThreadReply` and resolving it with `resolveReviewThread`.
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
+  duvet= type=implication
+  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+  -->
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
   STOP and report it to the user.
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-024-no-interactive-authentication
+  duvet= type=implication
+  duvet# While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
+  -->
 - **Absence of feedback is not evidence of quality.** A reviewer that has not run,
   a poll that saw nothing, and a timeout are all *unreviewed*, not clean.
   <!--
@@ -553,3 +607,8 @@ restates Steps 1–8.
   -->
 - **Resolution is not the same as a fix.** A thread ends resolved either way; only
   a blocking finding requires the artifact to change.
+  <!--
+  duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
+  duvet= type=implication
+  duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+  -->

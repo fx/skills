@@ -308,6 +308,11 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
 - Blocking thread dispositions arrive `already fixed in <sha>`: verify the fix is
   on the branch and cite it (`[SKILLS_DIR]/dev/references/scope-contract.md`
   § Resolver dispositions).
+  <!--
+  duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
+  duvet= type=implication
+  duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+  -->
 - For ci and codecov, **return** the diagnosed blocking set in the loaded
   reference's hand-off format; the caller folds it into its one batched fix
   (`dev` Step 6.2) and one push.

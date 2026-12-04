@@ -248,6 +248,12 @@ Per RFC 2119, these keywords indicate requirement levels:
 
 #### 0.0 Run the adoption check
 
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
+
 Run the read-only check — **never load `fx-setup` from here**:
 
 ```bash
@@ -260,6 +266,16 @@ Record the output in your working notes for Phases 1–6 and branch per `fx-setu
 - **`FX_DOCS=not-adopted`** → choose the native target for Phases 3–6 now (adoption.md § Following the repo's convention): one `NATIVE_SPECS` directory, picked by document type — a decision goes to an ADR directory, a feature or behaviour to a specs, RFC or design directory — asking with AskUserQuestion when several fit.
   - **The target must be under `docs/`.** For a native directory outside it (`doc/adr/`, `adr/`, `rfcs/`, `design/`), produce the document in the Output report with its intended path and write nothing: § Scope — Documentation Only does not move with the repo's convention.
   - **Every target — adopted or native, chosen or confirmed by the user — must pass adoption.md § Who gates on what's inside-the-repository rule** before Phases 3–6 write it; one that fails is reported, not written.
+    <!--
+    duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
+    duvet= type=implication
+    duvet# An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
+    -->
+    <!--
+    duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+    duvet= type=implication
+    duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+    -->
   - **No `NATIVE_SPECS` entry** → ask with AskUserQuestion: (1) one standalone file at a path under `docs/` the user confirms; (2) return the spec in this run's report only; (3) run `/fx-setup` now. Option 3 is an explicit invocation because the user chose it: load `fx-setup` in explicit mode, then re-run this check and proceed as adopted.
 
 **Why this replaced a prerequisite `fx-setup` load:** fx-setup writes `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` and `.coderabbit.yaml`, and on acceptance `.duvet/`, `.gitignore`, mise and CI files — all outside `docs/`, which this skill must never touch, and all an unasked-for diff in a repo with its own convention.
@@ -483,11 +499,25 @@ If updating to match existing implementation (no change document), use `—` for
 
 ### Phase 5: Propose Change Documents
 
-**Not adopted: skip `docs/changes/` entirely.** Put the plan where the native convention holds plans if it has such a section (an RFC's implementation plan, an ADR's consequences — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule); otherwise put the task breakdown in the Output report. Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
+duvet= type=implication
+duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
+-->
 
-For every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
+**Not adopted: skip `docs/changes/` entirely.** Put the plan where the native convention holds plans if it has such a section (an RFC's implementation plan, an ADR's consequences — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule); otherwise put the task breakdown in the Output report.
+<!--
+duvet= docs/specs/outward-actions/index.md#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation
+duvet= type=implication
+duvet# Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+-->
+Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
+
+**Adopted:** for every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
 
 #### 5.1 Determine Change Numbering
+
+**Adopted only** — 5.1 through 5.4 write under `docs/changes/`. A repo that has not adopted the layout follows the paragraph above instead, and only 5.3.1's testing rules carry over to wherever its plan lands.
 
 ```bash
 ls docs/changes/ 2>/dev/null | sort -n | tail -1
@@ -586,7 +616,7 @@ The rules you write MUST come from the project you're operating in, discovered v
 
 **Not adopted: skip 6.1 and 6.2.** Update the native convention's own index if it keeps one (a `docs/adr/README.md`, say) the way its existing entries are written — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule like any other — and report — do not apply — any registration outside `docs/`, such as a `mkdocs.yml` nav entry, as 6.3 already does for duvet. **Adopted with `FX_DOCS_MISSING` naming an index file:** recreate it from the templates below (adoption.md § Partial adoption).
 
-After creating or modifying specs and changes, update both index files — `docs/index.yml` and `docs/index.md`, each a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule. **Index files MUST strictly follow their templates — no ad-hoc columns, renamed fields, or alternative status values.**
+**Adopted:** after creating or modifying specs and changes, update both index files — `docs/index.yml` and `docs/index.md`, each a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule. **Index files MUST strictly follow their templates — no ad-hoc columns, renamed fields, or alternative status values.**
 
 #### 6.1 Update `docs/index.yml`
 

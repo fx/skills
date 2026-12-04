@@ -53,6 +53,18 @@ format = "markdown"
 source = "docs/specs/merge-gates/index.md"
 format = "markdown"
 
+[[specification]]
+source = "docs/specs/review-protocol/index.md"
+format = "markdown"
+
+[[specification]]
+source = "docs/specs/outward-actions/index.md"
+format = "markdown"
+
+[[specification]]
+source = "docs/specs/workspace-safety/index.md"
+format = "markdown"
+
 # The requirements are `implication` because the skills ARE the
 # implementation. Each requirement is a rule stated in a prompt document and
 # honored by the agent that loads it — there is no hook, CI job, or runtime

@@ -92,7 +92,13 @@ Before launching any services, check if the project needs Docker and ensure the 
 
 #### 3.0 Create the Run's Scratch Directory
 
-Run this even when Step 3.1 finds no compose file. Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — the user's own compose project, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent. A compose project this run starts is named with a random token recorded here (Step 3.3).
+Run this even when Step 3.1 finds no compose file.
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-033-verify-web-change-undoes-only-what-its-run-created
+duvet= type=implication
+duvet# `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
+-->
+Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — the user's own compose project, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent. A compose project this run starts is named with a random token recorded here (Step 3.3).
 
 **What that guarantees, exactly:** a compose project this run starts is its own by construction, because its name is unique to this run. The dev server and the `.env` are judged at the moment of each check; a concurrent process that changes them between two consecutive commands of this run — between the identity comparison and the signal or `rm` — is not guarded against.
 
@@ -706,7 +712,19 @@ Dev Server Logs: [relevant lines from $VERIFY_DIR/dev-server.log]
 
 ### Step 8: Cleanup
 
-Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group). Then undo only what `VERIFY_DIR` records this run started or created — a compose project that already existed, or an `.env` that already existed or has changed by the time it is checked, is not this run's to remove (within the guarantee Step 3.0 states).
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern
+duvet= type=implication
+duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
+-->
+
+Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group).
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-033-verify-web-change-undoes-only-what-its-run-created
+duvet= type=implication
+duvet# `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
+-->
+Then undo only what `VERIFY_DIR` records this run started or created — a compose project that already existed, or an `.env` that already existed or has changed by the time it is checked, is not this run's to remove (within the guarantee Step 3.0 states).
 
 **Every step's status is checked, and any failure keeps `VERIFY_DIR`.** Its records are the only way to finish the cleanup later; deleting them after a partial failure turns a leftover into one nobody can attribute. An incomplete or unreadable record is a failure too, and nothing is undone from it — an empty directory would make `cd ""` stay where it is and run `down` on the wrong project, and a PID of `0` would make `kill -- -0` signal this shell's own process group.
 
@@ -715,6 +733,12 @@ Stop processes by their tracked PIDs, never by pattern — the `shell` skill's �
 **The routine marks the record before acting on it.** Every check runs first; then the record is renamed to `<name>.inflight`, and if that rename fails nothing is done. When the action succeeds the `.inflight` file is deleted, so a record whose action succeeded is never acted on twice — a retry must not run `down` on a project that has since taken the same name, or signal a PID the system has since given to another process. Once the action has started and not succeeded, its outcome is unknown and the `.inflight` file stays. **A `*.inflight` file found later is refused:** it is reported for the user to check by hand, never acted on, and the run fails with `VERIFY_DIR` kept. A check that fails before the action leaves the record as it was, for a retry.
 
 A record that is a symlink, incomplete, or unreadable is refused: nothing is done from it, `VERIFY_DIR` is kept, and the step fails. Presence is tested with `-e` or `-L`, because a dangling symlink fails `-e` alone and would otherwise be skipped as though there were no record.
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-033-verify-web-change-undoes-only-what-its-run-created
+duvet= type=implication
+duvet# `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
+-->
 
 The dev server is signalled only while it is provably the one this run started (Step 4.6). A PID that now belongs to another process is not signalled; the server this run started has exited, so that counts as done.
 
@@ -740,6 +764,12 @@ if ! rm -rf -- "${VERIFY_DIR:?}"; then
     exit 1
 fi
 ```
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-034-skipped-and-failed-writes-are-reported-never-called-done
+duvet= type=implication
+duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules write that it skipped or could not complete, or a `verify-web-change` cleanup that failed, as done, and names what was skipped or left behind.
+-->
 
 If Step 8 fails, report what survived, why, and the kept `VERIFY_DIR` to the user; do not report cleanup as done. Running Step 8 again acts only on the records still in `VERIFY_DIR`, and refuses any `.inflight` record until the user has checked it and deleted it.
 
