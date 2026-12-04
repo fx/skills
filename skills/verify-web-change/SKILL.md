@@ -163,6 +163,8 @@ Claim the stack as this run's only when, at the moment of the check, its compose
 
 **The project name is resolved once, here, and pinned from then on.** Compose otherwise re-derives it on every call from the directory, the environment and `.env` — and Step 4.2 may create a `.env` whose `COMPOSE_PROJECT_NAME` would send a later `down` to an unrelated project while this run's stack keeps running. So the first `config` resolves it, it goes into the ownership record, and every later command passes it with `-p`. A name that cannot be read stops this step: nothing after it could be pinned.
 
+**Compose v2 (`docker compose`) is required.** The pinned name is the `name:` that v2's `config` resolves; this skill does not re-implement compose's name resolution to cover the standalone `docker-compose` v1, which is end-of-life. With only v1 installed, this step stops before any compose call: it claims nothing and runs no `up`.
+
 **A project this run did not claim is used strictly as found: never run `up` on it.** `up -d` does not only start what is missing — it recreates any existing container whose configuration or image changed, which modifies resources this run did not create. Instead, check that every service the compose file defines is running. If any is not, stop: report which services are not running and the exact command the user could run to start them, and leave starting them to the user. Step 8 leaves an unclaimed project alone.
 
 The ownership record is one file holding the project directory, the compose file and the project name, written to a temporary name and moved into place before `up` — Step 8 needs all three to run `down` on the same project, and refuses a record that lacks any.
@@ -174,12 +176,12 @@ if [[ -z "${COMPOSE_FILE:-}" ]]; then
     echo "❌ COMPOSE_FILE from Step 3.1 is not set — not starting or claiming the stack" >&2
     exit 1
 fi
-# Prefer `docker compose` (v2 plugin) over `docker-compose` (standalone)
-if docker compose version > /dev/null 2>&1; then
-    DC=(docker compose -f "$COMPOSE_FILE")
-else
-    DC=(docker-compose -f "$COMPOSE_FILE")
+# Compose v2 only: the pinned project name comes from v2's resolved `name:`
+if ! docker compose version > /dev/null 2>&1; then
+    echo '❌ Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported' >&2
+    exit 1
 fi
+DC=(docker compose -f "$COMPOSE_FILE")
 if ! COMPOSE_CONFIG=$("${DC[@]}" config); then
     echo "❌ compose config failed — not starting or claiming the stack" >&2
     exit 1
@@ -238,24 +240,21 @@ fi
 
 ```bash
 # If compose services define healthchecks, wait for them
-if docker compose version > /dev/null 2>&1; then
-    # Check if any services have healthchecks
-    if docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -q '"Health"'; then
-        echo "Waiting for healthy services..."
-        for i in $(seq 1 30); do
-            UNHEALTHY=$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
-            if [[ "$UNHEALTHY" -eq 0 ]]; then
-                echo "All services healthy."
-                break
-            fi
-            echo "  Waiting for $UNHEALTHY service(s)... ($i/30)"
-            sleep 2
-        done
-    else
-        # No healthchecks — fall back to a brief wait
-        echo "No healthchecks defined. Waiting 5s for services..."
-        sleep 5
-    fi
+if docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -q '"Health"'; then
+    echo "Waiting for healthy services..."
+    for i in $(seq 1 30); do
+        UNHEALTHY=$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
+        if [[ "$UNHEALTHY" -eq 0 ]]; then
+            echo "All services healthy."
+            break
+        fi
+        echo "  Waiting for $UNHEALTHY service(s)... ($i/30)"
+        sleep 2
+    done
+else
+    # No healthchecks — fall back to a brief wait
+    echo "No healthchecks defined. Waiting 5s for services..."
+    sleep 5
 fi
 ```
 
@@ -718,12 +717,11 @@ if [[ -e "$VERIFY_DIR/compose-started" ]]; then
        || [[ ! -d "$REC_DIR" ]] || [[ ! -f "$REC_DIR/$REC_FILE" ]]; then
         echo "❌ Incomplete or unreadable compose record — stack not stopped" >&2
         CLEANUP_FAILED=true
+    elif ! docker compose version > /dev/null 2>&1; then
+        echo '❌ Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported — stack not stopped' >&2
+        CLEANUP_FAILED=true
     else
-        if docker compose version > /dev/null 2>&1; then
-            DC=(docker compose -p "$REC_PROJECT" -f "$REC_FILE")
-        else
-            DC=(docker-compose -p "$REC_PROJECT" -f "$REC_FILE")
-        fi
+        DC=(docker compose -p "$REC_PROJECT" -f "$REC_FILE")
         if ! (cd "$REC_DIR" && "${DC[@]}" down); then
             echo "❌ Compose stack this run started in $REC_DIR did not stop" >&2
             CLEANUP_FAILED=true

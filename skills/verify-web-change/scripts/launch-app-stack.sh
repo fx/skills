@@ -1,6 +1,6 @@
 #!/bin/bash
 # Detect and launch application stack for web applications
-# Supports: bun, npm, yarn, pnpm with docker/docker-compose for services
+# Supports: bun, npm, yarn, pnpm, with Docker Compose v2 (`docker compose`) for services
 #
 # Usage: ./launch-app-stack.sh [project_dir]
 #
@@ -183,13 +183,13 @@ start_compose_services() {
         return 0
     fi
 
-    # Prefer docker compose v2 plugin; pass -f to use the detected file explicitly
-    local dc
-    if docker compose version > /dev/null 2>&1; then
-        dc=(docker compose)
-    else
-        dc=(docker-compose)
+    # Compose v2 only: the pinned project name comes from v2's resolved `name:`,
+    # and compose's own name resolution is not re-implemented for v1 (SKILL.md Step 3.3)
+    if ! docker compose version > /dev/null 2>&1; then
+        echo '[Compose] ❌ Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported' >&2
+        return 1
     fi
+    local dc=(docker compose)
 
     # Claim the project only when it has no resources at all — no container in
     # any state, no project-labelled network. Anything already there belongs to
@@ -255,24 +255,19 @@ start_compose_services() {
     fi
 
     # Wait for healthchecks if defined
-    if docker compose version > /dev/null 2>&1; then
-        if "${dc[@]}" ps --format json 2>/dev/null | grep -q '"Health"'; then
-            echo "[Compose] Waiting for services to be healthy..."
-            for i in $(seq 1 30); do
-                UNHEALTHY=$("${dc[@]}" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
-                if [[ "$UNHEALTHY" -eq 0 ]]; then
-                    echo "[Compose] All services healthy."
-                    break
-                fi
-                echo "[Compose]   Waiting for $UNHEALTHY service(s)... ($i/30)"
-                sleep 2
-            done
-        else
-            echo "[Compose] No healthchecks defined. Waiting 5s..."
-            sleep 5
-        fi
+    if "${dc[@]}" ps --format json 2>/dev/null | grep -q '"Health"'; then
+        echo "[Compose] Waiting for services to be healthy..."
+        for i in $(seq 1 30); do
+            UNHEALTHY=$("${dc[@]}" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
+            if [[ "$UNHEALTHY" -eq 0 ]]; then
+                echo "[Compose] All services healthy."
+                break
+            fi
+            echo "[Compose]   Waiting for $UNHEALTHY service(s)... ($i/30)"
+            sleep 2
+        done
     else
-        echo "[Compose] Waiting 5s for services..."
+        echo "[Compose] No healthchecks defined. Waiting 5s..."
         sleep 5
     fi
 
