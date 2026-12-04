@@ -148,6 +148,12 @@ each kind of reviewer).
 - **Invoked without one** — reconstruct it from the conversation and the PR
   description before reviewing, **and say in your report that you did**.
 
+<!--
+duvet= docs/specs/review-protocol/index.md#req-015-the-scope-brief-never-excuses-a-defect-in-the-change
+duvet= type=implication
+duvet# Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.
+-->
+
 **The brief never suppresses a real finding.** It excludes work deliberately not
 done; it does not excuse defects in the work that *was* done. Security, privacy,
 data-loss and correctness problems inside the change are always in scope, whatever
@@ -155,6 +161,12 @@ the brief says. An excluded finding re-enters scope only on the two conditions i
 § Three filters, filter 1 — and being merely correct is not one of them.
 
 ## Step 2: Triage in the contract's order
+
+<!--
+duvet= docs/specs/review-protocol/index.md#req-017-findings-are-judged-by-scope-then-contract-then-materiality
+duvet= type=implication
+duvet# A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
+-->
 
 **Scope, then contract, then materiality** — the three filters, in that order
 (`[SKILLS_DIR]/dev/references/scope-contract.md` § Three filters). Applying them
@@ -168,7 +180,18 @@ out of order produces the wrong verdict:
    being a rule**. It never reaches the bar, so "it changes no behaviour" cannot
    demote it. The full definition is § Three filters, filter 2; do not read this
    summary as narrower than it.
+   <!--
+   duvet= docs/specs/review-protocol/index.md#req-016-a-written-rule-violation-blocks-whatever-its-size
+   duvet= type=implication
+   duvet# A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+   -->
 3. **Materiality** — everything left is ranked by the bar.
+
+<!--
+duvet= docs/specs/review-protocol/index.md#req-016-a-written-rule-violation-blocks-whatever-its-size
+duvet= type=implication
+duvet# A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+-->
 
 A reviewer's own severity labels — CodeRabbit's `🧹 Nitpick` / `🔵 Trivial`,
 Copilot's `[nitpick]` prefix, a `P2` — are an **input** to that judgment, never a
@@ -240,6 +263,12 @@ When a finding is one instance of a pattern **you can see elsewhere**, report it
 as ONE finding naming the class and list every other site — § Reporting a class.
 
 ## Step 5: Act on the disposition
+
+<!--
+duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
+duvet= type=implication
+duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+-->
 
 | Disposition | Action |
 |---|---|
@@ -553,3 +582,8 @@ restates Steps 1–8.
   -->
 - **Resolution is not the same as a fix.** A thread ends resolved either way; only
   a blocking finding requires the artifact to change.
+  <!--
+  duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
+  duvet= type=implication
+  duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
+  -->

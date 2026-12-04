@@ -68,3 +68,16 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
 
   SECTION: [REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged](#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged)
     TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+
+SPECIFICATION: [Review Protocol](docs/specs/review-protocol/index.md)
+  SECTION: [REQ-015: The Scope Brief Never Excuses a Defect in the Change](#req-015-the-scope-brief-never-excuses-a-defect-in-the-change)
+    TEXT[!MUST,implication]: Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.
+
+  SECTION: [REQ-016: A Written-Rule Violation Blocks Whatever Its Size](#req-016-a-written-rule-violation-blocks-whatever-its-size)
+    TEXT[!MUST,implication]: A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
+
+  SECTION: [REQ-017: Findings Are Judged by Scope, Then Contract, Then Materiality](#req-017-findings-are-judged-by-scope-then-contract-then-materiality)
+    TEXT[!MUST,implication]: A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
+
+  SECTION: [REQ-018: A Blocking Finding Is Discharged Only by Changing the Artifact](#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact)
+    TEXT[!MUST,implication]: A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
