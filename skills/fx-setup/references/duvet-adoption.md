@@ -548,6 +548,9 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 #
 #     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 #
+# The loop lists duvet's default output paths, which this config uses. If you
+# change a [report.*] path below, add it and its parent directories to the loop.
+#
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
@@ -759,6 +762,11 @@ jobs:
   the repo wants the speed.
 - A new job is not a **required** check until branch protection says so. Report
   that, since an unrequired duvet job blocks nothing.
+- **The duvet steps carry no symlink guard, by design** — the template's
+  GitHub-hosted runner, read-only `permissions` and `persist-credentials: false`
+  are what make that safe (§ What duvet writes). Keep all three. On a
+  self-hosted runner, or if the job gains write permissions or secrets, add the
+  guarded loop before the duvet steps.
 - Both run steps rely on the default working directory being the checkout root.
   If the job is added to a workflow that sets a `working-directory` default, or
   the repo is checked out into a subpath, set `working-directory` on these two
@@ -825,11 +833,15 @@ written through to targets outside the repository). Verified on 0.4.3, from
 | `duvet query -c implementation` | `.duvet/requirements/` |
 | `duvet help` | nothing |
 
-The snapshot and JSON paths are the config's `[report.*] path` values; if the
-config names others, list those and their parent directories instead. This is
-the one list, and the guarded command below is the one regeneration command:
-step 4, the config header step 3e seeds, `spec-writer`'s report, and every
-regeneration anyone is told to run use exactly this text:
+The snapshot and report paths are the config's `[report.*] path` values. The
+command below lists duvet's defaults, which the config step 3e seeds uses;
+**where a config names any other path, add that path and each of its parent
+directories below the root to the loop** — an unlisted output path is one the
+command never checks, and duvet writes through it. This is the one list, and the
+guarded command below is the one regeneration command: step 4, the config header
+step 3e seeds, `spec-writer`'s report, and every regeneration anyone is told to
+run use this text, with the list matched to the config that way and nothing else
+changed:
 
 ```bash
 (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
@@ -859,9 +871,20 @@ any failed step.
 `duvet report --ci` and `duvet query` write only paths the guarded command has
 just checked or recreated, so they run directly after it, inside the same
 parentheses as step 4 does — appended after the closing parenthesis they would
-run from the caller's directory, not the root. A CI run
-needs no check: a fresh checkout holds none of these paths except the committed
-snapshot, which `--ci` only reads.
+run from the caller's directory, not the root.
+
+**Step 6's CI job runs them unguarded, and that is safe only because of where it
+runs — not because the checkout is clean.** A checkout can hold a symlink at any
+of these paths: one can be committed and tracked like any file. What makes the
+write harmless there is the job's shape: a GitHub-hosted runner is a fresh VM
+discarded when the job ends, the workflow's token is read-only (`permissions:
+contents: read`) and not left in the checkout (`persist-credentials: false`),
+and the job holds no secrets, so a write through a link reaches nothing that
+outlives the job or touches the repository. A contributor's machine has none of
+those properties, which is why every local run is guarded. **The exemption holds
+only for that shape.** On a self-hosted runner, which can persist between jobs,
+or in a job granted write permissions or secrets, run the guarded loop before
+the duvet steps.
 
 ## The half-adoption hazard — say this out loud
 

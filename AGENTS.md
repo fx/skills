@@ -150,7 +150,7 @@ Regenerate it with this command, using duvet 0.4.3 — the version CI pins:
 (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 ```
 
-The loop is not optional — duvet writes through a symlink at any path it writes, so the command refuses one at each of them and their parent directories before anything is removed or written. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
+The loop is not optional — duvet writes through a symlink at any path it writes, so the command refuses one at each of them and their parent directories before anything is removed or written. Its list is complete because `.duvet/config.toml` uses duvet's default output paths; change a `[report.*] path` there and that path and its parent directories join the loop, here and in the config header. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
 
 ## Testing
 
