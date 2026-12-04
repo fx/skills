@@ -27,12 +27,6 @@ Two scope failures are specific to this skill:
 
 ## Scope — Documentation Only
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#spec-writer-touches-only-the-docs-tree
-duvet= type=implication
-duvet# The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.
--->
-
 **CRITICAL: This skill writes ONLY specs and change documents. It MUST NOT write, modify, or generate any implementation code.**
 
 - Do NOT edit source files (`.ts`, `.tsx`, `.js`, `.py`, etc.)
@@ -40,6 +34,11 @@ duvet# The `spec-writer` skill MUST NOT create or modify any file outside the `d
 - Do NOT modify tests, configs, or any non-documentation file
 - Do NOT install packages or run build commands
 - The ONLY files this skill creates or modifies are in `docs/` (specs, changes, indexes), and each passes `fx-setup` → `references/adoption.md` § Who gates on what's write rule before it is written
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#spec-writer-touches-only-the-docs-tree
+  duvet= type=implication
+  duvet# The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.
+  -->
 
 If the user asks to "write a spec AND implement it", write the spec/changes first, then stop and tell the user to use `/dev` for implementation.
 

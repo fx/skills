@@ -39,16 +39,20 @@ Everything from **CRITICAL RULES** to the end of this document is the Lifecycle 
 
 When a coordinator — this skill's own Lifecycle role, `team`, or another workflow that delegates implementation — spawns you with a plan, a fix list, or one focused job and tells you to act in the Implementer role. You are the delegate that CRITICAL RULES below sends implementation to: you write the code and make the commits the coordinator may not.
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#implementer-delegates-hold-no-merge-authority
-duvet= type=implication
-duvet# An agent acting in the `dev` Implementer role MUST NOT merge a pull request, whichever coordinator spawned it.
--->
-
 Do exactly that job:
 
 - **Implement it, run the tests, and make atomic conventional commits** (`type(scope): message`). Include the tracking update your prompt names in the same commit series — never as a separate later commit.
 - **Push only when your prompt says to.** Several coordinators deliberately batch fixes into one push; a push they did not ask for moves the head under evidence they are holding.
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#implementer-delegates-hold-no-merge-authority
+  duvet= type=implication
+  duvet# An agent acting in the `dev` Implementer role MUST NOT merge a pull request, whichever coordinator spawned it.
+  -->
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
+  duvet= type=implication
+  duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
+  -->
 - **Do NOT** create or edit a PR, launch or wait on reviewers or CI, merge anything, or delegate the lifecycle onward, and do **not** run Steps 0–8. Those belong to the coordinator that spawned you. Where your host lets a delegate delegate, you may still spawn helpers *inside* your one job (`references/host-adapters.md` § The coordinator-owns-the-SDLC rule is not a platform limit).
 - **Carry the Scope Brief your prompt gives you; it is binding** (`references/scope-contract.md`). Apply **Scope Discipline** below, with one substitution: you stop and report to your **coordinator**, not the user. Deliver everything unambiguously in scope first — never stop with nothing done.
 - **Report back** the commits you made (SHAs), the tests you ran and their results, and anything you stopped on and why.
@@ -130,6 +134,11 @@ duvet# During an explicitly invoked `dev` lifecycle, the coordinator MUST delega
 - ❌ NEVER delegate review to a reviewing sub-agent — review is the local reviewer (`fx-review with local` — Codex or Claude, picked by host), Copilot, and CodeRabbit, each driven by `fx-review with <tool>` from the coordinator session
 - ✅ ALWAYS instruct delegated role agents to load their named skills via the Skill tool
 - ✅ ALWAYS perform straightforward status checks, branch synchronization, PR metadata updates, and an explicitly approved merge directly when delegation adds no independent judgment
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#the-dev-coordinator-delegates-implementation-writes
+  duvet= type=implication
+  duvet# During an explicitly invoked `dev` lifecycle, the coordinator MUST delegate repository implementation edits and commits to sub-agents; it MAY perform mechanical coordination and GitHub operations directly.
+  -->
 - ✅ ALWAYS verify each lifecycle gate before proceeding, except where the user explicitly waives a procedural pass that is not a mandatory correctness, security, privacy, test, or merge gate
 - ✅ ALWAYS fix, replace, refactor, or remove tests - never skip them
 - ✅ ALWAYS carry the Scope Brief (Step 2.5) verbatim into every delegated lifecycle role and reviewer call
@@ -152,6 +161,12 @@ Every long wait in this lifecycle — reviewer waiters, the CI waiter, sub-agent
 
 ### Scope Discipline (STOP rule)
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-007-scope-growth-needs-the-user-s-approval
+duvet= type=implication
+duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
+-->
+
 **When the work outgrows the request, stop and tell the user.** Do not silently
 deliver more than was asked.
 
@@ -171,6 +186,12 @@ everything unambiguously in scope first; never stop with nothing done.
 Over-triggering is its own failure mode.
 
 ### Test Policy
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-011-tests-are-never-skipped
+duvet= type=implication
+duvet# A failing test MUST NOT be skipped to let a change through; it is fixed, replaced, restructured, or removed when the behavior it tests no longer exists.
+-->
 
 **⛔ NEVER skip tests.** If a test cannot pass:
 - **Fix it** - Update assertions to match correct behavior
@@ -286,7 +307,13 @@ included, not only reviewers. A reviewer without
 it reports the work you deliberately did not do, and every such finding costs a
 full review cycle to filter by hand.
 
-**Then freeze the implementation contract.** If the task is sourced from, names, or discovers a relevant `docs/changes/*.md` file, read it and the spec sections it links. Confirm implementation approval from the conversation or the change's recorded workflow state; if approval is unclear, STOP and ask the user. Record the contract path and approval evidence in the working brief. The change document, its linked specs, and all mandatory project rules form the implementation contract: the implementation outline and implementer prompt MUST map work to that contract and MUST NOT infer adjacent product or architecture work. **Run the docs-layout check once, here** — `bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh` — and record its output in the working brief with the contract path; Steps 4, 5, 8.2 and 8.4 read it from there (`fx-setup` → `references/adoption.md` § Running the check). Where it reports `FX_DOCS=not-adopted`, the contract document is the native design or decision document the request or issue names, and its approval evidence is that convention's own signal (an ADR marked `Accepted`, an RFC merged or labelled approved) or the user's word. No document named: the Scope Brief alone is the contract.
+**Then freeze the implementation contract.** If the task is sourced from, names, or discovers a relevant `docs/changes/*.md` file, read it and the spec sections it links.
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-006-implementation-requires-an-approved-contract
+duvet= type=implication
+duvet# Implementation MUST NOT begin against a contract document whose approval for implementation cannot be confirmed.
+-->
+Confirm implementation approval from the conversation or the change's recorded workflow state; if approval is unclear, STOP and ask the user. Record the contract path and approval evidence in the working brief. The change document, its linked specs, and all mandatory project rules form the implementation contract: the implementation outline and implementer prompt MUST map work to that contract and MUST NOT infer adjacent product or architecture work. **Run the docs-layout check once, here** — `bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh` — and record its output in the working brief with the contract path; Steps 4, 5, 8.2 and 8.4 read it from there (`fx-setup` → `references/adoption.md` § Running the check). Where it reports `FX_DOCS=not-adopted`, the contract document is the native design or decision document the request or issue names, and its approval evidence is that convention's own signal (an ADR marked `Accepted`, an RFC merged or labelled approved) or the user's word. No document named: the Scope Brief alone is the contract.
 
 The coordinator owns one in-memory finding ledger for the run; reviewer sub-agents return findings to the coordinator and MUST NOT mutate the ledger concurrently. Give every finding a stable fingerprint (`category + file + line/range + normalized claim`) and record its source, first-seen revision, classification, materiality tier, disposition, and verification evidence. Classification and materiality are independent fields — see Step 4.5 for how the tier is assigned. The tier is `n/a` for a contract blocker: filter 2 stops before the bar, so a rule violation is never ranked, and inventing a tier for one is the mistake that lets it be argued down. Classify each finding exactly once as:
 
@@ -420,7 +447,13 @@ Proceed to Step 4.6 when all of the following are true:
 3. The local review pass completed its initial pass, or its unavailability is documented as a permitted degradation.
 4. The review has **converged** as `references/scope-contract.md` § Convergence defines it — no blocking finding left unresolved, ledger-wide, not merely none new in the latest pass. As an additional gate, that state is confirmed by one verification pass over the latest affected delta.
 
-`follow-up/out-of-scope` entries with tier `n/a` — the class and the tier together, which is what identifies a filter-1 exclusion — and immaterial observations, do not block PR creation. Tier `n/a` alone does not qualify: a `required-by-contract` entry carries it too, and blocks. Nothing else is waivable here: a reviewer-originated Material or Substantive finding blocks even though no written requirement names it, exactly as item 1 above and `references/scope-contract.md` § Blocking say. Each review channel caps at the single bound defined in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no skill restates or overrides — count reviewer invocations in total, not remediation rounds on top of the first pass. **Convergence is the goal, and the bound is a runaway backstop, not a target.** Reaching it means the loop failed to converge; report it that way. Reaching the bound is a failure to converge and does not authorize Step 5. STOP, report the per-pass trend and everything still open, and let the user decide whether to create the PR — including when every remaining entry is `follow-up/out-of-scope` with tier `n/a`. A blocking entry at the bound is always an escalation; the bound never waives one. A contract amendment may change product scope, but it cannot waive mandatory correctness, security, privacy, testing, or merge rules.
+`follow-up/out-of-scope` entries with tier `n/a` — the class and the tier together, which is what identifies a filter-1 exclusion — and immaterial observations, do not block PR creation. Tier `n/a` alone does not qualify: a `required-by-contract` entry carries it too, and blocks. Nothing else is waivable here: a reviewer-originated Material or Substantive finding blocks even though no written requirement names it, exactly as item 1 above and `references/scope-contract.md` § Blocking say. Each review channel caps at the single bound defined in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no skill restates or overrides — count reviewer invocations in total, not remediation rounds on top of the first pass. **Convergence is the goal, and the bound is a runaway backstop, not a target.** Reaching it means the loop failed to converge; report it that way.
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
+Reaching the bound is a failure to converge and does not authorize Step 5. STOP, report the per-pass trend and everything still open, and let the user decide whether to create the PR — including when every remaining entry is `follow-up/out-of-scope` with tier `n/a`. A blocking entry at the bound is always an escalation; the bound never waives one. A contract amendment may change product scope, but it cannot waive mandatory correctness, security, privacy, testing, or merge rules.
 
 **Do not spend the headroom.** The bound is far above what a healthy channel needs; the signals that should actually end a loop — converged, and the same disagreement in successive passes (`references/scope-contract.md` § Convergence) — fire in single digits, as does a rising blocking count of one class, which is a cause to fix rather than an exit: address the cause and continue, and escalate only where the cause is a design choice with two defensible answers (`references/scope-contract.md` § The iteration bound). A round that resolves only immaterial items is churn at any iteration number, and the convergence rule already forbids it.
 
@@ -642,6 +675,12 @@ A failure here is a defect that escaped Step 4.6, so treat it as one more input 
 
 Re-verify only the item that failed, on the new head.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-012-the-test-plan-gates-the-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any item of its test plan is unsettled — neither verified, confirmed by the user, nor explicitly accepted by the user as failed or unverified.
+-->
+
 **⛔ DO NOT REACH THE STEP 8.1 MERGE GATES until every test plan item is settled**, which means exactly one of: verified; confirmed by the user as a manual pass; a failure the user explicitly accepted; or a manual item the user explicitly accepted as unverified. `— requires manual testing` with no answer yet is **not** settled — it is the pending state, and merging on it ships the only verification that change had unperformed. A non-manual item that simply failed is not settled either.
 
 Waiting on a manual answer never blocks **Steps 6 and 7** — post the request, launch the reviewers, and carry on. It blocks only the gates, by which point the user is present anyway: Step 8.4 hands them the PR for merge approval, so asking for their test result costs no extra round trip.
@@ -730,6 +769,12 @@ The `WRITE TARGETS` line is Step 4's MIRROR — a review-rule entry or a trackin
 
 Then invoke `resolve-pr-feedback` scoped to each reviewer's source to settle its threads, passing its blocking entries annotated `already fixed in <sha>` (`references/scope-contract.md` § Resolver dispositions). It settles one round and returns — never waiting, nudging or re-requesting (its § One round); the re-covers its report names are yours, in 6.3 per-reviewer step 4. Under a coordinator it never fixes or pushes itself (its Step 3); a second fix path would race this one on the same branch and buy two CI cycles for one round of feedback.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-005-a-resolver-under-a-coordinator-leaves-the-branch-alone
+duvet= type=implication
+duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
+-->
+
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
 **MANDATORY: Wait for and resolve EVERY automated reviewer configured on the repo.** **Copilot and CodeRabbit are the only two this step *requests*** — that roster is closed (`references/scope-contract.md` § Injecting the brief into reviews), so do not add a pass for another reviewer — in particular no in-session pass (`/code-review`, `/simplify`, a reviewing sub-agent), and no second run of the local CLI reviewer, which belongs to Step 4.5 and 6.1's delta re-entry only. But *requesting* and *settling* are different obligations: if the repo has some other automated reviewer configured and it posts threads anyway, those threads are triaged and settled like any others, because no thread from a configured automated reviewer may be left open under a merge (Step 8.1's checklist, and the spec behind it). **A reviewer outside `resolve-pr-feedback`'s § Supported Reviewers table has no waiter and no resolver, so settle it by hand** — triage against the brief, reply with the disposition, resolve via `resolveReviewThread` (`github`) — and do not read a clean `resolve-pr-feedback` report as covering it; that skill categorises by author login and covers only the three in its own § Supported Reviewers table — Copilot, CodeRabbit, Codecov (`references/scope-contract.md` § Injecting the brief into reviews). Reviewers are **independent feedback channels** with different latencies (Copilot 85 s to 12 m 42 s observed — do not budget for it being quick; CodeRabbit 2–10+ min and re-runs after every push).
@@ -769,7 +814,17 @@ bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh [PR_NUMBER] \
 1. Read the log and branch on its `STATUS=` line (each tool's `fx-review` reference documents its own table; the five states are shared):
    - `TERMINAL_PASS` / `TERMINAL_FAIL` — settled. Do **not** re-run for a better answer.
    - `PENDING` — not a verdict and not a failure. Re-run once if you still need it; `PENDING` again is a hand-back to the user. **Never** record it as "no findings" or "CI passed".
+     <!--
+     duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+     duvet= type=implication
+     duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+     -->
    - `NOT_CONFIGURED` — that reviewer does not apply to this repo. Terminal: report once, proceed without it, never retry. A CodeRabbit thread already on the PR still goes through step 2 and `resolve-pr-feedback` (`fx-review` → `references/coderabbit.md`'s `NOT_CONFIGURED` row).
+     <!--
+     duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+     duvet= type=implication
+     duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+     -->
    - `ERROR` — the wait never started. Report it — a hand-back to the user, never step 2.
 2. Read its unresolved threads and classify them in the shared ledger **before** invoking `resolve-pr-feedback`. A CodeRabbit `TERMINAL_FAIL` with no unresolved CodeRabbit thread goes through `fx-review` → `references/coderabbit.md` Step 1c instead: its review-body findings enter the ledger like threads, and its hand-back is that reviewer's outcome for this head — reported, and an unmet 8.1 gate for the user, never a re-wait. Neither Copilot nor the CodeRabbit GitHub App accepts a scope prompt, so the brief cannot reach them — you apply it at triage. Record the SHA each result observed; a result with no SHA is not evidence (`references/head-discipline.md` § Evidence is SHA-scoped).
 3. **Fix before you dispatch.** Take every blocking entry this wake produced, together with every other channel's outstanding blocking entries, through **one** Step 6.2 pass, and push once. Then invoke `resolve-pr-feedback` scoped to that reviewer's source (`sources: copilot` or `sources: coderabbit`), passing a disposition for every thread that carries a finding — `blocking` annotated `already fixed in <sha>`, `immaterial`, or `deferred` (`references/scope-contract.md` § Resolver dispositions). A thread whose premise you verified and rejected is listed as undisposed with the reason, not forced into one of the three. An un-fixed `blocking` disposition only comes back to you unfixed: fixing is always Step 6.2's one batched pass.
@@ -784,12 +839,23 @@ Never let a reviewer's findings reach an implementer before you have classified 
 
 ##### Bounded delta review
 
-Fix every **blocking** finding and only those (`references/scope-contract.md` § Blocking), whatever its ledger class. Record the non-blocking remainder without implementing it, and settle its thread with the disposition that actually fits (`references/scope-contract.md` § Resolver dispositions): `deferred` — citing the exclusion — for a finding excluded by scope, and `immaterial` — replying with the materiality reasoning — for an in-scope observation that fails the bar. Both are no-edit, and they are not interchangeable: citing a scope exclusion for an in-scope observation invents an exclusion that does not exist. Each reviewer channel caps at the canonical bound in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no local instruction restates or overrides. Convergence, not the bound, is what should end it: the early signals (converged, and the same disagreement in successive passes, both per `references/scope-contract.md` § Convergence) fire in single digits, as does a rising blocking count of one class — which is a cause to fix and continue, not an exit, and an escalation only where that cause is a design choice. Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to the user. Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
+Fix every **blocking** finding and only those (`references/scope-contract.md` § Blocking), whatever its ledger class. Record the non-blocking remainder without implementing it, and settle its thread with the disposition that actually fits (`references/scope-contract.md` § Resolver dispositions): `deferred` — citing the exclusion — for a finding excluded by scope, and `immaterial` — replying with the materiality reasoning — for an in-scope observation that fails the bar. Both are no-edit, and they are not interchangeable: citing a scope exclusion for an in-scope observation invents an exclusion that does not exist. Each reviewer channel caps at the canonical bound in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no local instruction restates or overrides. Convergence, not the bound, is what should end it: the early signals (converged, and the same disagreement in successive passes, both per `references/scope-contract.md` § Convergence) fire in single digits, as does a rising blocking count of one class — which is a cause to fix and continue, not an exit, and an escalation only where that cause is a design choice.
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
+Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to the user. Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
 
 ##### Skip rules
 
 - If a reviewer is **not configured** for the repo (its waiter reports `STATUS=NOT_CONFIGURED` — e.g. no `CodeRabbit` check ever appears), report this once and proceed without that reviewer. That status is terminal: never retry or wait it out.
 - If **CodeRabbit reports a rate/quota limit or cooldown**, report it once, mark CodeRabbit `skipped (rate-limited)`, and proceed immediately. Do not raise timeouts, sleep, poll, or retry for CodeRabbit throttling. **The degradation waives only the review passes that never ran** (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited): anything CodeRabbit already delivered still counts — fix its blocking findings and settle every thread it already posted before recording the skip, or the PR carries an open thread past a gate that requires none.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+  duvet= type=implication
+  duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+  -->
 - Do not apply this exception to Copilot or other reviewers. A merely slow CodeRabbit check with no rate-limit signal still follows the normal timeout behavior.
 
 **⛔ DO NOT PROCEED until every required reviewer has settled. CodeRabbit is satisfied by a passing result, or by an explicit `skipped (rate-limited)` degradation once everything it already delivered is resolved.**
@@ -839,6 +905,12 @@ Script behavior:
 
 Then branch on the trailing `STATUS=` line:
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 | STATUS | Exit | What to do |
 |---|---|---|
 | `TERMINAL_PASS` | 0 | Every check completed, none failed → **proceed to Step 7.2** for the Codecov assessment; Step 8 once it returns nothing to fix |
@@ -887,6 +959,12 @@ Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, source
 
 **⛔ ALL of the following must be verified before ANY PR can be merged. No exceptions.**
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+duvet= type=implication
+duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+-->
+
 **Every gate below is evidence about one SHA.** Read the head once, verify all gates against it, and merge that commit:
 
 ```bash
@@ -894,6 +972,12 @@ MERGE_HEAD=$(gh pr view [NUMBER] --json headRefOid --jq '.headRefOid')   # must 
 ```
 
 **Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own.
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+duvet= type=implication
+duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+-->
 
 ```bash
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
@@ -942,32 +1026,41 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 #    Reuse that result when it names MERGE_HEAD; it is evidence about one SHA.
 ```
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#required-checks-gate-every-merge
-duvet= type=implication
-duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
--->
-
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#unresolved-reviewer-threads-gate-every-merge
-duvet= type=implication
-duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
--->
-
 **Merge gate checklist (every item must pass):**
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
+  duvet= type=implication
+  duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
+  -->
 - [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check whose failure is **exclusively** the rate limit, **confirmed on `MERGE_HEAD`** — read the check's own result for that SHA (its conclusion, plus the check run's output title/summary/text or the status's description) and it names the rate limit and nothing else — once Step 6.3 has recorded CodeRabbit `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). The recorded degradation alone never qualifies a red check: confirm its reason on this head. Nothing else is waived — a `CodeRabbit` check failing for any other reason, one whose reason you cannot read, or one slow with no rate-limit signal blocks like any other check. This is the canonical statement of the exception; Step 7.2 and `team` gate 1 apply it by reference
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
 - [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge — but a red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-012-the-test-plan-gates-the-merge
+  duvet= type=implication
+  duvet# A pull request MUST NOT be merged while any item of its test plan is unsettled — neither verified, confirmed by the user, nor explicitly accepted by the user as failed or unverified.
+  -->
 - [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
 - [ ] Codecov `not configured` (its § Configured check), or Step 7.2 assessed it clean on `MERGE_HEAD` — 0 missing lines in the Codecov comment, not only passing `codecov/*` statuses. `configured, no report on head` is unmet and goes to the user
-- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation. **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review
+  <!--
+  duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
+  duvet= type=implication
+  duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
+  -->
+- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+  duvet= type=implication
+  duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+  -->
+  **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review
 
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#merge-gates-apply-regardless-of-change-size
+duvet= docs/specs/merge-gates/index.md#merge-gates-apply-regardless-of-change-size
 duvet= type=implication
 duvet# The size, triviality, or follow-up status of a pull request MUST NOT be treated as grounds for waiving any merge gate.
 -->
@@ -1012,6 +1105,12 @@ Awaiting your approval to merge.
 
 **If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+duvet= type=implication
+duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+-->
+
 If Step 2.5 recorded a layer as not adopted and a step was skipped or redirected because of it, append the matching block from `fx-setup` → `references/adoption.md` § Report — once, here, not at each step.
 
 <!--
@@ -1025,6 +1124,12 @@ duvet# A `dev` run MUST obtain explicit approval from the user before merging an
 **⚠️ NEVER MERGE WITHOUT COPILOT REVIEW RECEIVED AND ADDRESSED**
 
 **This hand-off is the first PR boundary, and the Lifecycle role ends here.** When `team` is running this lifecycle, it replaces this step with its own merge once the Step 8.1 gates pass (`team` § What team adds to dev); `dev` on its own never does.
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-001-dev-hands-off-at-an-unmerged-pull-request
+duvet= type=implication
+duvet# A `dev` lifecycle that `team` is not running MUST go no further than handing an unmerged pull request back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+-->
 
 After this handoff, a later user message such as "merge it" is a standalone mechanical request, not a new `/dev` phase. Recheck the live gates and merge directly in the coordinator session. Do not re-invoke `/dev`, reload its internal skills, or spawn a merge sub-agent.
 

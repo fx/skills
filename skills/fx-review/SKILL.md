@@ -374,7 +374,13 @@ which fix invalidated the rejection.
 
 Every loop caps at the bound in § The iteration bound, which counts the initial
 pass as iteration 1 and which no skill restates or overrides. **The bound is a
-runaway backstop, not a target.** Reaching it is a failure to converge that you
+runaway backstop, not a target.**
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
+Reaching it is a failure to converge that you
 report as an escalation, never as a pass. Each pass on a real branch takes many
 minutes, so fix causes, not instances.
 
@@ -540,5 +546,10 @@ restates Steps 1–8.
   STOP and report it to the user.
 - **Absence of feedback is not evidence of quality.** A reviewer that has not run,
   a poll that saw nothing, and a timeout are all *unreviewed*, not clean.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+  duvet= type=implication
+  duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+  -->
 - **Resolution is not the same as a fix.** A thread ends resolved either way; only
   a blocking finding requires the artifact to change.

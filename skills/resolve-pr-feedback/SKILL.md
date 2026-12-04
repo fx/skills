@@ -29,11 +29,23 @@ thread enumeration in this skill MUST be paginated to exhaustion** — run it un
 carries the mechanism and the checks that make it fail closed). A truncated read is
 not a smaller finding list; it is an unknown one.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 **§ Supported Reviewers is the whole of this skill's reviewer coverage.** An
 automated reviewer with no row in it is never categorised, never settled, and
 never counted in any verdict below. Its threads still gate the merge, and the
 caller settles them by hand (`[SKILLS_DIR]/dev/references/scope-contract.md`
 § Injecting the brief into reviews).
+
+<!--
+duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
+-->
 
 ## One round
 
@@ -227,6 +239,12 @@ reported.
 threads alone reports it absent, and the caller reads a review that never
 finished as settled.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 **A failing check excluded from `ci` is its owner's, and is reported against that
 owner even when the owner is not in `sources:`** — a failing `CodeRabbit` check
 under `sources: ci,codecov` is reported as CodeRabbit's, not dropped. Excluding it
@@ -280,6 +298,12 @@ categories, the Codecov threshold — live in the loaded references.
 **Coordinator-owned** — a lifecycle coordinator (`dev`, `team`) is running this
 PR, directly or through the adapter that called you. **Make no edit, no commit
 and no push.**
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-005-a-resolver-under-a-coordinator-leaves-the-branch-alone
+duvet= type=implication
+duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
+-->
 
 - Blocking thread dispositions arrive `already fixed in <sha>`: verify the fix is
   on the branch and cite it (`[SKILLS_DIR]/dev/references/scope-contract.md`
