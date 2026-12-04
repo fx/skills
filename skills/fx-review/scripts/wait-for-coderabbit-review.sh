@@ -10,12 +10,12 @@
 #
 # ⛔ RUN THIS IN THE BACKGROUND (`run_in_background: true`), redirecting stdout and
 #    stderr to a log file. The Bash tool caps a FOREGROUND `timeout` at 600 000 ms
-#    by default, which is BELOW this script's budget. A foreground call outlives
-#    that cap only by being moved to the background when it hits it (older
-#    Claude Code versions killed it instead), and its STATUS line then lands in
-#    output the caller is not reading. A missing STATUS line is
-#    precisely what made callers re-run it blindly. Backgrounded processes are
-#    not subject to that cap.
+#    by default, which is BELOW this script's budget. A foreground call that hits
+#    that cap is moved to the background, or stopped where backgrounding is
+#    disabled (older Claude Code versions killed it); either way the call returns
+#    without its STATUS line, which lands, if at all, in output the caller is not
+#    reading. A missing STATUS line is precisely what made callers re-run it
+#    blindly. Backgrounded processes are not subject to that cap.
 #    Headless sessions are the one exception — nothing can wake the caller there,
 #    so it runs this in the FOREGROUND with TIMEOUT_SECONDS below that cap and
 #    relaunches on PENDING (dev/references/host-adapters.md § Headless sessions).
