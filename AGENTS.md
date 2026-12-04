@@ -130,12 +130,15 @@ This applies to skill bodies, references, scripts, test fixtures, and commit mes
 
 ## Specs and duvet
 
-Two specs constrain skill behavior:
+Five specs constrain skill behavior:
 
 - `docs/specs/fx-dev-authority/index.md` — **authority**: who decides to merge (`dev` hands off, `team` merges within approved scope, no agent merges a release PR), and who may write — the coordinators delegate implementation, the Implementer role and `resolve-pr-feedback` under a coordinator stay inside their lane, implementation keeps to an approved contract, and `spec-writer` touches only `docs/`.
 - `docs/specs/merge-gates/index.md` — **merge gates**: what must be true before an agent merges a PR after a `dev` handoff, or a `team` merge (a merge through the `github` skill alone applies that skill's narrower merge table — an open question in the spec) — required checks, automated and human review threads, evidence on the exact merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers, review loops that reach their bound.
+- `docs/specs/review-protocol/index.md` — **review triage**: the Scope Brief never excuses a security, privacy, data-loss or correctness problem inside the change, a written-rule violation blocks whatever its size or severity label, findings are judged by scope, then contract, then materiality, and a blocking finding is discharged only by changing the artifact.
+- `docs/specs/outward-actions/index.md` — **actions that leave the workspace**: no new PR comments or reviews, no issue without the user's confirmation where no tracker exists, `upstream-contrib`'s confirmed target and fork, consumer confidentiality toward a public upstream, its stop at the upstream PR, and no interactive authentication.
+- `docs/specs/workspace-safety/index.md` — **what the skills leave alone**: the fx layout adopted only on request, `fx-setup` never destroying anything, `fx-upgrade` changing nothing before approval, docs and instruction writes inside the repository and never through a symlink, home-level instructions kept out of repository artifacts, `fx-upgrade` and `learn` leaving changes uncommitted, processes stopped by PID or owner, `verify-web-change` undoing only its own run's work, and skipped or failed writes reported rather than called done.
 
-Both admit only properties a user relies on that must survive any rewrite of the workflows — never procedure such as step numbers, timeouts, prompt wording, or script names. Skill sentences carrying those requirements are annotated:
+All five admit only properties a user relies on that must survive any rewrite of the workflows — never procedure such as step numbers, timeouts, prompt wording, or script names. Skill sentences carrying those requirements are annotated:
 
 ```markdown
 <!--
