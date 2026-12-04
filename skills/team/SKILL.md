@@ -64,7 +64,12 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
 
 **Never hand a teammate `dev`'s Lifecycle role — the whole SDLC.** Implementers load `dev` in its **Implementer** role and get ONE focused job; every other teammate gets one focused job with its own skill. An agent handed a whole lifecycle inlines the implementation instead of delegating it, fills its context, and skips the later stages — observed in production, repeatedly.
 
-That failure is about **prompt scope, not host capability**, which is why the rule holds everywhere. On a host whose delegates cannot themselves delegate (Claude Code) the platform also enforces it; on one where they can (Codex) it is a deliberate design constraint and still binding. Do not read a host that permits nesting as permission to hand one agent the lifecycle.
+That failure is about **prompt scope, not host capability**, which is why the rule holds everywhere as a design constraint. Two different host facts sit beside it, and neither replaces it:
+
+- **Nested teams.** Claude Code forbids them — a teammate cannot spawn teammates — and that is the only case a platform enforces. Codex has no teams to nest.
+- **Nested delegates.** Every host this catalog maps allows them: a Claude Code subagent can spawn subagents, a Claude Code teammate can spawn subagents (they run in the foreground), and a Codex child can spawn children. See `[SKILLS_DIR]/dev/references/host-adapters.md`.
+
+Do not read a host that permits nesting as permission to hand one agent the lifecycle.
 
 What nesting *does* buy, where the host supports it: a delegate may spawn helpers **inside its own single focused job** — an implementer fanning out reads across a large tree. That is not delegating the lifecycle, and this rule does not forbid it.
 
