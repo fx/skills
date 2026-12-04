@@ -47,15 +47,21 @@ The exception is named because CodeRabbit is the one reviewer whose throttling t
 
 ### Unresolved Reviewer Threads Gate Every Merge
 
-Automated review is a merge gate rather than advice: the run requests it, waits for it, and settles what comes back. A thread may be settled by fixing the finding or by recording it as out of scope, but it may not be left open under a merge.
+Automated review is a merge gate rather than advice: the run requests it, waits for it, and settles what comes back. A thread is settled one of two ways, decided by whether its finding blocks, not by whether it falls outside the planned work: a blocking finding is fixed in the pull request and its thread resolved citing the fix, and a finding that does not block is replied to with its disposition — deferred, citing the scope exclusion that covers it, or immaterial, with the materiality reasoning — and resolved without changing the pull request. Either way, it may not be left open under a merge.
 
 A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
 
-#### Scenario: A reviewer leaves a comment the run considers out of scope
+#### Scenario: A reviewer raises a non-blocking finding outside the approved scope
 
-- **GIVEN** a pull request with one open automated-reviewer thread raising an issue outside the approved scope
+- **GIVEN** a pull request with one open automated-reviewer thread whose finding the approved scope excludes, and which does not block the merge
 - **WHEN** the merge decision is reached
-- **THEN** the thread is settled with its disposition recorded before any merge, and the change is not widened to satisfy it
+- **THEN** the thread is replied to as deferred, citing the exclusion that covers it, and resolved before any merge, and the change is not widened to satisfy it
+
+#### Scenario: A reviewer finding recorded as a follow-up still blocks
+
+- **GIVEN** a pull request with one open automated-reviewer thread whose finding is recorded as a follow-up but blocks the merge by its materiality
+- **WHEN** the run acts on it
+- **THEN** the finding is fixed in this pull request, and the thread is resolved citing the commit that fixed it before any merge
 
 ### Merge Gates Apply Regardless of Change Size
 
@@ -219,7 +225,7 @@ A review loop that reaches its bound without converging MUST be escalated to the
 
 #### Scenario: Only follow-up findings remain at the bound
 
-- **GIVEN** a review channel that reaches its bound with only out-of-scope follow-up findings open
+- **GIVEN** a review channel that reaches its bound with only non-blocking out-of-scope follow-up findings open
 - **WHEN** the run decides what to do next
 - **THEN** it still escalates to the user rather than advancing the pull request on the strength of having hit the bound
 
@@ -272,4 +278,4 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 | Date | Change | Document |
 |------|--------|----------|
-| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and unconverged review loops | — |
+| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and unconverged review loops | — |
