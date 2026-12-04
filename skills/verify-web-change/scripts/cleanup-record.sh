@@ -6,12 +6,18 @@
 #
 # Usage:
 #   cleanup-record.sh dev-server <VERIFY_DIR>   stop the recorded dev server
-#   cleanup-record.sh compose    <VERIFY_DIR>   `down` the compose project this run created
+#   cleanup-record.sh compose    <VERIFY_DIR>   `down -v` the compose project this run created
 #   cleanup-record.sh env        <VERIFY_DIR>   remove the .env this run created
-#   cleanup-record.sh dev-server-unrecorded <pid> <start-time|--fresh>
-#       stop a dev server that was never recorded — only on the launch paths that
-#       failed to record it. --fresh skips the start-time comparison; use it only
-#       with a PID taken from `$!` moments ago, when no start time could be read.
+#   cleanup-record.sh dev-server-unrecorded <pid> <start-time>
+#       stop a dev server that was never recorded — only on the launch path whose
+#       record write failed after its start time was read. Without a verified
+#       start time nothing is ever signalled.
+#   cleanup-record.sh project-name <VERIFY_DIR> <default-project-name>
+#       print the run-unique compose project name, <default>-verify-<hex>, where
+#       <hex> encodes VERIFY_DIR's random mktemp suffix. VERIFY_DIR names are
+#       unique, so no other run or user has resources under that name: this run
+#       owns everything in it by construction, and `compose` below acts only on a
+#       name of exactly that form for this VERIFY_DIR.
 #
 # Exit codes: 0 — done, or no record of that type; 1 — not done (reason on stderr).
 #
@@ -49,7 +55,7 @@ begin() {
     fi
 }
 
-claim() {
+mark_inflight() {
     mv -f -- "$REC" "$REC.inflight" || refuse "Could not mark the $NAME record in flight — not acted on"
 }
 
@@ -66,9 +72,7 @@ unknown() {
 judge() {
     local pid="$1" want="$2" now
     if kill -0 "$pid" 2>/dev/null; then
-        if [[ "$want" == "--fresh" ]]; then
-            VERDICT=signal
-        elif [[ -z "$want" ]]; then
+        if [[ -z "$want" ]]; then
             VERDICT=unconfirmed
         elif ! now=$(env LC_ALL=C TZ=UTC ps -o lstart= -p "$pid") || [[ -z "$now" ]]; then
             VERDICT=unconfirmed
@@ -99,15 +103,37 @@ signal_group() {
 
 valid_pid() { [[ "$1" =~ ^[1-9][0-9]*$ ]]; }   # never 0: `kill -- -0` is the caller's own group
 
+# Run-unique project name for VERIFY_DIR; sets RUN_PROJECT or refuses
+run_project() {
+    local dir="$1" base="$2" suffix hex
+    suffix="${dir##*.}"
+    [[ "$suffix" =~ ^[A-Za-z0-9]+$ ]] || refuse "VERIFY_DIR '$dir' has no mktemp suffix to name the run's project after"
+    # Hex keeps the name lowercase without folding two suffixes that differ only in case
+    if ! hex=$(printf '%s' "$suffix" | od -An -tx1) ; then
+        refuse "Could not encode the VERIFY_DIR suffix"
+    fi
+    hex="${hex//[[:space:]]/}"
+    [[ "$hex" =~ ^[0-9a-f]+$ ]] && (( ${#hex} == 2 * ${#suffix} )) || refuse "Could not encode the VERIFY_DIR suffix"
+    RUN_PROJECT="$base-verify-$hex"
+    [[ "$RUN_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "'$RUN_PROJECT' is not a valid compose project name"
+}
+
 kind="${1:-}"
+
+if [[ "$kind" == "project-name" ]]; then
+    [[ "${3:-}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "Not a valid default compose project name: '${3:-}'"
+    run_project "${2:-}" "$3"
+    printf '%s\n' "$RUN_PROJECT"
+    exit 0
+fi
 
 if [[ "$kind" == "dev-server-unrecorded" ]]; then
     pid="${2:-}"; want="${3:-}"
     valid_pid "$pid" || refuse "Not a usable dev server PID: '$pid'"
     judge "$pid" "$want"
     case "$VERDICT" in
-        gone|reused) exit 0 ;;
-        unconfirmed) refuse "PID $pid cannot be confirmed as the dev server this run started — not signalled" ;;
+        gone) exit 0 ;;
+        reused|unconfirmed) refuse "PID $pid does not have the start time given — cannot confirm it is the dev server this run started; not signalled" ;;
     esac
     signal_group "$pid" || refuse "Dev server process group $pid survived SIGKILL"
     exit 0
@@ -131,12 +157,12 @@ dev-server)
         unconfirmed)
             refuse "PID $pid is alive but its start time cannot be read — cannot confirm it is this run's; not signalled" ;;
         gone)
-            claim; settle ;;
+            mark_inflight; settle ;;
         reused)
             echo "⚠️  PID $pid now belongs to another process — not signalled; the dev server this run started has exited" >&2
-            claim; settle ;;
+            mark_inflight; settle ;;
     esac
-    claim
+    mark_inflight
     signal_group "$pid" && settle
     unknown "Dev server process group $pid survived SIGKILL"
     ;;
@@ -149,12 +175,18 @@ compose)
        || [[ ! -d "$dir" ]] || [[ ! -f "$dir/$file" ]]; then
         refuse "Incomplete or unreadable compose record — stack not stopped"
     fi
+    # Only a project named for this very run: -verify-<this VERIFY_DIR's hex>
+    run_project "$VERIFY_DIR" "${project%-verify-*}"
+    if [[ "$project" != "$RUN_PROJECT" ]] || [[ "$project" != *-verify-* ]]; then
+        refuse "The compose record names '$project', not this run's own project — not taken down"
+    fi
     if ! docker compose version > /dev/null 2>&1; then
         refuse 'Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported — stack not stopped'
     fi
-    claim
-    # -p and -f pinned from the record, run from the recorded directory
-    (cd "$dir" && docker compose -p "$project" -f "$file" down) && settle
+    mark_inflight
+    # -p and -f pinned from the record, run from the recorded directory. -v is safe:
+    # a run-unique project's volumes were all created by this run.
+    (cd "$dir" && docker compose -p "$project" -f "$file" down -v --remove-orphans) && settle
     unknown "docker compose down failed for project $project in $dir"
     ;;
 env)
@@ -165,7 +197,7 @@ env)
         refuse "Incomplete or unreadable .env record — nothing removed"
     fi
     if [[ ! -e "$file" ]] && [[ ! -L "$file" ]]; then
-        claim; settle      # already gone
+        mark_inflight; settle      # already gone
     fi
     if [[ -L "$file" ]] || [[ ! -f "$file" ]]; then
         refuse "$file is no longer a regular file — not removed"
@@ -181,11 +213,11 @@ env)
     fi
     [[ -n "$id" ]] || refuse "Could not read the identity of $file — not removed"
     [[ "$id" == "$want" ]] || refuse "$file was replaced or edited since this run created it — not removed"
-    claim
+    mark_inflight
     rm -f -- "$file" && settle
     unknown "Could not remove $file"
     ;;
 *)
-    refuse "Usage: cleanup-record.sh {dev-server|compose|env} <VERIFY_DIR> | dev-server-unrecorded <pid> <start-time|--fresh>"
+    refuse "Usage: cleanup-record.sh {dev-server|compose|env} <VERIFY_DIR> | dev-server-unrecorded <pid> <start-time> | project-name <VERIFY_DIR> <default>"
     ;;
 esac

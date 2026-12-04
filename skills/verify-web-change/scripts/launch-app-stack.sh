@@ -11,13 +11,15 @@
 #     the group only while the PID still has that start time
 #   Dev server logs written to $VERIFY_DIR/dev-server.log
 #   $VERIFY_DIR/compose-started (project directory + compose file + project
-#     name, resolved once and passed with -p to every compose call) when this
-#     run created the compose project, $VERIFY_DIR/env-created (path +
+#     name, passed with -p to every compose call) when this run started the
+#     stack under its run-unique project name, $VERIFY_DIR/env-created (path +
 #     identity) when it created .env from a template — each written to a .tmp
 #     name and moved into place, so a record is complete or absent
-#   Ownership and identity are judged at the moment of each check; a concurrent
-#     change to the same project or .env between two consecutive commands of
-#     this run is not guarded against
+#   A running default project is used as found (no up, no down, no record);
+#     otherwise the stack starts under <default>-verify-<hex>, unique to this
+#     run's VERIFY_DIR, with fresh volumes. The dev server and .env are judged
+#     at the moment of each check; a concurrent change between two consecutive
+#     commands of this run is not guarded against
 #   Run SKILL.md Step 8 with that VERIFY_DIR after ANY exit: it stops the server
 #     by its process group, never by pattern, and undoes only what those
 #     records say this run started or created
@@ -201,52 +203,30 @@ start_compose_services() {
     fi
     local dc=(docker compose)
 
-    # Claim the project only when it has no resources at all — no container in
-    # any state, no project-labelled network. Anything already there belongs to
-    # whoever created it, and `down` would remove it. Every read is checked on
-    # its own status: a failed read prints nothing, and nothing reads as "no
-    # resources". SKILL.md Step 3.3 gives the full reasoning.
-    local config project containers networks=""
+    # Never take over an existing project (SKILL.md Step 3.3): a default project
+    # with running services is used exactly as found — no up, no down, no record;
+    # otherwise the stack starts under a project name unique to this run, which
+    # it owns by construction. Every read is checked on its own status.
+    local config default project running services svc missing=""
     if ! config=$("${dc[@]}" -f "$compose_file" config); then
-        echo "[Compose] ❌ compose config failed — not starting or claiming the stack" >&2
+        echo "[Compose] ❌ compose config failed — not starting or using the stack" >&2
         return 1
     fi
-    # The one resolution of the project name; every later call pins it with -p,
-    # so a .env created later (COMPOSE_PROJECT_NAME) cannot redirect it
-    project=$(printf '%s\n' "$config" | sed -n 's/^name: *//p' | head -n 1)
-    if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    default=$(printf '%s\n' "$config" | sed -n 's/^name: *//p' | head -n 1)
+    if [[ ! "$default" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
         echo "[Compose] ❌ could not read the compose project name — not starting or using the stack" >&2
         return 1
     fi
-    dc+=(-p "$project" -f "$compose_file")
-    if ! containers=$("${dc[@]}" ps -a -q); then
-        echo "[Compose] ❌ compose ps failed — not starting or claiming the stack" >&2
+    if ! running=$("${dc[@]}" -p "$default" -f "$compose_file" ps --services --filter status=running); then
+        echo "[Compose] ❌ could not read which compose services are running" >&2
         return 1
     fi
-    if ! networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project"); then
-        echo "[Compose] ❌ docker network ls failed — not starting or claiming the stack" >&2
-        return 1
-    fi
-
-    if [[ -z "$containers$networks" ]]; then
-        # Claimed. Record first: an `up` that fails halfway has still created resources.
-        # One record, directory + file + project, moved into place so it is never half-written.
-        if ! printf '%s\n%s\n%s\n' "$PWD" "$compose_file" "$project" > "$VERIFY_DIR/compose-started.tmp" \
-           || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
-            echo "[Compose] ❌ could not record the stack as this run's — not starting it" >&2
-            return 1
-        fi
-        echo "[Compose] Starting services from $compose_file..."
-        "${dc[@]}" up -d
-    else
-        # Not claimed: use it strictly as found. Never `up` — it recreates any
-        # container whose config or image changed. Missing services are the
-        # user's to start (SKILL.md Step 3.3).
-        echo "[Compose] ⚠️  Project $project was not created by this run — using it as found; cleanup leaves it alone."
-        local services running svc missing=""
-        if ! services=$("${dc[@]}" config --services) \
-           || ! running=$("${dc[@]}" ps --services --filter status=running); then
-            echo "[Compose] ❌ could not read which compose services are running" >&2
+    if [[ -n "$running" ]]; then
+        project="$default"
+        dc+=(-p "$project" -f "$compose_file")
+        echo "[Compose] ⚠️  Project $project is already running — using it as found; cleanup leaves it alone."
+        if ! services=$("${dc[@]}" config --services); then
+            echo "[Compose] ❌ could not read the services the compose file defines" >&2
             return 1
         fi
         while IFS= read -r svc; do
@@ -257,11 +237,25 @@ start_compose_services() {
             esac
         done <<< "$services"
         if [[ -n "$missing" ]]; then
-            echo "[Compose] ❌ Services not running in a project this run did not create:$missing" >&2
+            echo "[Compose] ❌ Services not running in a project this run did not start:$missing" >&2
             echo "[Compose]    This run will not start them. To start them yourself:" >&2
             echo "[Compose]    docker compose -p $project -f $compose_file up -d$missing" >&2
             return 1
         fi
+    else
+        if ! project=$(bash "$SCRIPT_DIR/cleanup-record.sh" project-name "$VERIFY_DIR" "$default"); then
+            return 1
+        fi
+        dc+=(-p "$project" -f "$compose_file")
+        # Record first: an `up` that fails halfway has still created resources.
+        # One record, directory + file + project, moved into place so it is never half-written.
+        if ! printf '%s\n%s\n%s\n' "$PWD" "$compose_file" "$project" > "$VERIFY_DIR/compose-started.tmp" \
+           || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
+            echo "[Compose] ❌ could not record the run's compose project — not starting it" >&2
+            return 1
+        fi
+        echo "[Compose] Starting services from $compose_file as project $project (fresh volumes, not the user's data)..."
+        "${dc[@]}" up -d
     fi
 
     # Wait for the stack: judged against the services the compose file defines
@@ -399,7 +393,8 @@ install_dependencies() {
 
 # Every stop goes through cleanup-record.sh. A recorded server: its dev-server
 # routine (identity check, mark in flight, signal, settle). A server that was
-# never recorded (launch paths only): dev-server-unrecorded <pid> <start|--fresh>.
+# never recorded (the launch path whose record write failed): dev-server-unrecorded
+# <pid> <start>. Nothing is ever signalled without a verified start time.
 stop_recorded_dev_server() {
     if ! bash "$SCRIPT_DIR/cleanup-record.sh" dev-server "$VERIFY_DIR"; then
         echo "[Server] ❌ Dev server not stopped — see above; SKILL.md Step 8 reports what is left in $VERIFY_DIR" >&2
@@ -499,8 +494,9 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
         exit 1
     fi
     # PID and start time, the probe's status checked, moved into place. A server
-    # that cannot be recorded is stopped at once and nothing is recorded; --fresh
-    # is used only when the probe failed, on the PID $! gave moments ago.
+    # whose record cannot be written is stopped with its verified start time; one
+    # whose start time cannot be read is never signalled — the user gets its PID
+    # and the command to stop it.
     if DEV_START=$(env LC_ALL=C TZ=UTC ps -o lstart= -p "$DEV_PID") && [[ -n "$DEV_START" ]]; then
         if ! printf '%s\n%s\n' "$DEV_PID" "$DEV_START" > "$VERIFY_DIR/dev-server.pid.tmp" \
            || ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
@@ -510,8 +506,9 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
             exit 1
         fi
     elif kill -0 "$DEV_PID" 2>/dev/null || kill -0 -- "-$DEV_PID" 2>/dev/null; then
-        echo "[Server] ❌ Could not read the dev server's start time — stopping it; nothing recorded" >&2
-        stop_unrecorded_dev_server "$DEV_PID" --fresh
+        echo "[Server] ❌ Could not read the dev server's start time, so it was not signalled and nothing is recorded." >&2
+        echo "[Server]    It runs as process group $DEV_PID. Check it:  ps -o pid,lstart,args -g $DEV_PID" >&2
+        echo "[Server]    then stop it:  kill -TERM -- -$DEV_PID" >&2
         exit 1
     else
         echo "[Server] ❌ Dev server exited at once — nothing to stop or record. Last output:" >&2

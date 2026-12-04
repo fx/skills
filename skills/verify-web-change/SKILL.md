@@ -92,9 +92,9 @@ Before launching any services, check if the project needs Docker and ensure the 
 
 #### 3.0 Create the Run's Scratch Directory
 
-Run this even when Step 3.1 finds no compose file. Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — a compose project someone else created, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent.
+Run this even when Step 3.1 finds no compose file. Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — the user's own compose project, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent. The random suffix `mktemp` gives this directory also names the compose project a run starts (Step 3.3).
 
-**What that guarantees, exactly:** ownership and identity are judged at the moment of each check. A concurrent process that changes the same compose project or `.env` between two consecutive commands of this run — between the inspection and `up`, or between the identity comparison and `rm` — is not guarded against.
+**What that guarantees, exactly:** a compose project this run starts is its own by construction, because its name is unique to this run. The dev server and the `.env` are judged at the moment of each check; a concurrent process that changes them between two consecutive commands of this run — between the identity comparison and the signal or `rm` — is not guarded against.
 
 Carry the printed `VERIFY_DIR` into every later step:
 
@@ -116,7 +116,7 @@ done
 echo "Compose file: ${COMPOSE_FILE:-none}"
 ```
 
-If no compose file is found, skip to Step 4. Otherwise carry `COMPOSE_FILE` into every later step, and `COMPOSE_PROJECT` once Step 3.3 resolves it: every compose command this skill runs passes `-p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE"` from the project directory, so setup, health checks and cleanup all address the project and file resolved once, rather than whatever `docker compose` would derive on its own.
+If no compose file is found, skip to Step 4. Otherwise carry `COMPOSE_FILE` into every later step, and `COMPOSE_PROJECT` once Step 3.3 sets it: every compose command after that passes `-p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE"` from the project directory, so setup, health checks and cleanup all address one project and file, rather than whatever `docker compose` would derive on its own.
 
 #### 3.2 Verify Docker Daemon is Running
 
@@ -163,64 +163,48 @@ fi
 
 Skip this if Step 3.2 left Docker not running.
 
-Claim the stack as this run's only when, at the moment of the check, its compose project has **no resources at all** — no container in any state and no project-labelled network. Anything already there belongs to whoever created it, stopped or not: `down` would remove a stopped container or a network this run never made.
+**This run never takes over an existing compose project.** It resolves the project's default name once — the `name:` that `config` prints — and then does one of two things:
 
-**The project name is resolved once, here, and pinned from then on.** Compose otherwise re-derives it on every call from the directory, the environment and `.env` — and Step 4.2 may create a `.env` whose `COMPOSE_PROJECT_NAME` would send a later `down` to an unrelated project while this run's stack keeps running. So the first `config` resolves it, it goes into the ownership record, and every later command passes it with `-p`. A name that cannot be read stops this step: nothing after it could be pinned.
+- **The default project has running services:** it is the user's stack, and it is used exactly as found — no `up`, no `down`, no record, and Step 8 leaves it alone. `up -d` is never run on it: it does not only start what is missing, it recreates any container whose configuration or image changed. If any service the compose file defines is not running, stop: report which, and the exact command the user could run to start them.
+- **Otherwise** — the project is stopped or does not exist — the stack is started under a **run-unique project name**, `<default>-verify-<hex>`, where `<hex>` encodes `VERIFY_DIR`'s random suffix (`cleanup-record.sh project-name`). No other run or user has resources under that name, so everything in it — containers, networks, volumes — is this run's by construction, and nothing has to be probed to decide what to remove. The name goes into the ownership record (project directory, compose file, project name), written to a temporary name and moved into place before `up`.
 
-**Compose v2 (`docker compose`) is required.** The pinned name is the `name:` that v2's `config` resolves; this skill does not re-implement compose's name resolution to cover the standalone `docker-compose` v1, which is end-of-life. With only v1 installed, this step stops before any compose call: it claims nothing and runs no `up`.
+**A run that starts the stack gets fresh volumes, not the user's existing data.** If the user's own stack is stopped and they want verification against their data, they start it themselves first, and this step then uses it as found. A stopped user stack holding fixed host ports conflicts with nothing; a running one is used as found.
 
-**A project this run did not claim is used strictly as found: never run `up` on it.** `up -d` does not only start what is missing — it recreates any existing container whose configuration or image changed, which modifies resources this run did not create. Instead, check that every service the compose file defines is running. If any is not, stop: report which services are not running and the exact command the user could run to start them, and leave starting them to the user. Step 8 leaves an unclaimed project alone.
+**Every later command pins the project with `-p`.** Compose otherwise re-derives the name on every call from the directory, the environment and `.env` — and Step 4.2 may create a `.env` whose `COMPOSE_PROJECT_NAME` would send a later command to another project. A default name that cannot be read stops this step.
 
-The ownership record is one file holding the project directory, the compose file and the project name, written to a temporary name and moved into place before `up` — Step 8 needs all three to run `down` on the same project, and refuses a record that lacks any.
+**Compose v2 (`docker compose`) is required.** The default name is the `name:` that v2's `config` resolves; this skill does not re-implement compose's name resolution to cover the standalone `docker-compose` v1, which is end-of-life. With only v1 installed, this step stops before any compose call and runs no `up`.
 
-Every read is checked on its own status. A failed `ps` — daemon down, invalid compose file — prints nothing, and nothing reads as "no resources", so a suppressed error would claim someone else's project. If this block fails, report it and go to Step 8.
+Every read is checked on its own status; if this block fails, report it and go to Step 8.
 
 ```bash
 if [[ -z "${COMPOSE_FILE:-}" ]]; then
-    echo "❌ COMPOSE_FILE from Step 3.1 is not set — not starting or claiming the stack" >&2
+    echo "❌ COMPOSE_FILE from Step 3.1 is not set — not starting or using the stack" >&2
     exit 1
 fi
-# Compose v2 only: the pinned project name comes from v2's resolved `name:`
+# Compose v2 only: the default project name comes from v2's resolved `name:`
 if ! docker compose version > /dev/null 2>&1; then
     echo '❌ Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported' >&2
     exit 1
 fi
-DC=(docker compose -f "$COMPOSE_FILE")
-if ! COMPOSE_CONFIG=$("${DC[@]}" config); then
-    echo "❌ compose config failed — not starting or claiming the stack" >&2
+if ! COMPOSE_CONFIG=$(docker compose -f "$COMPOSE_FILE" config); then
+    echo "❌ compose config failed — not starting or using the stack" >&2
     exit 1
 fi
-# The one resolution of the project name; every later command pins it with -p
-COMPOSE_PROJECT=$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^name: *//p' | head -n 1)
-if [[ ! "$COMPOSE_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+DEFAULT_PROJECT=$(printf '%s\n' "$COMPOSE_CONFIG" | sed -n 's/^name: *//p' | head -n 1)
+if [[ ! "$DEFAULT_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
     echo "❌ could not read the compose project name — not starting or using the stack" >&2
     exit 1
 fi
-echo "COMPOSE_PROJECT=$COMPOSE_PROJECT"
-DC+=(-p "$COMPOSE_PROJECT")
-if ! CONTAINERS=$("${DC[@]}" ps -a -q); then
-    echo "❌ compose ps failed — not starting or claiming the stack" >&2
+if ! RUNNING=$(docker compose -p "$DEFAULT_PROJECT" -f "$COMPOSE_FILE" ps --services --filter status=running); then
+    echo "❌ could not read which compose services are running" >&2
     exit 1
 fi
-if ! NETWORKS=$(docker network ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT"); then
-    echo "❌ docker network ls failed — not starting or claiming the stack" >&2
-    exit 1
-fi
-if [[ -z "$CONTAINERS$NETWORKS" ]]; then
-    # Claimed. Record first: an `up` that fails halfway has still created resources.
-    # One record, directory + file + project, moved into place so it is never half-written.
-    if ! printf '%s\n%s\n%s\n' "$PWD" "$COMPOSE_FILE" "$COMPOSE_PROJECT" > "$VERIFY_DIR/compose-started.tmp" \
-       || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
-        echo "❌ could not record the stack as this run's — not starting it" >&2
-        exit 1
-    fi
-    "${DC[@]}" up -d
-else
-    # Not claimed: use it strictly as found — no `up`, which could recreate containers.
-    echo "⚠️  Compose project $COMPOSE_PROJECT was not created by this run — using it as found; Step 8 leaves it alone."
-    if ! SERVICES=$("${DC[@]}" config --services) \
-       || ! RUNNING=$("${DC[@]}" ps --services --filter status=running); then
-        echo "❌ could not read which compose services are running" >&2
+if [[ -n "$RUNNING" ]]; then
+    # The user's running stack: used exactly as found — no up, no down, no record
+    COMPOSE_PROJECT="$DEFAULT_PROJECT"
+    echo "⚠️  Compose project $COMPOSE_PROJECT is already running — using it as found; Step 8 leaves it alone."
+    if ! SERVICES=$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" config --services); then
+        echo "❌ could not read the services the compose file defines" >&2
         exit 1
     fi
     MISSING=""
@@ -232,12 +216,27 @@ else
         esac
     done <<< "$SERVICES"
     if [[ -n "$MISSING" ]]; then
-        echo "❌ Services not running in a project this run did not create:$MISSING" >&2
+        echo "❌ Services not running in a project this run did not start:$MISSING" >&2
         echo "   This run will not start them. To start them yourself:" >&2
         echo "   docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE up -d$MISSING" >&2
         exit 1
     fi
+else
+    # Stopped or absent: start under a name only this run can have
+    if ! COMPOSE_PROJECT=$(bash "[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh" project-name "$VERIFY_DIR" "$DEFAULT_PROJECT"); then
+        exit 1
+    fi
+    # Record first: an `up` that fails halfway has still created resources.
+    # One record, directory + file + project, moved into place so it is never half-written.
+    if ! printf '%s\n%s\n%s\n' "$PWD" "$COMPOSE_FILE" "$COMPOSE_PROJECT" > "$VERIFY_DIR/compose-started.tmp" \
+       || ! mv -f -- "$VERIFY_DIR/compose-started.tmp" "$VERIFY_DIR/compose-started"; then
+        echo "❌ could not record the run's compose project — not starting it" >&2
+        exit 1
+    fi
+    echo "Starting the stack as compose project $COMPOSE_PROJECT (fresh volumes, not the user's data)"
+    docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d
 fi
+echo "COMPOSE_PROJECT=$COMPOSE_PROJECT"
 ```
 
 **Wait for services to be healthy** — don't just sleep. Health is judged against the services the compose file defines, read once with `config --services`, never from `ps` alone: a container that exits drops out of `ps`, and judging only what `ps` lists would report the stack healthy. On every check, a defined service missing from `ps` counts as not healthy, as does one whose health is anything but `healthy`; a service with no healthcheck reports an empty health and only has to be running. Every read is checked: a failed read stops the step, and a stack still not healthy after 30 checks stops it too, naming the services — it never falls through as if healthy.
@@ -469,7 +468,7 @@ Start the server in its own process group, so Step 8 can stop the server child t
 
 The PID record holds the PID and, on its second line, the process's start time. **Every stop of the dev server — here, in Step 4.7 and in Step 8 — goes through one routine, `[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh`,** which signals the group only while the PID is provably the process this run started, and marks the record in flight before it signals (its header states the rules). A PID the system has since handed to another process is never signalled. Start time, not the command line: a Node process can rewrite its own command line (`process.title`), and `LC_ALL=C TZ=UTC` keeps the format stable between reads.
 
-The start-time probe's status is checked. A server that cannot be recorded — the probe failed, or the record could not be written — is stopped at once through that routine, nothing is recorded, and the step fails. That stop uses `--fresh`, which skips the start-time comparison: the PID was taken from `$!` moments ago by the shell that launched it, which is the only identity available when the probe itself failed. A server that has already exited, process group and all, leaves nothing to stop or record; the step fails with its log:
+The start-time probe's status is checked, and **nothing is ever signalled without a verified start time.** If the record cannot be written after the start time was read, the server is stopped at once through that routine with that start time. If the start time itself cannot be read while the server is alive, nothing is signalled: the step prints the PID and the exact command to stop it, so the user can check and stop it. Either way nothing is recorded and the step fails. A server that has already exited, process group and all, leaves nothing to stop or record; the step fails with its log:
 
 ```bash
 if ! PM="$PM" DEV_CMD="$DEV_CMD" VERIFY_DIR="$VERIFY_DIR" \
@@ -484,20 +483,21 @@ if start=$(env LC_ALL=C TZ=UTC ps -o lstart= -p "$pid") && [[ -n "$start" ]]; th
         exit 0
     fi
     echo "❌ Could not record the dev server — stopping it; nothing recorded" >&2
-    ident="$start"
+    rm -f -- "$VERIFY_DIR/dev-server.pid.tmp"
+    if ! bash "$UNDO" dev-server-unrecorded "$pid" "$start"; then
+        echo "❌ Dev server (process group $pid) could not be stopped — stop it by hand" >&2
+    fi
+    exit 1
 elif kill -0 "$pid" 2>/dev/null || kill -0 -- "-$pid" 2>/dev/null; then
-    echo "❌ Could not read the dev server's start time — stopping it; nothing recorded" >&2
-    ident="--fresh"
+    echo "❌ Could not read the dev server's start time, so it was not signalled and nothing is recorded." >&2
+    echo "   It runs as process group $pid. Check it:  ps -o pid,lstart,args -g $pid" >&2
+    echo "   then stop it:  kill -TERM -- -$pid" >&2
+    exit 1
 else
     echo "❌ Dev server exited at once — nothing to stop or record. Last output:" >&2
     tail -n 20 "$VERIFY_DIR/dev-server.log" >&2
     exit 1
 fi
-rm -f -- "$VERIFY_DIR/dev-server.pid.tmp"
-if ! bash "$UNDO" dev-server-unrecorded "$pid" "$ident"; then
-    echo "❌ Dev server (process group $pid) could not be stopped — stop it by hand" >&2
-fi
-exit 1
 EOF
 then
     exit 1
@@ -687,7 +687,7 @@ Stop processes by their tracked PIDs, never by pattern — the `shell` skill's �
 
 **Every step's status is checked, and any failure keeps `VERIFY_DIR`.** Its records are the only way to finish the cleanup later; deleting them after a partial failure turns a leftover into one nobody can attribute. An incomplete or unreadable record is a failure too, and nothing is undone from it — an empty directory would make `cd ""` stay where it is and run `down` on the wrong project, and a PID of `0` would make `kill -- -0` signal this shell's own process group.
 
-**Each record type has one routine, and every caller goes through it:** `[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh` with `dev-server`, `compose` or `env` (its header states the rules). Step 4.7's timeout stop uses the same `dev-server` routine as this step, so no path stops, takes down or removes anything on its own.
+**Each record type has one routine, and every caller goes through it:** `[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh` with `dev-server`, `compose` or `env` (its header states the rules). `compose` runs `down -v --remove-orphans`, and only on a recorded project whose name is this run's own `<default>-verify-<hex>` for this `VERIFY_DIR`; a record naming any other project is refused. `-v` is safe there because every volume in that project was created by this run. Step 4.7's timeout stop uses the same `dev-server` routine as this step, so no path stops, takes down or removes anything on its own.
 
 **The routine marks the record before acting on it.** Every check runs first; then the record is renamed to `<name>.inflight`, and if that rename fails nothing is done. When the action succeeds the `.inflight` file is deleted, so a record whose action succeeded is never acted on twice — a retry must not run `down` on a project that has since taken the same name, or signal a PID the system has since given to another process. Once the action has started and not succeeded, its outcome is unknown and the `.inflight` file stays. **A `*.inflight` file found later is refused:** it is reported for the user to check by hand, never acted on, and the run fails with `VERIFY_DIR` kept. A check that fails before the action leaves the record as it was, for a retry.
 
@@ -727,7 +727,7 @@ For detailed Playwright MCP tool documentation, see: `references/playwright-mcp.
 ## Bundled Scripts
 
 - `scripts/launch-app-stack.sh` - Detect and launch application stack (standalone usage); prints the `VERIFY_DIR` that Step 8 cleans up from, with the same records Steps 3.3 and 4.2 write
-- `scripts/cleanup-record.sh` - The one routine per record type (`dev-server`, `compose`, `env`) that every stop, `down` and `.env` removal goes through (Steps 4.6, 4.7, 8 and `launch-app-stack.sh`): checks the record, marks it in flight, acts, then settles; signals the dev server only while its PID still has the recorded start time
+- `scripts/cleanup-record.sh` - The one routine per record type (`dev-server`, `compose`, `env`) that every stop, `down` and `.env` removal goes through (Steps 4.6, 4.7, 8 and `launch-app-stack.sh`): checks the record, marks it in flight, acts, then settles; signals the dev server only while its PID still has the recorded start time; `down -v` only on this run's own project. Also names that project (`project-name`)
 - `scripts/check-playwright-mcp.sh` - Verify Playwright MCP availability
 
 ## Common Application Ports
