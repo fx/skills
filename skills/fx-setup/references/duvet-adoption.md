@@ -554,12 +554,14 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # re-derived report disagrees with it. After editing a spec or any annotation,
 # regenerate from the REPOSITORY ROOT with:
 #
-#     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+#     (cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 #
-# The loop lists duvet's default output paths, which this config uses. If you
-# change a [report.*] path below, add it and its parent directories to the loop.
-# It must stay relative and inside the repository, with no `..` segment and
-# only the characters A-Za-z0-9._/- : any other path is refused, not guarded.
+# The loop lists this config file and duvet's default output paths, which this
+# config uses. If you change a [report.*] path below, add it and its parent
+# directories to the loop, reading it from this file only while neither the file
+# nor .duvet is a symlink. It must stay relative and inside the repository, with
+# no `..` segment and only the characters A-Za-z0-9._/- : any other path is
+# refused, not guarded.
 #
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
@@ -569,9 +571,11 @@ the schema pin, the confirmed `[[source]]` block(s), and the two reports:
 # unchanged.
 #
 # The loop is not decoration. duvet writes through a symlink at any path it
-# writes, sending the snapshot or a report wherever the link points, so the
-# command refuses a symlink at each of those paths and their parent directories
-# before anything is removed or written.
+# writes, sending the snapshot or a report wherever the link points, and it
+# reads this config through a symlink too, so a linked config can name output
+# paths the loop never lists. The command refuses a symlink at this file, at
+# each output path and at their parent directories before anything is removed
+# or written.
 #
 # The `cd` is not decoration either. duvet resolves this config, every specification
 # source, and every source pattern relative to the current working directory and
@@ -635,7 +639,7 @@ reports and `.duvet/requirements/` — then verify, in the same command so nothi
 can replace a freshly written file in between:
 
 ```bash
-(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report && duvet report --ci)   # must exit 0
+(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report && duvet report --ci)   # must exit 0
 ```
 
 Substitute step 2's form for each `duvet` word, as § What duvet writes says.
@@ -829,12 +833,16 @@ the same way `fx-upgrade` leaves its migrations.
 
 ## What duvet writes
 
-**Every duvet command that writes runs only after no path it writes, and no
-parent directory of one below the root, is a symlink.** duvet opens its output
-files without checking for links, so a `.duvet/reports/report.json` or `.duvet/snapshot.txt` that is a
-symlink sends the write wherever it points (verified on duvet 0.4.3: both were
-written through to targets outside the repository). Verified on 0.4.3, from
-`$repo_root`:
+**Every duvet command that writes runs only after none of these is a symlink:
+`.duvet/config.toml`, each path it writes, and each parent directory of one
+below the root.** duvet opens its output files without checking for links, so a
+`.duvet/reports/report.json` or `.duvet/snapshot.txt` that is a symlink sends the
+write wherever it points (verified on duvet 0.4.3: both were written through to
+targets outside the repository). It reads `.duvet/config.toml` from the working
+directory and follows a symlink there just as readily, and the config is what
+names the report paths, so a linked config can point duvet's writes at paths no
+check ever listed. Every command below that writes reads that config first.
+Verified on 0.4.3, from `$repo_root`:
 
 | Command | Writes |
 |---|---|
@@ -843,8 +851,16 @@ written through to targets outside the repository). Verified on 0.4.3, from
 | `duvet query -c implementation` | `.duvet/requirements/` |
 | `duvet help` | nothing |
 
-The snapshot and report paths are the config's `[report.*] path` values. The
-command below lists duvet's defaults, which the config step 3e seeds uses;
+The snapshot and report paths are the config's `[report.*] path` values.
+**Read them only from a verified in-repo config:** from `$repo_root`, confirm
+that neither `.duvet` nor `.duvet/config.toml` is a symlink (`[ -L .duvet ] ||
+[ -L .duvet/config.toml ]` must be false) before reading it. Where either is a
+link, regenerate nothing and report no command: name the link and leave it to
+the user, because the paths a link's target lists say nothing about this
+repository. The guarded command repeats that check first in its loop, so a
+config swapped for a link after the read still stops it before duvet reads one.
+The command below lists the config itself and duvet's defaults, which the config
+step 3e seeds uses;
 **where a config names any other path, add that path and each of its parent
 directories below the root to the loop** — an unlisted output path is one the
 command never checks, and duvet writes through it. This is the one list, and the
@@ -869,7 +885,7 @@ the repository, and leave the config edit to the user. Otherwise, the command
 is:
 
 ```bash
-(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+(cd "$(git rev-parse --show-toplevel)" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
 ```
 
 **Run it only with the duvet version CI pins** — step 2's version check, with
