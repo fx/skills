@@ -130,17 +130,24 @@ This applies to skill bodies, references, scripts, test fixtures, and commit mes
 
 ## Specs and duvet
 
-`docs/specs/fx-dev-authority/index.md` states the authority boundaries of `dev`, `team`, and `spec-writer` — who may merge, who may write. Skill sentences carrying those requirements are annotated:
+Two specs constrain skill behavior:
+
+- `docs/specs/fx-dev-authority/index.md` — **authority**: who decides to merge (`dev` hands off, `team` merges within approved scope, no agent merges a release PR), and who may write — the coordinators delegate implementation, the Implementer role and `resolve-pr-feedback` under a coordinator stay inside their lane, implementation keeps to an approved contract, and `spec-writer` touches only `docs/`.
+- `docs/specs/merge-gates/index.md` — **merge gates**: what must be true before any workflow merges — required checks, automated and human review threads, evidence on the exact merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers, unconverged review loops.
+
+Both admit only properties a user relies on that must survive any rewrite of the workflows — never procedure such as step numbers, timeouts, prompt wording, or script names. Skill sentences carrying those requirements are annotated:
 
 ```markdown
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#<section-anchor>
+duvet= docs/specs/<spec>/index.md#<section-anchor>
 duvet= type=implication
 duvet# <the requirement text>
 -->
 ```
 
 The `<!--` and `-->` delimiters must sit on their own lines; duvet reads the whole line after the meta prefix and a single-line form folds the closing delimiter into the value.
+
+A new spec is invisible to duvet until `.duvet/config.toml` registers it with its own `[[specification]]` stanza, and that stanza needs `format = "markdown"` — without it duvet parses the file as an IETF RFC, extracts zero requirements, and exits 0.
 
 `.duvet/snapshot.txt` is committed, and the `Requirements traceability` workflow (`.github/workflows/duvet.yml`) runs `duvet query -c implementation` and `duvet report --ci` on every pull request and every push to `main`: it fails when a requirement has no citing annotation, or when the re-derived report disagrees with the committed snapshot. Any change to a spec or an annotation therefore regenerates and commits the snapshot in the same PR.
 
