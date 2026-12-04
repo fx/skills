@@ -20,14 +20,22 @@ reported loudly rather than left in place.
 ## The gate — identical wording in every caller
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-test -d "$repo_root/.duvet" && echo "duvet: adopted" || echo "duvet: not adopted"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$repo_root" ]; then echo "duvet: no repository"
+elif [ -d "$repo_root/.duvet" ]; then echo "duvet: adopted"
+else echo "duvet: not adopted"; fi
 ```
 
 The gate is defined at the **repository root**, so the check MUST resolve the
 root explicitly. A bare `test -d .duvet` is cwd-relative and reports "not
 adopted" for a duvet repo whenever the session's working directory is a
 subdirectory — which would offer adoption to a repo that already has it.
+
+**There is no fallback root.** Outside a git repository the gate prints `duvet:
+no repository`: offer nothing, and say once that there is no repository root to
+adopt at. Testing the working directory in its place would offer to write
+`.duvet/`, a CI workflow and a mise pin into a directory nobody called a
+repository.
 
 **If `.duvet/` exists, the repo has adopted duvet: do nothing and say nothing.**
 Do not re-offer, do not verify, do not nag. An adopted repo is not this
@@ -89,8 +97,8 @@ prompt, so it is not a change made behind their back.
 use it throughout:
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-cd "$repo_root"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -n "$repo_root" ] && cd "$repo_root" || { echo "no repository root; adopting nothing" >&2; exit 1; }
 ```
 
 This is not tidiness. duvet resolves `.duvet/config.toml`, every

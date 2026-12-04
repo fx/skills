@@ -49,9 +49,11 @@
 #   NATIVE_CHANGELOG=<files/dirs> [generated-by:<release-please|semantic-release|changesets>]
 #   DOCS_SITE=<config files/dirs>
 #   WARNING=<note>[ | <note>]...
-#                       (printed only when there is a note: "could not enter <root>;
-#                       nothing was checked" — every value above is then a default,
-#                       not a finding — or "<path> is a symlink; not read",
+#                       (printed only when there is a note: "not inside a git
+#                       repository; nothing was checked" or "could not enter
+#                       <root>; nothing was checked" — every value above is then a
+#                       default, not a finding, and REPO_ROOT is empty in the
+#                       first — or "<path> is a symlink; not read",
 #                       "<path> is a symlink; nothing under it was read" (an
 #                       ancestor), "<dir> contains symlinks; they were not read",
 #                       or "<path> leaves the repository; not read")
@@ -95,9 +97,16 @@ note() {
     WARNING="${WARNING:+$WARNING | }$1"
 }
 
-REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P 2>/dev/null)
-if [ -z "$REPO_ROOT" ] || ! cd "$REPO_ROOT" 2>/dev/null; then
-    WARNING="could not enter ${REPO_ROOT:-the repository root}; nothing was checked"
+# No fallback root. Outside a git repository there is no boundary for safe() to
+# hold paths inside, so the working directory is not checked in its place: every
+# value would be a finding about a directory nobody called a repository.
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$REPO_ROOT" ]; then
+    WARNING="not inside a git repository; nothing was checked"
+    emit
+fi
+if ! cd "$REPO_ROOT" 2>/dev/null; then
+    WARNING="could not enter $REPO_ROOT; nothing was checked"
     emit
 fi
 

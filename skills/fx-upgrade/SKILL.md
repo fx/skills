@@ -72,7 +72,9 @@ canonicalize() {
     || readlink -f "$1" 2>/dev/null \
     || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null
 }
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+# No fallback root: "in-repo" below is a claim about the root git reports.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -n "$repo_root" ] || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
 
 # is_plain <path> -> true only for a regular file that is NOT a symlink
 is_plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
@@ -259,8 +261,10 @@ early-exit path ("Already current — nothing to migrate"), come here, then stil
 run Step 7 so `git status` covers whatever adoption wrote.
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-test -d "$repo_root/.duvet" && echo "duvet: adopted" || echo "duvet: not adopted"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$repo_root" ]; then echo "duvet: no repository"
+elif [ -d "$repo_root/.duvet" ]; then echo "duvet: adopted"
+else echo "duvet: not adopted"; fi
 ```
 
 The gate is the **repository root**, so resolve it explicitly — a bare
@@ -268,6 +272,8 @@ The gate is the **repository root**, so resolve it explicitly — a bare
 whenever upgrade runs from a subdirectory.
 
 - **`duvet: adopted`** → do nothing and say nothing. Never re-offer, never nag.
+- **`duvet: no repository`** → not inside a git repository: offer nothing, and
+  say so once (`fx-setup` → `references/duvet-adoption.md` § The gate).
 - **`duvet: not adopted`** → offer adoption once, and on acceptance follow
   **`fx-setup` → `references/duvet-adoption.md`**. That file is the canonical
   procedure, shared with fx-setup: read it before offering, and do not restate or

@@ -406,13 +406,16 @@ Patterns are case-sensitive: `review.md` does not match `**/REVIEW.md`.
 ### Step 9.5: Offer Duvet Adoption (explicit mode only, once per run, only if not already adopted)
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-test -d "$repo_root/.duvet" && echo "duvet: adopted" || echo "duvet: not adopted"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$repo_root" ]; then echo "duvet: no repository"
+elif [ -d "$repo_root/.duvet" ]; then echo "duvet: adopted"
+else echo "duvet: not adopted"; fi
 ```
 
 The gate is the **repository root**, so resolve it explicitly — a bare `test -d .duvet` is cwd-relative and would offer adoption to a duvet repo whenever fx-setup runs from a subdirectory.
 
 - **`duvet: adopted`** → do nothing and say nothing. Never re-offer, never nag.
+- **`duvet: no repository`** → not inside a git repository: offer nothing, and say so once (`references/duvet-adoption.md` § The gate).
 - **`duvet: not adopted`** → offer adoption once per run, and on acceptance follow **`references/duvet-adoption.md`**. That file is the canonical procedure — read it before offering, and do not restate or reinvent any of its steps here.
 
 One clarification against fx-setup's "never delete" rule: the procedure's revert paths remove `.duvet/` and undo the edits **adoption itself made in this same run**, with the user choosing that at a prompt. That is not fx-setup deleting the user's content — the blanket prohibition still holds for everything fx-setup did not just create.

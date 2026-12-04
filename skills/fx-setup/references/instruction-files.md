@@ -126,7 +126,9 @@ canonicalize() {
     || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null
 }
 
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+# No fallback root: "in-repo" below is a claim about the root git reports.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -n "$repo_root" ] || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
 for p in AGENTS.md CLAUDE.md REVIEW.md; do
   [ -L "$p" ] || continue
   t=$(canonicalize "$p")

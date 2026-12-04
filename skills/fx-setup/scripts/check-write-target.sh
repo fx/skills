@@ -19,7 +19,10 @@
 #   REFUSED <path>: <reason>
 #
 # Exit status: 0 when every path passed, 1 when any was refused, 2 on a usage
-# error or when the repository root cannot be entered (nothing was checked).
+# error, outside a git repository, or when the repository root cannot be
+# entered (nothing was checked). There is no fallback root: a path is "inside
+# the repository" only relative to a root git reported, so with none, an OK
+# would be a claim about a boundary nobody established.
 
 set -u
 
@@ -28,7 +31,11 @@ if [ "$#" -eq 0 ]; then
     exit 2
 fi
 
-root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$root" ]; then
+    echo "not inside a git repository; nothing was checked" >&2
+    exit 2
+fi
 if ! cd "$root" 2>/dev/null; then
     echo "could not enter $root; nothing was checked" >&2
     exit 2
