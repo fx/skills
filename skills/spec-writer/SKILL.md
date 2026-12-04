@@ -208,13 +208,15 @@ Until the stanza is applied, the spec is invisible to duvet: its requirements ar
 Extraction is read-only and takes no config, so you can and MUST run it on the spec you just wrote — no registration needed first:
 
 ```bash
-scratch=$(mktemp -d)
-duvet extract -f markdown -o "$scratch/out" docs/specs/<spec-name>/index.md
-# read the count it prints and the TOMLs under "$scratch/out", then:
-rm -rf "$scratch"
+(scratch=$(mktemp -d) && [ -n "$scratch" ] && [ -d "$scratch" ] || { echo "refusing: mktemp -d returned no directory" >&2; exit 1; }
+ duvet extract -f markdown -o "$scratch/out" docs/specs/<spec-name>/index.md; rc=$?
+ [ "$rc" -eq 0 ] && find "$scratch/out" -type f -name '*.toml' -exec cat {} +
+ rm -rf -- "$scratch"; exit "$rc")
 ```
 
-**Extract under a fresh `mktemp -d` directory and remove it before you finish.** The extracted TOMLs are scratch output, not a file this skill creates: nothing of them may outlive the run, in the repository or out of it, or the skill has left a file outside `docs/` behind. A fixed path such as `/tmp/duvet-check` persists and is shared: duvet never prunes stale TOMLs, so a reused directory counts requirements from an earlier run or another spec, and concurrent runs overwrite each other. Two details of `-o` are load-bearing: it must name a path that does not exist yet — duvet 0.4.3 rejects an existing directory with `single file extraction not supported` — and it must never be omitted, because it defaults to `.` and would write the TOMLs into the repository. This extraction needs no write-target check: everything it writes lies under a directory `mktemp -d` has just created, empty and private to you, so no link can already be there.
+Run it as one command: it prints the requirement count and every extracted TOML, then removes the directory, and exits with duvet's status. **The guard is not optional.** If `mktemp -d` fails or prints nothing, `$scratch` is empty and `-o "$scratch/out"` becomes `/out` — a write outside every directory this skill may touch — so the command refuses before duvet runs. **Keep the cleanup inside the same command**, after the guard: shell variables do not survive between calls on every host, so a separate cleanup call would run `rm -rf` on an empty `$scratch`, and inside the command `rm -rf` only ever sees a path the guard has proven to be a directory. Verified under bash and zsh, including the failure path.
+
+**Extract under a fresh `mktemp -d` directory and remove it before you finish.** The extracted TOMLs are scratch output, not a file this skill creates: nothing of them may outlive the run, in the repository or out of it, or the skill has left a file outside `docs/` behind. A fixed path such as `/tmp/duvet-check` persists and is shared: duvet never prunes stale TOMLs, so a reused directory counts requirements from an earlier run or another spec, and concurrent runs overwrite each other. Two details of `-o` are load-bearing: it must name a path that does not exist yet — duvet 0.4.3 rejects an existing directory with `single file extraction not supported` — and it must never be omitted, because it defaults to `.` and would write the TOMLs into the repository. This extraction needs no write-target check: everything it writes lies under a directory `mktemp -d` has just created, empty and private to you — the guard refuses to run duvet otherwise — so no link can already be there.
 
 If the reported requirement count does not match the normative statements you wrote, the spec is malformed — fix it before finishing. A count **lower** than expected means a requirement is not a `###` heading or carries no keyword; a count **higher** means keywords leaked out of your requirement sections. The extracted TOMLs are also the authoritative quote text for whoever writes the annotations; rendered markdown is not.
 
@@ -634,7 +636,7 @@ The `rm -rf` is not optional. `duvet report` writes one TOML per current spec se
 
 **3. Whether the implementation can be traced at all.** duvet attributes annotations only from files matching a `[[source]]` pattern in `.duvet/config.toml`. Read those patterns and check them against where the new spec's implementation will plausibly live. If it falls outside every pattern, the requirements can never be satisfied no matter how carefully someone annotates — report that gap and the pattern that would close it.
 
-**Verify what you can from inside `docs/`.** Extraction is read-only, so run it exactly as "Verify the extraction yourself" above shows — under a fresh `mktemp -d` directory, removed afterwards.
+**Verify what you can from inside `docs/`.** Extraction is read-only, so run it exactly as "Verify the extraction yourself" above shows — one command that checks its fresh `mktemp -d` directory before duvet runs and removes it afterwards.
 
 The reported requirement count MUST equal the number of normative statements you wrote. A count of **0** means the spec itself is malformed — requirements are not `###` headings, or carry no keyword. A count **higher** than expected means RFC 2119 keywords leaked outside your requirement sections; find them and rewrite them as prose. (A correct count here but zero requirements in CI means the applied config stanza is missing `format = "markdown"` — duvet's IETF default fails silently and exits 0.)
 
