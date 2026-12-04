@@ -27,10 +27,20 @@
 #   0 - Stack launched and the dev server answered 2xx/3xx
 #   1 - Failed to launch stack, or the dev server never became ready
 #       (its process group is stopped; the log stays in $VERIFY_DIR)
-#   2 - The dev server never became ready and its process group survived KILL
+#   2 - The dev server never became ready and could not be stopped
 #       (the PID stays in $VERIFY_DIR/dev-server.pid)
+#
+# Every stop of the dev server goes through stop-dev-server.sh beside this
+# script, which signals the group only while the PID still has its recorded
+# start time.
 
 set -e
+
+if ! SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) \
+   || [[ ! -f "$SCRIPT_DIR/stop-dev-server.sh" ]]; then
+    echo "❌ Cannot locate stop-dev-server.sh beside this script" >&2
+    exit 1
+fi
 
 PROJECT_DIR="${1:-.}"
 cd "$PROJECT_DIR"
@@ -254,21 +264,42 @@ start_compose_services() {
         fi
     fi
 
-    # Wait for healthchecks if defined
-    if "${dc[@]}" ps --format json 2>/dev/null | grep -q '"Health"'; then
-        echo "[Compose] Waiting for services to be healthy..."
-        for i in $(seq 1 30); do
-            UNHEALTHY=$("${dc[@]}" ps --format json 2>/dev/null | grep -c '"starting"\|"unhealthy"' || true)
-            if [[ "$UNHEALTHY" -eq 0 ]]; then
-                echo "[Compose] All services healthy."
-                break
-            fi
-            echo "[Compose]   Waiting for $UNHEALTHY service(s)... ($i/30)"
-            sleep 2
-        done
-    else
+    # Wait for healthchecks if defined. Every read is checked: a failed `ps` is a
+    # failure, not "no healthchecks", and a stack still unhealthy at the timeout
+    # fails naming the services (SKILL.md Step 3.3).
+    local health svc state has_checks=false not_healthy=" (health never read)"
+    if ! health=$("${dc[@]}" ps --format '{{.Service}} {{.Health}}'); then
+        echo "[Compose] ❌ compose ps failed while checking service health" >&2
+        return 1
+    fi
+    while read -r svc state; do
+        [[ -n "$state" ]] && has_checks=true
+    done <<< "$health"
+    if ! "$has_checks"; then
         echo "[Compose] No healthchecks defined. Waiting 5s..."
         sleep 5
+    else
+        echo "[Compose] Waiting for services to be healthy..."
+        for i in $(seq 1 30); do
+            if ! health=$("${dc[@]}" ps --format '{{.Service}} {{.Health}}'); then
+                echo "[Compose] ❌ compose ps failed while checking service health" >&2
+                return 1
+            fi
+            not_healthy=""
+            while read -r svc state; do
+                if [[ -n "$state" ]] && [[ "$state" != healthy ]]; then
+                    not_healthy="$not_healthy $svc ($state)"
+                fi
+            done <<< "$health"
+            [[ -z "$not_healthy" ]] && break
+            echo "[Compose]   Waiting for:$not_healthy ($i/30)"
+            sleep 2
+        done
+        if [[ -n "$not_healthy" ]]; then
+            echo "[Compose] ❌ Services not healthy after 30 checks:$not_healthy" >&2
+            return 1
+        fi
+        echo "[Compose] All services healthy."
     fi
 
     echo "[Compose] Service status:"
@@ -353,22 +384,12 @@ install_dependencies() {
 
 # --- Server startup and readiness ---
 
+# Stop through the identity-checked routine: <pid> <recorded start time | --fresh>
 stop_dev_server() {
-    local pid="$1"
-    # A strictly positive integer only: `kill -- -0` signals this script's own group
-    if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
-        echo "[Server] ❌ Not a usable PID: '$pid'" >&2
-        return 1
-    fi
-    kill -TERM -- "-$pid" 2>/dev/null || true
-    for i in $(seq 1 10); do
-        kill -0 -- "-$pid" 2>/dev/null || return 0
-        sleep 0.5
-    done
-    kill -KILL -- "-$pid" 2>/dev/null || true
-    sleep 0.5
-    if kill -0 -- "-$pid" 2>/dev/null; then
-        echo "[Server] ❌ Process group $pid survived KILL — PID kept in $VERIFY_DIR/dev-server.pid" >&2
+    local rc=0
+    bash "$SCRIPT_DIR/stop-dev-server.sh" "$1" "$2" || rc=$?
+    if (( rc != 0 )); then
+        echo "[Server] ❌ Dev server not stopped (stop-dev-server.sh exit $rc) — PID record kept in $VERIFY_DIR" >&2
         return 1
     fi
 }
@@ -376,6 +397,7 @@ stop_dev_server() {
 wait_for_server() {
     local port="$1"
     local pid="$2"
+    local start="$3"
     local max_attempts=30
 
     echo "[Server] Waiting for http://localhost:$port..."
@@ -387,8 +409,8 @@ wait_for_server() {
             return 0
         fi
 
-        # Check if the dev server's process group died
-        if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && ! kill -0 -- "-$pid" 2>/dev/null; then
+        # Liveness probe only: has the dev server's process group died?
+        if ! kill -0 -- "-$pid" 2>/dev/null; then
             echo "[Server] ❌ Process exited unexpectedly. Last output:"
             tail -20 "$VERIFY_DIR/dev-server.log" 2>/dev/null || true
             return 1
@@ -399,10 +421,10 @@ wait_for_server() {
     done
 
     echo "[Server] ❌ Not ready after ${max_attempts} attempts:"
-    curl -fsS -o /dev/null "http://localhost:$port" 2>&1 || true
+    curl -fsS -o /dev/null "http://localhost:$port" 2>&1 || true   # shows the error; decides nothing
     echo "[Server] Last output (log kept at $VERIFY_DIR/dev-server.log):"
     tail -20 "$VERIFY_DIR/dev-server.log" 2>/dev/null || true
-    stop_dev_server "$pid" || return 2
+    stop_dev_server "$pid" "$start" || return 2
     return 1
 }
 
@@ -457,18 +479,29 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
         echo "[Server] ❌ No usable PID for the dev server: '$DEV_PID'" >&2
         exit 1
     fi
-    # PID, then the start time (empty if it already exited), moved into place.
-    # An unrecordable server is stopped at once, never left running untracked.
-    if ! printf '%s\n' "$DEV_PID" > "$VERIFY_DIR/dev-server.pid.tmp" \
-       || ! { env LC_ALL=C TZ=UTC ps -o lstart= -p "$DEV_PID" >> "$VERIFY_DIR/dev-server.pid.tmp" || true; } \
-       || ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
-        echo "[Server] ❌ Could not record the dev server — stopping it" >&2
-        stop_dev_server "$DEV_PID" || true
+    # PID and start time, the probe's status checked, moved into place. A server
+    # that cannot be recorded is stopped at once and nothing is recorded; --fresh
+    # is used only when the probe failed, on the PID $! gave moments ago.
+    if DEV_START=$(env LC_ALL=C TZ=UTC ps -o lstart= -p "$DEV_PID") && [[ -n "$DEV_START" ]]; then
+        if ! printf '%s\n%s\n' "$DEV_PID" "$DEV_START" > "$VERIFY_DIR/dev-server.pid.tmp" \
+           || ! mv -f -- "$VERIFY_DIR/dev-server.pid.tmp" "$VERIFY_DIR/dev-server.pid"; then
+            echo "[Server] ❌ Could not record the dev server — stopping it; nothing recorded" >&2
+            rm -f -- "$VERIFY_DIR/dev-server.pid.tmp"
+            stop_dev_server "$DEV_PID" "$DEV_START"
+            exit 1
+        fi
+    elif kill -0 "$DEV_PID" 2>/dev/null || kill -0 -- "-$DEV_PID" 2>/dev/null; then
+        echo "[Server] ❌ Could not read the dev server's start time — stopping it; nothing recorded" >&2
+        stop_dev_server "$DEV_PID" --fresh
+        exit 1
+    else
+        echo "[Server] ❌ Dev server exited at once — nothing to stop or record. Last output:" >&2
+        tail -n 20 "$VERIFY_DIR/dev-server.log" >&2
         exit 1
     fi
     echo "Dev server PID: $DEV_PID"
 
-    wait_for_server "$PORT" "$DEV_PID"
+    wait_for_server "$PORT" "$DEV_PID" "$DEV_START"
 
     echo ""
     echo "=== Stack is running ==="
