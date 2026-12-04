@@ -13,11 +13,13 @@
 #          already on the head satisfies the wait at once and nothing new is read.
 #
 # ⛔ RUN THIS IN THE BACKGROUND (`run_in_background: true`), redirecting stdout and
-#    stderr to a log file. The Bash tool caps a FOREGROUND `timeout` at 600 000 ms,
-#    which is BELOW this script's budget — a foreground call is guaranteed to be
-#    killed mid-poll, printing no STATUS and no exit code. That kill is exactly what
-#    made the old re-run protocol unreachable. Backgrounded processes are not
-#    subject to that cap, which is why the budget can now exceed it.
+#    stderr to a log file. The Bash tool caps a FOREGROUND `timeout` at 600 000 ms
+#    by default, which is BELOW this script's budget. A foreground call outlives
+#    that cap only by being moved to the background when it hits it (older
+#    Claude Code versions killed it instead), and its STATUS line then lands in
+#    output the caller is not reading. A missing STATUS line is
+#    exactly what made the old re-run protocol unreachable. Backgrounded processes
+#    are not subject to that cap, which is why the budget can now exceed it.
 #    Headless sessions are the one exception — nothing can wake the caller there,
 #    so it runs this in the FOREGROUND with TIMEOUT_SECONDS below that cap and
 #    relaunches on PENDING (dev/references/host-adapters.md § Headless sessions).
