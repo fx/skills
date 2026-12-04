@@ -125,6 +125,26 @@ path.
 
 ### 1. Install duvet
 
+**duvet 0.4.3 needs Rust 1.88 or newer to build, on every install path** — a
+newer duvet may raise that floor, so whichever duvet version is pinned, check its
+minimum Rust against the toolchain that builds it. Adoption **never changes the
+repo's own Rust pin** — a `rust` key in its mise config, or a
+`rust-toolchain.toml` / `rust-toolchain` file — because that pin governs the
+project's own build, which is not adoption's to move. Where that pin is below the
+minimum, the repo's toolchain cannot build duvet, so build it with an explicit
+toolchain instead:
+
+```bash
+rustup toolchain install 1.97.1 --profile minimal
+cargo +1.97.1 install duvet --version 0.4.3 --locked
+```
+
+`cargo +<ver>` outranks both a `rust-toolchain.toml` and `RUSTUP_TOOLCHAIN`
+(verified; mise exports `RUSTUP_TOOLCHAIN` for its `rust` pin), so the repo's
+pin stays as it is and keeps governing everything else. `1.97.1` is the default
+— any exact version at or above duvet's minimum works — and it is the same
+version step 6's CI job installs, so keep the two in step.
+
 **If the repo has a mise config**, pin duvet in its `[tools]` table — merging into
 the one that is already there, or adding the table if the config has none.
 
@@ -146,7 +166,8 @@ Prefer the non-`.local.toml` file when both are present: `*.local.toml` is
 conventionally gitignored and per-developer, so a pin placed there does not reach
 CI or other contributors.
 
-These are the two keys to add:
+These are the two keys to add — `rust` only where the repo pins no Rust at all,
+as the bullets below set out:
 
 ```toml
 rust = "1.97.1"
@@ -212,26 +233,50 @@ so adoption would break every unrelated tool the project pins. Verified.
   `"cargo:duvet"`. A second `rust` key in the same table is the same
   duplicate-key parse error, and *overwriting* the existing pin is a change to a
   config value that is already set — forbidden by `fx-setup`'s create-only
-  contract (see its "fx-setup MAY / MUST NOT" table). Any cargo toolchain builds
-  duvet; the repo's own pin is not adoption's to relitigate.
+  contract (see its "fx-setup MAY / MUST NOT" table). The repo's own pin is not
+  adoption's to relitigate.
+- **If the repo pins Rust in a `rust-toolchain.toml` or `rust-toolchain` file
+  instead, add no `rust` key either.** mise exports `RUSTUP_TOOLCHAIN` for a
+  `rust` key, and that outranks the file (verified), so the key would silently
+  move the whole project's Rust for every mise user.
+- **If the repo's Rust pin — either kind — is below duvet's minimum (1.88 for
+  0.4.3), do not take the mise path.** mise can build `cargo:duvet` only under
+  the repo's own Rust, which is too old for it, and the one fix that keeps mise —
+  raising the pin — is not adoption's to make. Add nothing to the mise config,
+  and ask:
+
+  ```
+  AskUserQuestion:
+    question: "This repo pins Rust <pin>, below the 1.88 that duvet <v> needs, and adoption never changes that pin. Install duvet with an explicit toolchain instead? Your mise config and Rust pin stay as they are."
+    header: "Install"
+    options:
+      - label: "cargo +<ver> install"
+        description: "rustup toolchain install <ver>, then cargo +<ver> install duvet --version <v> --locked. Nothing in the repo changes; duvet's version is pinned in-repo only by the CI workflow step 6 writes — and by nothing if the repo has no GitHub Actions"
+      - label: "Abort adoption"
+        description: "Change nothing and continue without duvet"
+  ```
+
+  On the first answer, continue on the `cargo install` path with the explicit
+  toolchain shown at the top of this step.
 - **If `"cargo:duvet"` is already pinned, leave that pin exactly as it is too and
   continue adoption** — identical rule, identical reasoning. The repo's own duvet
   pin is no more adoption's to relitigate than its `rust` pin, and blocking here
   would mean a repo that already pins and runs duvet can never adopt. If the
   pinned version is old enough to matter, say so in the final report; do not
   change it and do not stop.
-- **If an existing `rust` or `"cargo:duvet"` pin is not an exact `X.Y.Z`
-  version** — `latest`, `stable`, a prefix such as `"0.4"`, a range — still leave
-  it exactly as it is, but **never carry its value into CI**: `cargo +latest` is
-  not a valid toolchain, and `--version 0.4` floats, which is the drift these pins
-  exist to prevent. Settle this before anything is written. If step 6 will write
-  or edit a workflow (the repo has GitHub Actions), report the floating pin and
-  ask for the exact version CI installs instead, proposing the one mise resolves
-  the pin to today (`mise ls --current --json`, that tool's `version` field):
+- **If an existing `"cargo:duvet"` pin is not an exact `X.Y.Z` version** —
+  `latest`, a prefix such as `"0.4"`, a range — still leave it exactly as it is,
+  but **never carry its value into CI**: `--version 0.4` floats, which is the
+  drift these pins exist to prevent. Settle this before anything is written. If
+  step 6 will write or edit a workflow (the repo has GitHub Actions), report the
+  floating pin and ask for the exact duvet version CI installs instead, proposing
+  the one mise resolves the pin to today (`mise ls --current --json`, that tool's
+  `version` field). An existing `rust` pin needs no such question, floating or
+  not: CI never takes its Rust from the repo (step 6).
 
   ```
   AskUserQuestion:
-    question: "<config path> pins <tool> = \"<value>\", which is not an exact version, so CI cannot install it reproducibly. Which exact version should the duvet CI job install? Your pin stays as it is."
+    question: "<config path> pins cargo:duvet = \"<value>\", which is not an exact version, so CI cannot install it reproducibly. Which exact duvet version should the CI job install? Your pin stays as it is."
     header: "CI pin"
     options:
       - label: "Use <resolved X.Y.Z>"
@@ -253,18 +298,24 @@ Then run `mise install` from `$repo_root`.
 - The `cargo:` prefix is **required**. duvet is not in mise's registry, so a
   plain `mise use duvet` does not resolve. `cargo:duvet` goes through mise's
   cargo backend and works (verified installing 0.4.3).
-- `rust` is needed because that backend needs a cargo toolchain.
+- `rust` is added, where the repo pins no Rust, because that backend needs a
+  cargo toolchain — one at or above duvet's minimum (1.88 for 0.4.3).
 - **Every version adoption writes is exact — never `latest`.** `latest` would let one
   contributor regenerate the snapshot with a different duvet than CI verifies it
   with; a floating `rust` reintroduces that one level down. `1.97.1` is a
   placeholder for a current stable — substitute the version the repo actually
-  wants, but substitute *a version*.
-- **CI installs these same two versions** (step 6) — or, for a floating existing
+  wants, at or above duvet's minimum, but substitute *a version*.
+- **CI installs this same duvet version** (step 6) — or, for a floating existing
   pin, the exact version chosen for it above — for the same reason: a
   snapshot regenerated with one duvet and verified with another fails with no
-  change in the specs.
+  change in the specs. CI's Rust is its own exact pin, never the repo's: the
+  toolchain only builds duvet, and does not change what it reports.
 
-**If no mise config exists at any of those paths**, do not assume — ask:
+**If no mise config exists at any of those paths**, do not assume — ask. The
+Rust-pin rules above bind a created `mise.toml` too: no `rust` key where a
+toolchain file pins Rust, and where that pin is below duvet's minimum, drop the
+"Create mise.toml" option and offer the explicit-toolchain `cargo +<ver>
+install` form instead of the plain one.
 
 ```
 AskUserQuestion:
@@ -272,9 +323,9 @@ AskUserQuestion:
   header: "Install"
   options:
     - label: "Create mise.toml"
-      description: "Minimal mise.toml pinning rust + cargo:duvet. Reproducible for every contributor, but introduces mise to a repo that does not use it"
+      description: "Minimal mise.toml pinning cargo:duvet (and rust, where the repo pins none). Reproducible for every contributor, but introduces mise to a repo that does not use it"
     - label: "cargo install"
-      description: "cargo install duvet --version 0.4.3 --locked. No new tooling, but no mise pin: the version is pinned in-repo only by the CI workflow step 6 writes — and by nothing if the repo has no GitHub Actions — so contributors must match it by hand or regenerate the snapshot inconsistently"
+      description: "cargo install duvet --version 0.4.3 --locked, which needs Rust 1.88 or newer — under an older repo pin, the explicit-toolchain cargo +<ver> form. No new tooling, but no mise pin: the version is pinned in-repo only by the CI workflow step 6 writes — and by nothing if the repo has no GitHub Actions — so contributors must match it by hand or regenerate the snapshot inconsistently"
     - label: "Abort adoption"
       description: "Change nothing and continue without duvet"
 ```
@@ -607,8 +658,11 @@ jobs:
       # Installed directly rather than through the awslabs/duvet action, which
       # internally uses a floating third-party action tag and installs the
       # floating `stable` toolchain. Every version is pinned here: rustup
-      # installs the pinned Rust, `--version` pins duvet itself, and `--locked`
-      # pins its dependency tree to the crate's published Cargo.lock.
+      # installs the pinned Rust (duvet 0.4.3 needs >= 1.88), and `cargo +<ver>`
+      # builds with it whatever the repo's own toolchain file pins; `--version`
+      # pins duvet itself, and `--locked` pins its dependency tree to the
+      # crate's published Cargo.lock. Keep the Rust version in step with the
+      # duvet version.
       - name: Install duvet
         run: |
           rustup toolchain install 1.97.1 --profile minimal
@@ -628,14 +682,21 @@ jobs:
         run: duvet report --ci
 ```
 
-- **Take both versions from step 1, and only exact ones.** `0.4.3` and `1.97.1`
-  stand for the exact `cargo:duvet` and `rust` versions step 1 settled: a pin it
-  wrote, an existing exact pin, or the version the user chose for a floating
-  existing pin (step 1). Never a non-exact value. On the `cargo install` path the
-  repo pins neither: use the duvet version step 1 installed and a current stable
-  Rust, and this workflow becomes the repo's only pin. duvet 0.4.3 needs Rust 1.88 or newer. Building with the image's
-  preinstalled Rust instead would let the toolchain change whenever the image
-  does.
+- **Take duvet's version from step 1, and only an exact one.** `0.4.3` stands
+  for the exact `cargo:duvet` version step 1 settled: a pin it wrote, an existing
+  exact pin, the version the user chose for a floating existing pin, or — on the
+  `cargo install` path, where the repo pins none and this workflow becomes its
+  only pin — the version step 1 installed. Never a non-exact value.
+- **The job's Rust is its own, never the repo's.** `1.97.1` is a concrete Rust at
+  or above duvet's minimum (1.88 for 0.4.3); keep it, or substitute another exact
+  version that meets the minimum, and keep it in step with the duvet version —
+  a duvet upgrade that raises the floor needs this raised with it. **Never copy
+  the repo's own Rust pin here**, and never change that pin: a repo pinned below
+  the minimum would hand the job a toolchain that cannot build duvet, while
+  `cargo +<ver>` outranks a `rust-toolchain.toml` (verified), so the job builds
+  with its own pin whatever the repo pins. Never a floating channel (`stable`,
+  `latest`, `nightly`) either, and never the image's preinstalled Rust, which
+  changes whenever the image does.
 - **Never reach a floating ref.** Pin every `uses:` to a full commit SHA with its
   tag in a comment — resolve a tag with `gh api
   repos/<owner>/<action>/commits/<tag> --jq .sha` — and pin `runs-on` to an image
@@ -674,7 +735,9 @@ Report the two commands — `duvet query -c implementation` and `duvet report --
 `.duvet/snapshot.txt` has to be in the checkout for `--ci` to work. **On the
 `cargo install` path, also say that nothing in the repo pins duvet's version**,
 and name the one to install everywhere: `cargo install duvet --version <v>
---locked` with the version step 1 installed. Then get an explicit decision:
+--locked` with the version step 1 installed, on Rust 1.88 or newer for 0.4.3 —
+`cargo +<ver> install duvet --version <v> --locked` where the repo pins an older
+Rust (step 1). Then get an explicit decision:
 
 ```
 AskUserQuestion:
@@ -786,13 +849,14 @@ was not written:
 
 ```
 Duvet adopted:
-  <mise config path>  + cargo:duvet 0.4.3 (rust already pinned / + rust <version>)
+  <mise config path>  + cargo:duvet 0.4.3 (rust already pinned / rust pinned by <toolchain file>, no rust key / + rust <version>)
                         — or: cargo:duvet <version> already pinned, left as-is
                         — or, per floating existing pin: <tool> = "<value>" is NOT exact,
                           left as-is; CI installs <X.Y.Z> (chosen at adoption) — or, with
                           no CI workflow, nothing in the repo pins <tool> exactly
-                        — or: cargo install duvet --version <v> --locked; pinned in-repo only by the CI workflow
-                        — or: cargo install duvet --version <v> --locked; NO in-repo pin (no CI workflow) — install duvet <v> everywhere
+                        — or: mise path not taken — repo pins Rust <pin>, below duvet's minimum; left as-is
+                        — or: cargo [+<ver>] install duvet --version <v> --locked; pinned in-repo only by the CI workflow
+                        — or: cargo [+<ver>] install duvet --version <v> --locked; NO in-repo pin (no CI workflow) — install duvet <v> everywhere
   .duvet/config.toml  created (snapshot + JSON report, no specifications yet)
                         [[source]]: <the confirmed patterns, with comment styles>
   .duvet/snapshot.txt bootstrapped (empty — no specs registered yet)
