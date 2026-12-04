@@ -540,5 +540,10 @@ restates Steps 1–8.
   STOP and report it to the user.
 - **Absence of feedback is not evidence of quality.** A reviewer that has not run,
   a poll that saw nothing, and a timeout are all *unreviewed*, not clean.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+  duvet= type=implication
+  duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+  -->
 - **Resolution is not the same as a fix.** A thread ends resolved either way; only
   a blocking finding requires the artifact to change.

@@ -13,6 +13,8 @@ description: "Explicit-use only — invoke when the user explicitly names this s
 > `.agents` on Codex (`[SKILLS_DIR]/dev/references/host-adapters.md` § `[AGENT_DIR]`).
 > Substitute it; never write a literal `.claude/` path on another host.
 
+**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged except where § What `team` adds to `dev` replaces it — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires. `dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
+
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#the-team-coordinator-delegates-all-implementation
 duvet= type=implication
@@ -25,8 +27,6 @@ duvet= type=implication
 duvet# The `team` coordinator MUST NOT create a commit itself, including a documentation-only correction.
 -->
 
-**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged except where § What `team` adds to `dev` replaces it — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires. `dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
-
 ## ⛔ First action: load `dev` (BLOCKING)
 
 **Before you write the Scope Brief, create a task, or spawn anyone, load `dev` in its Lifecycle role** (`Skill tool: skill='dev'`) and read it through. This skill does not restate `dev`'s lifecycle; it runs `dev`'s steps for each change, and every step number it cites (2.5, 4.5, 6.3, 8.1, …) is `dev`'s.
@@ -36,6 +36,11 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
 ## What `team` adds to `dev`
 
 - **Automatic, end to end.** Runs every `dev` step for every change in the approved scope without pausing for confirmation — several changes, waves, parallel implementers in worktrees (STEP 2.5). **This replaces `dev` § Multi-PR Tasks**: that one-PR-at-a-time, wait-for-approval rule belongs to the attended `dev` lifecycle, and `team` may have several PRs open at once.
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#team-runs-may-merge-within-approved-scope
+  duvet= type=implication
+  duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
+  -->
 - **Merges each PR itself.** Once a PR passes `dev`'s Step 8.1 merge gates and this skill's MERGE GATE CHECKLIST, `team` merges it. That replaces `dev`'s Step 8.4 hand-off: `team` never stops at a PR boundary while approved work remains.
 - **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule — then shuts down (STEP 4).
 
@@ -131,18 +136,12 @@ Before spawning anything, write down the **Scope Brief**. It is what every teamm
 
 ### The sprawl STOP rule for autonomous runs
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#team-runs-may-merge-within-approved-scope
-duvet= type=implication
-duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
--->
-
 `/team` exists to run unattended for a long time, so **duration, task count, PR count, and effort are NEVER reasons to stop**. Working through an approved backlog is the job — do not check in between waves, and do not ask permission for the next approved task.
 
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#req-007-work-beyond-the-contract-needs-an-amendment-or-a-stop
+duvet= docs/specs/fx-dev-authority/index.md#req-007-scope-growth-needs-the-user-s-approval
 duvet= type=implication
-duvet# Work beyond the approved contract MUST NOT be implemented unless the user first approves an amendment to that contract, and a run without one stops and reports that work instead.
+duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 -->
 
 Stop and inform the user **only** when a task requires something the approved contract does not cover:
@@ -151,7 +150,13 @@ Stop and inform the user **only** when a task requires something the approved co
 - An architectural decision no approved document has made
 - A migration, dependency, or breaking change the contract never mentioned
 - A destructive or irreversible action not implied by the request
-- An unresolved review thread opened by a person on one of your PRs. That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
+- An unresolved review thread opened by a person on one of your PRs.
+  <!--
+  duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+  duvet= type=implication
+  duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+  -->
+  That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -405,18 +410,6 @@ duvet= type=implication
 duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 -->
 
-<!--
-duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
-duvet= type=implication
-duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
--->
-
-<!--
-duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
-duvet= type=implication
-duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
--->
-
 | # | Gate | How to verify | Blocking? |
 |---|------|--------------|-----------|
 | 1 | **CI checks green** | `gh pr checks <NUMBER>` — every check must pass, the `CodeRabbit` check included, with the one exception `dev` Step 8.1 names: a `CodeRabbit` check whose own result on the merge head names the rate limit as its only failure — confirmed on that SHA as Step 8.1 prescribes, never inferred from gate 2b's record alone — once gate 2b recorded `skipped (rate-limited)`. One failing for any other reason, or whose reason cannot be read, blocks | YES |
@@ -486,12 +479,18 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 Waiters exist for Copilot and CodeRabbit only, and those are the only two this workflow requests. Should an automated reviewer outside `resolve-pr-feedback`'s § Supported Reviewers table post threads anyway, they still gate the merge and you settle them by hand (`[SKILLS_DIR]/dev/references/scope-contract.md` § Injecting the brief into reviews) — a clean `resolve-pr-feedback` report does not cover them.
 
 <!--
+duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
+-->
+
+Apply `dev` Steps 2.5 and 6.3 as the canonical reviewer policy: maintain the coordinator-owned finding ledger, fix every **blocking** finding and only those (`[SKILLS_DIR]/dev/references/scope-contract.md` § Blocking — the class name does not decide it; a reviewer-originated Material or Substantive entry blocks whatever its class), and rerun only reviewer state invalidated by the latest delta. Do not restart every reviewer after each push or seek zero suggestions. Settle all required threads within the bounded remediation rounds. **If CodeRabbit reports a rate/quota limit or cooldown at any point, stop its loop immediately, report once, record `skipped (rate-limited)`, and continue without waiting or escalating — after fixing the blocking findings it already delivered and settling every thread it already posted.** The degradation waives only the passes that never ran (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited), never work already on the PR. Copilot must still satisfy its mandatory review gate.
+
+<!--
 duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
 duvet= type=implication
 duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
 -->
-
-Apply `dev` Steps 2.5 and 6.3 as the canonical reviewer policy: maintain the coordinator-owned finding ledger, fix every **blocking** finding and only those (`[SKILLS_DIR]/dev/references/scope-contract.md` § Blocking — the class name does not decide it; a reviewer-originated Material or Substantive entry blocks whatever its class), and rerun only reviewer state invalidated by the latest delta. Do not restart every reviewer after each push or seek zero suggestions. Settle all required threads within the bounded remediation rounds. **If CodeRabbit reports a rate/quota limit or cooldown at any point, stop its loop immediately, report once, record `skipped (rate-limited)`, and continue without waiting or escalating — after fixing the blocking findings it already delivered and settling every thread it already posted.** The degradation waives only the passes that never ran (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited), never work already on the PR. Copilot must still satisfy its mandatory review gate.
 
 If CodeRabbit is not configured (its waiter reports `STATUS=NOT_CONFIGURED`, exit 3), report once and proceed — that status is terminal, so never retry or wait it out — after settling any CodeRabbit thread already on the PR (`fx-review` → `references/coderabbit.md`'s `NOT_CONFIGURED` row). Do not silently skip ordinary failures; the optional exception is specifically for CodeRabbit throttling.
 
@@ -590,12 +589,6 @@ When all tasks are complete and every PR is merged — or blocked and reported u
 
 ## Coordinator Rules (NON-NEGOTIABLE)
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#req-003-the-team-coordinator-never-commits
-duvet= type=implication
-duvet# The `team` coordinator MUST NOT create a commit itself, including a documentation-only correction.
--->
-
 - **ALWAYS load `dev` before anything else** — before the Scope Brief and before any spawn. This skill runs `dev`'s steps; it does not restate them.
 - **ALWAYS spawn implementers with the template** in **Restated here because they did not survive by reference** — `Load the dev skill (Skill tool: skill='dev') and act in its Implementer role`, plus handle, tier, and the Scope Brief verbatim. A hand-written implementer prompt with no skill load is a merge-gate failure (gate 8).
 - **NEVER push a candidate head or open a PR before `dev` Step 4.5's local review has converged on it** (gate 7).
@@ -604,6 +597,11 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
 - **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs in the lead's working directory, and the flag on the call launches a plain subagent instead of a teammate (STEP 2.5). For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's.
 - **NEVER write code yourself** — all implementation goes through implementers
 - **NEVER create branches or commits** — implementers handle this
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#req-003-the-team-coordinator-never-commits
+  duvet= type=implication
+  duvet# The `team` coordinator MUST NOT create a commit itself, including a documentation-only correction.
+  -->
 - **NEVER delegate the full SDLC to a single agent** (`dev`'s Lifecycle role) — it inlines everything and skips the later steps. True on every host: the failure is prompt scope, not whether delegates can nest
 - **NEVER delegate PR creation or a PR metadata edit** — load `github` and run `gh pr create` / `gh pr edit` yourself (`dev` Step 5). A spawned agent inherits your prompt, not your skills, so the PR conventions would not reach it.
 - **NEVER skip PR inspection** — read every teammate's branch diff against its task before you open its PR (PRs open ready for review, `dev` Step 5, so there is no later "mark ready" step to inspect at)

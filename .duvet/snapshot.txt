@@ -3,7 +3,7 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
     TEXT[!MUST,implication]: A `dev` run MUST obtain explicit approval from the user before merging any pull request it produced.
 
   SECTION: [REQ-001: Dev Hands Off at an Unmerged Pull Request](#req-001-dev-hands-off-at-an-unmerged-pull-request)
-    TEXT[!MUST,implication]: A `dev` lifecycle MUST end at an unmerged pull request handed back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+    TEXT[!MUST,implication]: A `dev` lifecycle that `team` is not running MUST go no further than handing an unmerged pull request back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
 
   SECTION: [Team Runs May Merge Within Approved Scope](#team-runs-may-merge-within-approved-scope)
     TEXT[!MAY,implication]: A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
@@ -26,14 +26,14 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
   SECTION: [REQ-004: Implementer Delegates Do Not Drive the Pull Request](#req-004-implementer-delegates-do-not-drive-the-pull-request)
     TEXT[!MUST,implication]: An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
 
-  SECTION: [REQ-005: A Resolver Under a Coordinator Makes No Writes](#req-005-a-resolver-under-a-coordinator-makes-no-writes)
-    TEXT[!MUST,implication]: When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit, commit, or push.
+  SECTION: [REQ-005: A Resolver Under a Coordinator Leaves the Branch Alone](#req-005-a-resolver-under-a-coordinator-leaves-the-branch-alone)
+    TEXT[!MUST,implication]: When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
 
   SECTION: [REQ-006: Implementation Requires an Approved Contract](#req-006-implementation-requires-an-approved-contract)
     TEXT[!MUST,implication]: Implementation MUST NOT begin against a contract document whose approval for implementation cannot be confirmed.
 
-  SECTION: [REQ-007: Work Beyond the Contract Needs an Amendment or a Stop](#req-007-work-beyond-the-contract-needs-an-amendment-or-a-stop)
-    TEXT[!MUST,implication]: Work beyond the approved contract MUST NOT be implemented unless the user first approves an amendment to that contract, and a run without one stops and reports that work instead.
+  SECTION: [REQ-007: Scope Growth Needs the User's Approval](#req-007-scope-growth-needs-the-user-s-approval)
+    TEXT[!MUST,implication]: Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 
   SECTION: [Spec Writer Touches Only the Docs Tree](#spec-writer-touches-only-the-docs-tree)
     TEXT[!MUST,implication]: The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.

@@ -4,7 +4,7 @@
 
 Three skills in this catalog act on a repository with materially different powers. `dev` drives a single change to a merge-ready pull request and hands it back to the user unmerged. `team` runs unattended across a backlog the user approved up front and merges its own pull requests within that approved scope. `spec-writer` writes documentation and nothing else.
 
-`dev` is also loaded in a second role. A coordinator — `dev` itself, `team`, or another workflow — delegates implementation to a sub-agent that loads `dev` in its **Implementer** role; that delegate writes code and commits for the coordinator, and holds none of either coordinator's merge authority or pull request ownership. `resolve-pr-feedback` likewise runs under a coordinator and writes nothing there.
+`dev` is also loaded in a second role. A coordinator — `dev` itself, `team`, or another workflow — delegates implementation to a sub-agent that loads `dev` in its **Implementer** role; that delegate writes code and commits for the coordinator, and holds none of either coordinator's merge authority or pull request ownership. `resolve-pr-feedback` likewise runs under a coordinator and leaves every change to the branch to it.
 
 This spec states the **authority boundaries** of those skills: who decides to merge a pull request, which pull requests no agent merges, and who may write files and commit — including the approved contract that bounds what gets written at all. What must be true before anyone merges is a separate question, owned by [Merge Gates](../merge-gates/index.md).
 
@@ -38,9 +38,9 @@ A `dev` run MUST obtain explicit approval from the user before merging any pull 
 
 ### REQ-001: Dev Hands Off at an Unmerged Pull Request
 
-The approval above is not given inside the lifecycle. `dev` ends at its handoff, and the user's later "merge it" is a request of its own: the lifecycle's orchestration does not resume, and the merge rests on the gates as they stand when the user asks, not on what the lifecycle saw when it handed off.
+The approval above is not given inside the lifecycle. `dev` goes no further than its handoff, and the user's later "merge it" is a request of its own: the lifecycle's orchestration does not resume, and the merge rests on the gates as they stand when the user asks, not on what the lifecycle saw when it handed off. A lifecycle can stop earlier than the handoff — at an escalation, or an unanswered question — and when `team` runs the lifecycle, `team`'s own merge replaces the handoff.
 
-A `dev` lifecycle MUST end at an unmerged pull request handed back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+A `dev` lifecycle that `team` is not running MUST go no further than handing an unmerged pull request back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
 
 #### Scenario: The user approves after the handoff
 
@@ -85,7 +85,7 @@ An agent MUST NOT merge a release pull request, whatever merge authority its wor
 
 - **GIVEN** a workflow that needs a dependency's new version, which only a pending release pull request would publish
 - **WHEN** it finds that release pull request
-- **THEN** it stops and asks the user to merge it, and does not merge it even with write access to that repository
+- **THEN** it stops and reports that a person — the user or that repository's maintainer — has to merge it, and does not merge it even with write access to that repository
 
 ### The Dev Coordinator Delegates Implementation Writes
 
@@ -154,11 +154,11 @@ An agent acting in the `dev` Implementer role MUST NOT create or edit a pull req
 - **WHEN** it has committed the fixes
 - **THEN** it reports its commits to its coordinator, and the coordinator — not the implementer — updates the pull request and launches the reviewers and the CI wait
 
-### REQ-005: A Resolver Under a Coordinator Makes No Writes
+### REQ-005: A Resolver Under a Coordinator Leaves the Branch Alone
 
-A coordinator batches every channel's blocking findings into one fix and one push. A resolver that fixed its own source's findings on the same branch would be a second fix path racing that one, and each of its pushes would spend a review and CI cycle the coordinator did not plan.
+A coordinator batches every channel's blocking findings into one fix and one push. A resolver that fixed its own source's findings on the same branch would be a second fix path racing that one, and each of its pushes would spend a review and CI cycle the coordinator did not plan. The resolver still replies to and resolves the automated threads it settles; what it leaves to the coordinator is every change to the branch.
 
-When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit, commit, or push.
+When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
 
 #### Scenario: A coordinator hands the resolver failing checks
 
@@ -191,11 +191,15 @@ Implementation MUST NOT begin against a contract document whose approval for imp
 - **WHEN** the run freezes its contract
 - **THEN** the user's request, as captured in the Scope Brief, is the contract it implements against
 
-### REQ-007: Work Beyond the Contract Needs an Amendment or a Stop
+### REQ-007: Scope Growth Needs the User's Approval
 
-An approved contract is only a bound if the run keeps to it. Work it does not cover — another subsystem, a migration, an architectural decision no document made — is work the user never approved, however reasonable it looks from inside the run.
+An approved contract is only a bound if the run keeps to it. Work that needs materially more than the request or contract implies is work the user never approved, however reasonable it looks from inside the run, so the run delivers what is in scope, stops, and reports the rest. Where the contract is a change document, the approval it needs takes the form of an amendment to that document.
 
-Work beyond the approved contract MUST NOT be implemented unless the user first approves an amendment to that contract, and a run without one stops and reports that work instead.
+Growth is measured against what the request's own framing implies, so the threshold moves with it: a request framed as narrow stops at any overrun, and one framed as open-ended has already authorized depth and stops only at an architectural fork or an irreversible action. For `team`, the only trigger is work outside the approved spec, change document, or task list — never duration, task count, or effort.
+
+Work inside the request's natural boundary is not growth and needs no approval: tests for the code the change writes, documentation the change invalidates, fixing a build or test the change broke, following an approved document to completion, and fixing every blocking review finding — including one in the out-of-scope class that blocks by its materiality, which is fixed without an amendment.
+
+Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 
 #### Scenario: A task reaches beyond the approved scope
 
@@ -205,9 +209,21 @@ Work beyond the approved contract MUST NOT be implemented unless the user first 
 
 #### Scenario: A dev change turns out to need a migration
 
-- **GIVEN** a `dev` run whose approved contract does not mention a data migration
+- **GIVEN** a `dev` run on a request of ordinary size whose approved contract does not mention a data migration
 - **WHEN** implementation shows that one is needed
 - **THEN** the run delivers what is in scope, stops, and reports the migration to the user instead of writing it
+
+#### Scenario: A blocking review finding outside the planned work
+
+- **GIVEN** a reviewer finding in the out-of-scope class that nonetheless blocks the merge by its materiality
+- **WHEN** the run acts on it
+- **THEN** it is fixed in the same pull request, with no amendment and no stop
+
+#### Scenario: Work inside the natural boundary
+
+- **GIVEN** a change that breaks an existing test and makes a paragraph of documentation wrong
+- **WHEN** the run finds both
+- **THEN** it fixes the test and updates the documentation without stopping to ask
 
 ### Spec Writer Touches Only the Docs Tree
 
@@ -235,13 +251,13 @@ The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` t
 
 Release pull requests sit outside both models. No agent merges one, whichever model it runs under (REQ-002).
 
-A delegate in `dev`'s Implementer role sits beneath both models and holds neither: it never decides to merge, and it never drives the pull request, whichever coordinator spawned it. `resolve-pr-feedback` under a coordinator sits beneath them in the same way, as a reader that returns findings rather than a writer.
+A delegate in `dev`'s Implementer role sits beneath both models and holds neither: it never decides to merge, and it never drives the pull request, whichever coordinator spawned it. `resolve-pr-feedback` under a coordinator sits beneath them in the same way: it settles threads, but returns every fix to the coordinator rather than touching the branch.
 
 `spec-writer` sits outside both models. It never opens or merges a pull request; its output is a document that a later `dev` or `team` run implements. Its only authority boundary that needs stating is the write boundary.
 
 ### The Contract Bounds Write Authority
 
-Delegation decides *which* agent writes; the approved contract decides *what* may be written at all (REQ-006, REQ-007). The two are independent: a correctly delegated implementer still has no authority to build what the contract does not cover, and a contract amendment widens what is built without changing who builds it. An amendment changes product scope only; it cannot waive a merge gate.
+Delegation decides *which* agent writes; the approved contract decides *what* may be written at all (REQ-006, REQ-007), with the request's natural boundary and every blocking review finding inside it. The two are independent: a correctly delegated implementer still has no authority to build what the contract does not cover, and a contract amendment widens what is built without changing who builds it. An amendment changes product scope only; it cannot waive a merge gate.
 
 ### Enforcement
 
@@ -281,4 +297,4 @@ The skills contain a great deal of ordering: numbered SDLC steps, review passes,
 | 2026-08-09 | Initial spec created — merge and write authority for `dev`, `team`, and `spec-writer`, transcribed from the current skill documents | — |
 | 2026-10-09 | Added Implementer Delegates Hold No Merge Authority — `dev` gains an Implementer role that replaces the removed `coder` skill as the delegate every coordinator sends implementation to | — |
 | 2026-12-03 | Required Checks Gate Every Merge names its one exception — a `CodeRabbit` check whose own result on the merged commit names a rate limit as its only failure, once the degradation is recorded and its delivered feedback is settled — with a scenario; the human-thread open question is resolved (an open human thread hands the pull request back to the user in both `dev` and `team`) | — |
-| 2026-12-04 | Trimmed to authority. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved to [Merge Gates](../merge-gates/index.md) with their scenarios, as did the human-thread design note and its resolved open question. Added REQ-001 through REQ-007: the `dev` handoff, release pull requests, the `team` coordinator never committing, Implementer delegates not driving the pull request, `resolve-pr-feedback` making no writes under a coordinator, the approved contract, and work beyond it. The "user approves the merge" scenario was replaced by REQ-001's post-handoff scenarios, and "A task reaches beyond the approved scope" moved under REQ-007. The `team` coordinator-commit open question is resolved by REQ-003 | — |
+| 2026-12-04 | Trimmed to authority. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved to [Merge Gates](../merge-gates/index.md) with their scenarios, as did the human-thread design note and its resolved open question. Added REQ-001 through REQ-007: the `dev` handoff, release pull requests, the `team` coordinator never committing, Implementer delegates not driving the pull request, `resolve-pr-feedback` leaving the branch alone under a coordinator, the approved contract, and scope growth needing the user's approval. The "user approves the merge" scenario was replaced by REQ-001's post-handoff scenarios, and "A task reaches beyond the approved scope" moved under REQ-007. The `team` coordinator-commit open question is resolved by REQ-003 | — |
