@@ -154,6 +154,11 @@ Classify every symlink **before** planning to copy anything:
 | `SYMLINK -> in-repo` | Replace the link with a regular file holding the target's content. A `CLAUDE.md -> AGENTS.md` link has no content of its own — plan a delete, not a merge |
 | `SYMLINK -> ESCAPES REPO` or unresolvable | **Plan to delete the link and seed the path fresh. Do NOT plan to copy the contents, and do not read them.** `~/.claude/CLAUDE.md` holds private, machine-wide instructions; inlining them into a tracked, possibly public, `AGENTS.md` leaks them. Report the path so the user can port what they want, themselves |
 
+Step 4 applies every link row as shape (b): the link is removed as a link, and
+anything that replaces it is written fresh as a regular file. Never plan a move,
+a copy or a write through a link — the move check refuses its source, and a copy
+or write lands in the target.
+
 This is a privacy boundary, not a style preference. **When in doubt, do not copy.**
 
 ### Step 3: Confirm before touching anything
@@ -190,29 +195,55 @@ If the user cancels, stop immediately and change nothing.
 
 ### Step 4: Apply
 
-Work migration by migration. Prefer `git mv` so history follows the content, and
-fall back to plain `mv` — the file may be untracked, and `git mv` aborts on
-untracked paths. The move runs only when both paths pass the write check below:
+Work migration by migration. **Check every path before creating, writing, moving,
+or deleting it** — in this step and in Step 5 — with the write rule of `fx-setup`
+→ `references/adoption.md` § Who gates on what:
+
+```bash
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>
+```
+
+A refused path is not touched; name it in the Step 7 report. Every change is one
+of two shapes, and each is checked its own way. The script refuses any path that
+is itself a symlink — that is its job — so a link is never handled as shape (a).
+
+**(a) Moving a regular file.** Prefer `git mv` so history follows the content,
+and fall back to plain `mv` — the file may be untracked, and `git mv` aborts on
+untracked paths. The move runs only when both paths pass:
 
 ```bash
 bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <src> <dst> &&
   { git mv <src> <dst> 2>/dev/null || mv <src> <dst>; }
 ```
 
-**Check every path before creating, writing, moving, or deleting it** — in this
-step and in Step 5 — with the write rule of `fx-setup` → `references/adoption.md`
-§ Who gates on what:
+**(b) Deleting or replacing a link Step 2 classified.** Check the link's parent
+directory — `.` for a root file, which always passes — and remove the link
+itself, without following it:
 
 ```bash
-bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path>
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <parent-dir> &&
+  rm -- <link>
 ```
 
-A refused path is not touched; name it in the Step 7 report. The one exception is
-a link Step 2 classified: it is replaced or deleted *as a link* (`rm` on a link
-removes the link, not its target), so check its directory instead — `.` for a
-root file, which always passes. A symlinked `.github` is never that exception:
-deleting `.github/copilot-instructions.md` through it deletes a file outside the
-repository.
+The parent must pass because a link reached through a linked directory is
+outside the repository: a symlinked `.github` makes `rm
+.github/copilot-instructions.md` delete a file wherever `.github` points. `rm`
+on the link itself removes the link, never its target.
+
+A replacement is then created as a new regular file, only after the path passes
+the check on its own — the link is gone, so the path now passes only if nothing
+on it is a link:
+
+```bash
+bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <link> &&
+  <write the new regular file at <link>>
+```
+
+Where Step 2 planned the target's content for it, read that content from the
+target's own in-repo path, which Step 1 printed — never through the link.
+**Never `cp`, `>`, or an editor's write through the old link:** each follows it
+and edits the target — `AGENTS.md` itself for a `CLAUDE.md -> AGENTS.md` link, a
+file outside the repository for an escaping one.
 
 **Never delete convention content.** Every rule in a legacy file must land in
 `AGENTS.md` or `REVIEW.md`, or be reported as deliberately dropped. "I rewrote
@@ -230,6 +261,10 @@ seed blocks from `fx-setup` Steps 6.3, 7, 8.2, 8.3 and 9, and decide whether
 each is absent by its own marker — for the task-tracking block, fx-setup 6.2's
 `Each task lives in exactly one place`, never a bare `/project-management`
 mention, which an unrelated line elsewhere in `AGENTS.md` can satisfy.
+
+A path Step 4 (b) cleared of a link is absent here like any other: check it with
+`check-write-target.sh`, then write a regular file. Never write to a path that
+is still a link — the write lands in its target.
 
 **Do NOT invoke `fx-setup` here.** It also scaffolds `docs/specs`,
 `docs/changes`, `tasks.md`, and the index files. This skill migrates instruction
