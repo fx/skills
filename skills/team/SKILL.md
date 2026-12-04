@@ -284,7 +284,7 @@ Choose by the **shape of the task**, not by how important it feels.
 
 Two constraints worth knowing rather than rediscovering:
 
-- **Tier and reasoning effort are different dials, and not every host exposes both.** Where effort is settable per spawn (Codex), raise it too for the judgment-heavy roles, not just the tier. Where it is not (Claude Code, which inherits it from the session), the tier is the only lever you have — do not expect a `large` delegate to think harder merely because the task is hard.
+- **Tier and reasoning effort are different dials, and not every host lets a skill set both.** Where effort is settable per spawn (Codex), raise it too for the judgment-heavy roles, not just the tier. On Claude Code, whose `Agent` tool reserves its `effort` parameter for an explicit request that this table does not make, the delegate inherits the session's effort and the tier is the only lever you have — do not expect a `large` delegate to think harder merely because the task is hard.
 - **The smallest tier may carry a reduced context ceiling.** For read-heavy roles that is a feature: it bounds context growth for free. Check your host's limit in `[SKILLS_DIR]/dev/references/host-adapters.md` rather than assuming.
 
 ### Key orchestration principles
