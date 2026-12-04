@@ -157,7 +157,7 @@ Understand the project's structure and conventions:
    duvet# `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
    -->
 
-   **⛔ Never read or quote the user's home-level instructions** (`~/.claude/CLAUDE.md` and anything it imports). Those are private, machine-wide, and frequently contain internal identifiers or credentials — pulling them into a spec, issue, or PR artifact leaks them. Stay inside the repository.
+   **⛔ Never read or quote the user's home-level instructions** — the instruction files your host loads from the user's home directory for every session, and anything they import, whichever host is running: `~/.claude/CLAUDE.md` on Claude Code and `~/.codex/AGENTS.md` on Codex are examples, and the rule covers any other host's equivalent. Those are private, machine-wide, and frequently contain internal identifiers or credentials — pulling them into a spec, issue, or PR artifact leaks them. Stay inside the repository.
 
 2. **Analyze Existing Code Patterns**:
    - Find similar features already implemented
