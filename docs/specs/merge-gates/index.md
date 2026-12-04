@@ -2,7 +2,7 @@
 
 ## Overview
 
-An agent running this catalog's skills merges a pull request by one of two paths: `team`'s autonomous merge, within the scope the user approved up front, and any merge the agent executes on the user's explicit approval — a "merge it" after a `dev` handoff, a merge carried out through an explicitly invoked `github` skill, or any other request in which the user asks for a pull request to be merged, with or without a `dev` run before it. `dev` itself never merges. The two paths differ on who decides to merge and agree on what must be true first. This spec states that shared part — the conditions a pull request, and the evidence about it, have to meet before an agent merges it on either path.
+The skills hold an agent's merge to these gates on two paths: a merge the agent carries out on the user's explicit approval after a `dev` handoff — a request of its own rather than a stage of the lifecycle, which rechecks `dev`'s gates live (see [Agent Authority](../fx-dev-authority/index.md), REQ-001) — or a `team` merge, within the scope the user approved up front. `dev` itself never merges. A merge carried out through the `github` skill alone, with no `dev` run before it, applies `github`'s own, narrower merge table instead; whether that table should carry the full gate set is an open question below. The two paths differ on who decides to merge and agree on what must be true first. This spec states that shared part — the conditions a pull request, and the evidence about it, have to meet before an agent merges it on either path.
 
 Who may decide to merge, and who may write, is owned by [Agent Authority](../fx-dev-authority/index.md). This spec says nothing about who; it says only when.
 
@@ -14,8 +14,8 @@ The filter is the authority spec's, unchanged: specify only properties a user re
 
 Scope boundaries:
 
-- **In scope:** the conditions on a pull request before an agent merges it, on either merge path — required checks, review threads, human review, the commit the evidence covers, how an unknown result is read, test integrity, the test plan, degraded reviewers, and review loops that reach their bound.
-- **Out of scope, deliberately:** who decides to merge ([Agent Authority](../fx-dev-authority/index.md)); how reviews are requested, triaged, classified, and settled; the concrete list of checks a repository configures; pull request title and body conventions; step order, timeouts, iteration counts, and script names.
+- **In scope:** the conditions on a pull request before an agent merges it after a `dev` handoff, or in a `team` merge — required checks, review threads, human review, the commit the evidence covers, how an unknown result is read, test integrity, the test plan, degraded reviewers, and review loops that reach their bound.
+- **Out of scope, deliberately:** who decides to merge ([Agent Authority](../fx-dev-authority/index.md)); how reviews are requested, triaged, classified, and settled; the concrete list of checks a repository configures; pull request title and body conventions; step order, timeouts, iteration counts, and script names; a merge through the `github` skill alone, which follows that skill's own merge table (see Open Questions).
 
 ## Requirements
 
@@ -233,7 +233,7 @@ A review loop that reaches its bound MUST be escalated to the user and MUST NOT 
 
 ### Gates Belong to the Merge, Not to a Workflow
 
-None of the requirements above names a skill or a merge path. They are properties of the merge, so `team`'s autonomous merge and an agent merge on the user's explicit approval — with or without a `dev` run before it — meet them identically, and a merge path added later inherits them without restating them. The difference between the paths — whether the user decides per pull request or once up front — lives in [Agent Authority](../fx-dev-authority/index.md).
+None of the requirements above names a skill or a merge path. They are properties of the merge, so an agent merge on the user's explicit approval after a `dev` handoff, or a `team` merge, meets them identically, and a merge path added later inherits them without restating them. A merge through the `github` skill alone is not yet one of those paths; see Open Questions. The difference between the paths — whether the user decides per pull request or once up front — lives in [Agent Authority](../fx-dev-authority/index.md).
 
 ### Degraded and Absent Reviewers
 
@@ -259,10 +259,11 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 - A user's waiver of a procedural pass does not waive a merge gate. A user may narrow or stop a workflow's own procedure; correctness, security, privacy, test, and merge-gate requirements stay in force.
 - A contract amendment may change what a run is building, but it cannot waive a merge gate.
-- The gates bind every merge an agent executes under this catalog's skills: `team`'s autonomous merge, and any merge the agent carries out on the user's explicit approval, whether or not a `dev` handoff preceded it. Where one did, the merge rechecks the gates live rather than relying on what the lifecycle saw (see [Agent Authority](../fx-dev-authority/index.md), REQ-001). They do not describe what a user may do by hand.
+- The gates bind an agent's merge after a `dev` handoff, or a `team` merge. The first rechecks them live rather than relying on what the lifecycle saw (see [Agent Authority](../fx-dev-authority/index.md), REQ-001). A merge carried out through the `github` skill alone applies only that skill's own merge table, which is narrower (see Open Questions). The gates do not describe what a user may do by hand.
 
 ## Open Questions
 
+- **Should `github`'s merge requirements adopt the full gate set?** A merge the user asks for through the `github` skill alone, with no `dev` run before it, follows `github`'s own merge table. That table checks CI with the named `CodeRabbit` exception, Copilot's review of the merged commit and its threads, CodeRabbit's delivered threads, and Codecov. Three gates in this spec are missing from it: the hand-back on an open human review thread (REQ-008) — `github` forbids replying to or resolving a person's thread, but not merging over one; threads from configured automated reviewers other than Copilot and CodeRabbit (Unresolved Reviewer Threads Gate Every Merge); and the test plan (REQ-012). Options: extend `github`'s table to the full gate set, or have a standalone merge run `dev`'s finalization gates. Current default: a `github`-only merge is outside this spec's coverage.
 - **Should suppressing a check be specified alongside skipping a test?** The skills forbid skipping tests and treat a missing or unfinished check as unmet, but none states a rule against disabling or weakening a configured check to turn it green. Current default: unspecified; this spec does not cover it.
 
 ## References
@@ -278,4 +279,4 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 | Date | Change | Document |
 |------|--------|----------|
-| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class; scope is stated as every agent merge path — `team`'s autonomous merge and any merge an agent carries out on the user's explicit approval, with or without a `dev` run. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and review loops that reach their bound | — |
+| 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class; scope is stated as the two merge paths the skills gate — an agent merge after a `dev` handoff, or a `team` merge — with a merge through the `github` skill alone recorded as an open question, naming the three gates its merge table lacks. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and review loops that reach their bound | — |
