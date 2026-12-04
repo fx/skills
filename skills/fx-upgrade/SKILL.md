@@ -20,7 +20,7 @@ The two skills split along one line: **who is allowed to destroy something.**
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
 duvet= type=implication
-duvet# `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+duvet# `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
 -->
 
 | | `fx-setup` | `fx-upgrade` |
@@ -173,6 +173,12 @@ For each applicable migration, work out the exact per-file actions. Be concrete 
 name real files and real line counts, not categories.
 
 Classify every symlink **before** planning to copy anything:
+
+<!--
+duvet= docs/specs/workspace-safety/index.md#req-029-instructions-from-outside-the-repository-stay-out-of-it
+duvet= type=implication
+duvet# `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
+-->
 
 | Classification | Plan |
 |---|---|
@@ -377,13 +383,7 @@ whenever upgrade runs from a subdirectory.
   reinvent any of its steps here.
 
 Adoption is **not** part of M1 and not an instruction-file migration, so it never
-appears in the Step 3 plan and never blocks it.
-<!--
-duvet= docs/specs/workspace-safety/index.md#req-027-fx-upgrade-changes-nothing-before-the-user-approves
-duvet= type=implication
-duvet# `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
--->
-It carries its own approval: the
+appears in the Step 3 plan and never blocks it. It carries its own approval: the
 adopt-or-not question, plus — on acceptance — one or more follow-ups the procedure
 cannot infer safely (install method, `[[source]]` patterns, keep-or-revert with no
 GitHub Actions). A decline changes nothing. If the user declines, finish the run
@@ -575,12 +575,17 @@ Section deletion is the reason this lives here and not in fx-setup: removing any
 
 - **Explicit invocation only** — never auto-invoked, never called from a skill's pre-flight
 - **Plan, confirm, then write** — nothing is modified before the user approves
+  <!--
+  duvet= docs/specs/workspace-safety/index.md#req-027-fx-upgrade-changes-nothing-before-the-user-approves
+  duvet= type=implication
+  duvet# `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
+  -->
 - **Never delete convention content** — move it, or report it as dropped
 - **Never copy from a symlink that escapes the repo** — privacy boundary, no exceptions
   <!--
-  duvet= docs/specs/workspace-safety/index.md#req-029-home-level-instructions-never-reach-a-repository-artifact
+  duvet= docs/specs/workspace-safety/index.md#req-029-instructions-from-outside-the-repository-stay-out-of-it
   duvet= type=implication
-  duvet# `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+  duvet# `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
   -->
 - **Never commit** — leave changes in the working tree for review
   <!--

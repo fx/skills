@@ -43,6 +43,7 @@ Do exactly that job:
 
 - **Implement it, run the tests, and make atomic conventional commits** (`type(scope): message`). Include the tracking update your prompt names in the same commit series — never as a separate later commit.
 - **Push only when your prompt says to.** Several coordinators deliberately batch fixes into one push; a push they did not ask for moves the head under evidence they are holding.
+- **Do NOT** create or edit a PR, launch or wait on reviewers or CI, merge anything, or delegate the lifecycle onward, and do **not** run Steps 0–8. Those belong to the coordinator that spawned you. Where your host lets a delegate delegate, you may still spawn helpers *inside* your one job (`references/host-adapters.md` § The coordinator-owns-the-SDLC rule is not a platform limit).
   <!--
   duvet= docs/specs/fx-dev-authority/index.md#implementer-delegates-hold-no-merge-authority
   duvet= type=implication
@@ -53,7 +54,6 @@ Do exactly that job:
   duvet= type=implication
   duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
   -->
-- **Do NOT** create or edit a PR, launch or wait on reviewers or CI, merge anything, or delegate the lifecycle onward, and do **not** run Steps 0–8. Those belong to the coordinator that spawned you. Where your host lets a delegate delegate, you may still spawn helpers *inside* your one job (`references/host-adapters.md` § The coordinator-owns-the-SDLC rule is not a platform limit).
 - **Carry the Scope Brief your prompt gives you; it is binding** (`references/scope-contract.md`). Apply **Scope Discipline** below, with one substitution: you stop and report to your **coordinator**, not the user. Deliver everything unambiguously in scope first — never stop with nothing done.
 - **Report back** the commits you made (SHAs), the tests you ran and their results, and anything you stopped on and why.
 
@@ -340,12 +340,6 @@ Planning is not a separate step. Step 2's implementation outline — or, when on
 ### STEP 4: Implementation
 
 **MANDATORY: Launch a sub-agent that loads `dev` in its Implementer role.**
-
-<!--
-duvet= docs/specs/workspace-safety/index.md#req-025-the-fx-layout-is-adopted-only-on-the-user-s-request
-duvet= type=implication
-duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
--->
 
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-028-docs-and-instruction-writes-stay-inside-the-repository
@@ -1084,28 +1078,28 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
+- [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check whose failure is **exclusively** the rate limit, **confirmed on `MERGE_HEAD`** — read the check's own result for that SHA (its conclusion, plus the check run's output title/summary/text or the status's description) and it names the rate limit and nothing else — once Step 6.3 has recorded CodeRabbit `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). The recorded degradation alone never qualifies a red check: confirm its reason on this head. Nothing else is waived — a `CodeRabbit` check failing for any other reason, one whose reason you cannot read, or one slow with no rate-limit signal blocks like any other check. This is the canonical statement of the exception; Step 7.2 and `team` gate 1 apply it by reference
   <!--
   duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
   duvet= type=implication
   duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
   -->
-- [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check whose failure is **exclusively** the rate limit, **confirmed on `MERGE_HEAD`** — read the check's own result for that SHA (its conclusion, plus the check run's output title/summary/text or the status's description) and it names the rate limit and nothing else — once Step 6.3 has recorded CodeRabbit `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). The recorded degradation alone never qualifies a red check: confirm its reason on this head. Nothing else is waived — a `CodeRabbit` check failing for any other reason, one whose reason you cannot read, or one slow with no rate-limit signal blocks like any other check. This is the canonical statement of the exception; Step 7.2 and `team` gate 1 apply it by reference
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
 - [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge — but a red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
+- [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
   <!--
   duvet= docs/specs/merge-gates/index.md#req-012-the-test-plan-gates-the-merge
   duvet= type=implication
   duvet# A pull request MUST NOT be merged while any item of its test plan is unsettled — neither verified, confirmed by the user, nor explicitly accepted by the user as failed or unverified.
   -->
-- [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
 - [ ] Codecov `not configured` (its § Configured check), or Step 7.2 assessed it clean on `MERGE_HEAD` — 0 missing lines in the Codecov comment, not only passing `codecov/*` statuses. `configured, no report on head` is unmet and goes to the user
+- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation.
   <!--
   duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
   duvet= type=implication
   duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
   -->
-- [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation.
   <!--
   duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
   duvet= type=implication

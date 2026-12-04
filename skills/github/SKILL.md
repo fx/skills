@@ -51,7 +51,7 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
 -->
 
 **NEVER leave comments directly on GitHub PRs.** This is strictly forbidden:
@@ -64,7 +64,7 @@ duvet# An agent MUST NOT create a new pull request review or pull request-level 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
 -->
 
 **The ONLY permitted interaction with review threads:**

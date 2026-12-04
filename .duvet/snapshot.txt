@@ -71,7 +71,7 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
 
 SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
   SECTION: [REQ-019: No New Pull Request Comments or Reviews](#req-019-no-new-pull-request-comments-or-reviews)
-    TEXT[!MUST,implication]: An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
 
   SECTION: [REQ-020: An Issue Without a Tracker Needs the User's Confirmation](#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation)
     TEXT[!MUST,implication]: Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
@@ -106,7 +106,7 @@ SPECIFICATION: [Workspace Safety](docs/specs/workspace-safety/index.md)
     TEXT[!MUST,implication]: A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
 
   SECTION: [REQ-026: fx-setup Never Destroys Anything](#req-026-fx-setup-never-destroys-anything)
-    TEXT[!MUST,implication]: `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+    TEXT[!MUST,implication]: `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
 
   SECTION: [REQ-027: fx-upgrade Changes Nothing Before the User Approves](#req-027-fx-upgrade-changes-nothing-before-the-user-approves)
     TEXT[!MUST,implication]: `fx-upgrade` MUST NOT write, move, or delete any file before the user has explicitly approved the change that does so.
@@ -114,8 +114,8 @@ SPECIFICATION: [Workspace Safety](docs/specs/workspace-safety/index.md)
   SECTION: [REQ-028: Docs and Instruction Writes Stay Inside the Repository](#req-028-docs-and-instruction-writes-stay-inside-the-repository)
     TEXT[!MUST,implication]: An agent MUST NOT create or write a docs, tracking, instruction, or review-rules file at a path outside the repository or through a symlink at any component of that path.
 
-  SECTION: [REQ-029: Home-Level Instructions Never Reach a Repository Artifact](#req-029-home-level-instructions-never-reach-a-repository-artifact)
-    TEXT[!MUST,implication]: `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+  SECTION: [REQ-029: Instructions From Outside the Repository Stay Out of It](#req-029-instructions-from-outside-the-repository-stay-out-of-it)
+    TEXT[!MUST,implication]: `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
 
   SECTION: [REQ-030: Setup and Upgrade Never Read Through a Symlink](#req-030-setup-and-upgrade-never-read-through-a-symlink)
     TEXT[!MUST,implication]: `fx-setup` and `fx-upgrade` MUST NOT read an instruction file through a symlink.
@@ -124,7 +124,7 @@ SPECIFICATION: [Workspace Safety](docs/specs/workspace-safety/index.md)
     TEXT[!MUST,implication]: `fx-upgrade` and `learn` MUST leave the changes they make uncommitted, in the working tree, for the user to review.
 
   SECTION: [REQ-032: Processes Are Stopped by PID or Owner, Never by Pattern](#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern)
-    TEXT[!MUST,implication]: An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for one it did not start that has neither — by PIDs it listed and checked first.
+    TEXT[!MUST,implication]: An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
 
   SECTION: [REQ-033: verify-web-change Undoes Only What Its Run Created](#req-033-verify-web-change-undoes-only-what-its-run-created)
     TEXT[!MUST,implication]: `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.

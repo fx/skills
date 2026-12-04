@@ -42,12 +42,12 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
 ## What `team` adds to `dev`
 
 - **Automatic, end to end.** Runs every `dev` step for every change in the approved scope without pausing for confirmation — several changes, waves, parallel implementers in worktrees (STEP 2.5). **This replaces `dev` § Multi-PR Tasks**: that one-PR-at-a-time, wait-for-approval rule belongs to the attended `dev` lifecycle, and `team` may have several PRs open at once.
+- **Merges each PR itself.** Once a PR passes `dev`'s Step 8.1 merge gates and this skill's MERGE GATE CHECKLIST, `team` merges it. That replaces `dev`'s Step 8.4 hand-off: `team` never stops at a PR boundary while approved work remains.
   <!--
   duvet= docs/specs/fx-dev-authority/index.md#team-runs-may-merge-within-approved-scope
   duvet= type=implication
   duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
   -->
-- **Merges each PR itself.** Once a PR passes `dev`'s Step 8.1 merge gates and this skill's MERGE GATE CHECKLIST, `team` merges it. That replaces `dev`'s Step 8.4 hand-off: `team` never stops at a PR boundary while approved work remains.
 - **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule — then shuts down (STEP 4).
 
 Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the three points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.

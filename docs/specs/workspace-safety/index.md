@@ -53,7 +53,7 @@ A skill MUST NOT adopt the fx docs or instruction-file layout into a repository,
 
 `fx-setup` runs in repositories whose owners asked for the layout, not for their existing files to be rearranged. Every change it makes is one a user would accept without reviewing it first: something missing is added, and nothing present is altered.
 
-`fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+`fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
 
 #### Scenario: An instruction file already holds conventions
 
@@ -103,11 +103,11 @@ An agent MUST NOT create or write a docs, tracking, instruction, or review-rules
 - **WHEN** a review needs to record a rule about a misread convention
 - **THEN** it writes nothing there, and reports the proposed rule and the symlink instead
 
-### REQ-029: Home-Level Instructions Never Reach a Repository Artifact
+### REQ-029: Instructions From Outside the Repository Stay Out of It
 
-Home-level instructions are private and machine-wide, and they often hold internal identifiers or credentials. A repository artifact is tracked and possibly public, so quoting them into a spec, an issue, a pull request, or a migrated `AGENTS.md` leaks them.
+Home-level instructions are private and machine-wide, and they often hold internal identifiers or credentials. A repository artifact is tracked and possibly public, so quoting them into a spec, an issue, or a pull request leaks them. A `CLAUDE.md` symlinked out of the repository is the common way they reach one: migrating the link by copying its target would inline them into a tracked `AGENTS.md`.
 
-`requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+`requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
 
 #### Scenario: Gathering project conventions for an analysis
 
@@ -115,11 +115,11 @@ Home-level instructions are private and machine-wide, and they often hold intern
 - **WHEN** it decides which instruction files to read
 - **THEN** it stays inside the repository, and neither reads nor quotes the user's home-level instructions
 
-#### Scenario: A CLAUDE.md symlinked to the home directory
+#### Scenario: A CLAUDE.md symlinked out of the repository
 
-- **GIVEN** a repository whose `CLAUDE.md` is a symlink to the user's home-level instructions
+- **GIVEN** a repository whose `CLAUDE.md` is a symlink to a file outside the repository
 - **WHEN** `fx-upgrade` migrates the instruction files
-- **THEN** it copies nothing from the link's target into `AGENTS.md`, seeds the file fresh, and reports the path so the user can port what they want themselves
+- **THEN** it removes the link without reading its target, copies nothing from it, seeds the file fresh, and reports the path so the user can port what they want themselves
 
 ### REQ-030: Setup and Upgrade Never Read Through a Symlink
 
@@ -161,7 +161,7 @@ Every ordinary read follows a link, so a `CLAUDE.md` symlinked to the user's hom
 
 An agent's whole command is itself the command line of a running shell, so a pattern that matches the target matches that shell too, and the stop kills the agent's own command along with whatever else the pattern happens to match. Stopping through the process's owner, or by a PID known to be the right one, touches nothing else.
 
-An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for one it did not start that has neither — by PIDs it listed and checked first.
+An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
 
 #### Scenario: Stopping a dev server the run started
 
@@ -237,7 +237,7 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 ## Open Questions
 
 - **Should `fx-setup` leave its changes uncommitted too?** `fx-upgrade` and `learn` both state it (REQ-031). `fx-setup`'s `SKILL.md` does not; only its duvet adoption reference says not to commit, and only for the duvet files. Current default: unspecified for the rest of an `fx-setup` run.
-- **Should every skill that reads an instruction file guard against a symlink?** REQ-030 is stated by `fx-setup` and `fx-upgrade` only. `spec-writer` reads `AGENTS.md`, `REVIEW.md`, and `CONTRIBUTING.md` for a project's testing conventions, and `upstream-contrib` prints an upstream clone's `AGENTS.md` and `CLAUDE.md`; neither says what to do when one is a symlink, and neither states REQ-029's rule against quoting home-level instructions into what it writes. Current default: those reads are outside REQ-029's and REQ-030's coverage.
+- **Should every skill that reads an instruction file guard against a symlink?** REQ-030 is stated by `fx-setup` and `fx-upgrade` only. `spec-writer` reads `AGENTS.md`, `REVIEW.md`, and `CONTRIBUTING.md` for a project's testing conventions, and `upstream-contrib` prints an upstream clone's `AGENTS.md` and `CLAUDE.md`; neither says what to do when one is a symlink, and neither states a rule against quoting the user's home-level instructions into what it writes, as `requirements-analyzer` does (REQ-029). Current default: those reads are outside REQ-029's and REQ-030's coverage.
 
 ## References
 
@@ -256,4 +256,4 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 
 | Date | Change | Document |
 |------|--------|----------|
-| 2026-12-04 | Spec created from the skills as they stand: REQ-025 through REQ-034 — the fx layout adopted only on request, `fx-setup` never destroying anything, `fx-upgrade` changing nothing before approval, docs and instruction writes inside the repository, home-level instructions kept out of repository artifacts, `fx-setup` and `fx-upgrade` never reading through a symlink, `fx-upgrade` and `learn` leaving changes uncommitted, stopping processes by PID or owner, `verify-web-change` undoing only its own run's work, and reporting skipped and failed writes | — |
+| 2026-12-04 | Spec created from the skills as they stand: REQ-025 through REQ-034 — the fx layout adopted only on request, `fx-setup` never destroying anything, `fx-upgrade` changing nothing before approval, docs and instruction writes inside the repository, home-level instructions and escaping symlink targets left unread, `fx-setup` and `fx-upgrade` never reading through a symlink, `fx-upgrade` and `learn` leaving changes uncommitted, stopping processes by PID or owner, `verify-web-change` undoing only its own run's work, and reporting skipped and failed writes | — |

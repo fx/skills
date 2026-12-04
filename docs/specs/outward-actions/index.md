@@ -23,7 +23,7 @@ Scope boundaries:
 
 A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly one kind of comment: a reply on a thread an automated reviewer already opened, recording how its finding was disposed of. Everything else the run has to say goes to the user or its coordinator.
 
-An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
 
 #### Scenario: A review round is settled
 
@@ -130,6 +130,8 @@ While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT ru
 ## Design
 
 ### Replies and Re-Requests
+
+REQ-019 is stated by `github` and `fx-review`. `dev` loads `github` for its pull request operations and `fx-review` for each review, and `resolve-pr-feedback` loads `fx-review` first, so the rule binds those workflows through them.
 
 REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply ([Merge Gates](../merge-gates/index.md), REQ-008).
 

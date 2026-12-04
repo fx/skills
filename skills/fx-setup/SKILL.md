@@ -41,7 +41,7 @@ In explicit mode:
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
 duvet= type=implication
-duvet# `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+duvet# `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
 -->
 
 | fx-setup MAY | fx-setup MUST NOT |
@@ -182,7 +182,7 @@ Only if Step 1 reported it `missing`. **Use these exact column names — table s
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-026-fx-setup-never-destroys-anything
 duvet= type=implication
-duvet# `fx-setup` MUST NOT move, rename, merge, overwrite, or delete existing content, change a config value that is already set, or resolve or delete a symlink.
+duvet# `fx-setup` MUST NOT move, rename, or merge files, overwrite or delete existing content, change a config value that is already set, or resolve or delete a symlink.
 -->
 
 **fx-setup creates defaults. It never moves, merges, overwrites, or deletes anything.** The user asked for the layout, not a migration, so it must never make a change a user would want to review first. In check mode this step's bash block is the only thing that runs besides the adoption check — it only reads. Migration is `fx-upgrade`'s job.

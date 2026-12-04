@@ -92,13 +92,13 @@ Before launching any services, check if the project needs Docker and ensure the 
 
 #### 3.0 Create the Run's Scratch Directory
 
-Run this even when Step 3.1 finds no compose file. Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — the user's own compose project, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent. A compose project this run starts is named with a random token recorded here (Step 3.3).
-
+Run this even when Step 3.1 finds no compose file.
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-033-verify-web-change-undoes-only-what-its-run-created
 duvet= type=implication
 duvet# `verify-web-change` MUST stop, take down, or remove only what its own run started or created, as judged at the moment of each check, and MUST leave alone what it found already there.
 -->
+Every step from here records what this run starts or creates in `VERIFY_DIR`, so Step 8 undoes what those records say and leaves alone what this run found already there — the user's own compose project, an `.env` the user wrote. Each record is written to a temporary name and moved into place, so a record is either complete or absent. A compose project this run starts is named with a random token recorded here (Step 3.3).
 
 **What that guarantees, exactly:** a compose project this run starts is its own by construction, because its name is unique to this run. The dev server and the `.env` are judged at the moment of each check; a concurrent process that changes them between two consecutive commands of this run — between the identity comparison and the signal or `rm` — is not guarded against.
 
@@ -715,7 +715,7 @@ Dev Server Logs: [relevant lines from $VERIFY_DIR/dev-server.log]
 <!--
 duvet= docs/specs/workspace-safety/index.md#req-032-processes-are-stopped-by-pid-or-owner-never-by-pattern
 duvet= type=implication
-duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for one it did not start that has neither — by PIDs it listed and checked first.
+duvet# An agent that has loaded the `shell` skill MUST NOT stop a process with a command that signals whatever a pattern matches; it stops a process through what owns it, by the PID it kept at launch, or — for a one-time stop of a process it did not start that has neither — by PIDs it listed and checked first.
 -->
 
 Stop processes by their tracked PIDs, never by pattern — the `shell` skill's § Stop a process by PID or through what owns it, never by pattern says why. Stop the dev server's whole process group (`shell` → `references/process-control.md` § Stop the group).

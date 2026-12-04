@@ -96,12 +96,6 @@ Record `CONSUMER_PM` and the consumer's own build/test commands (from its manife
 
 ## CRITICAL: Consumer Confidentiality
 
-<!--
-duvet= docs/specs/outward-actions/index.md#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream
-duvet= type=implication
-duvet# When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
--->
-
 **Applies whenever the upstream is public and the consumer is not** (`UPSTREAM_PUBLIC && CONSUMER_PRIVATE` from 0.3). Skip it only when both are public — and when in doubt, apply it: over-generalizing a PR description costs nothing, and a leak cannot be un-published.
 
 - **NEVER** name the consumer project, its org, its repo, its URL, or its authors in any upstream commit message, PR title, PR body, code comment, test name, story, fixture, or doc
@@ -113,6 +107,12 @@ duvet# When the upstream is public and the consumer is not, or either visibility
 - **NEVER** write motivation as "needed by X" or "for use in Y app"
 - **ALWAYS** describe the change on its own terms: "Add status variants to Badge", not "Add Badge variants for the internal dashboard"
 - **ALWAYS** justify it generically: "Status variants let consumers indicate workflow state", not "Required for our workspace status display"
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream
+duvet= type=implication
+duvet# When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+-->
 
 This covers every upstream artifact, not just the PR body. Write as though the consumer project does not exist.
 

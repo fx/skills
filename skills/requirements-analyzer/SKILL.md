@@ -152,9 +152,9 @@ Understand the project's structure and conventions:
    - Style guides and coding standards
 
    <!--
-   duvet= docs/specs/workspace-safety/index.md#req-029-home-level-instructions-never-reach-a-repository-artifact
+   duvet= docs/specs/workspace-safety/index.md#req-029-instructions-from-outside-the-repository-stay-out-of-it
    duvet= type=implication
-   duvet# `requirements-analyzer` and `fx-upgrade` MUST NOT copy or quote the user's home-level instructions into a repository artifact.
+   duvet# `requirements-analyzer` MUST NOT read or quote the user's home-level instructions, and `fx-upgrade` MUST NOT read or copy the target of a symlink that escapes the repository.
    -->
 
    **⛔ Never read or quote the user's home-level instructions** (`~/.claude/CLAUDE.md` and anything it imports). Those are private, machine-wide, and frequently contain internal identifiers or credentials — pulling them into a spec, issue, or PR artifact leaks them. Stay inside the repository.

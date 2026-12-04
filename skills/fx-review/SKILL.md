@@ -588,7 +588,7 @@ restates Steps 1–8.
   <!--
   duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
   duvet= type=implication
-  duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
   -->
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
