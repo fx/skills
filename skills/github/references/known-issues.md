@@ -8,35 +8,35 @@ This document contains solutions to common GitHub CLI (`gh`) issues encountered 
 
 **Problem:** Command substitutions in heredocs are NOT evaluated when passed to `gh pr edit --body`.
 
-**WRONG** (creates literal string `$(cat /tmp/file.md)`):
+**WRONG** (creates literal string `$(cat "$BODY_FILE")`):
 ```bash
 gh pr edit 61 --body "$(cat <<'EOF'
-$(cat /tmp/pr-body.md)
+$(cat "$BODY_FILE")
 EOF
 )"
 ```
 
-**CORRECT** solutions:
+**CORRECT** solutions — `BODY_FILE` is a per-invocation file from `BODY_FILE=$(mktemp)`, never a fixed path such as `/tmp/pr-body.md`, which concurrent runs share and overwrite (`SKILL.md` § Update PR Description):
 
 #### Method 1: Use `--body-file` flag (Recommended)
 ```bash
-gh pr edit 61 --body-file /tmp/pr-body.md
+gh pr edit 61 --body-file "$BODY_FILE"
 ```
 
 #### Method 2: Use `-F` flag with GitHub API (Most Reliable)
 ```bash
-gh api repos/owner/repo/pulls/61 -X PATCH -F body=@/tmp/pr-body.md
+gh api repos/owner/repo/pulls/61 -X PATCH -F body=@"$BODY_FILE"
 ```
 
 #### Method 3: Read file into variable first
 ```bash
-BODY=$(cat /tmp/pr-body.md)
+BODY=$(cat "$BODY_FILE")
 gh pr edit 61 --body "$BODY"
 ```
 
 ### Why This Happens
 
-The `gh pr edit --body` command expects a literal string. When you use a heredoc with `<<'EOF'`, bash doesn't expand command substitutions inside the heredoc. The result is a literal string containing `$(cat /tmp/pr-body.md)` rather than the file contents.
+The `gh pr edit --body` command expects a literal string. When you use a heredoc with `<<'EOF'`, bash doesn't expand command substitutions inside the heredoc. The result is a literal string containing `$(cat "$BODY_FILE")` rather than the file contents.
 
 ## Review Thread Resolution
 

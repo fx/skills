@@ -15,9 +15,11 @@ It is deliberately ecosystem-neutral. Nothing here assumes a language, package m
 
 ## When to Use
 
+Invoked explicitly (`/upstream-contrib`), or by an active explicitly invoked workflow that names it. In scope:
+
 - A local component, module, or fix duplicates or extends something a dependency already owns
 - A patch is being carried locally (a vendored file, a `patches/` entry, a fork) that should go upstream instead
-- The user says "upstream this", "contribute this to <project>", "send this to <dependency>"
+- A change the user asks to contribute to a named dependency
 
 **Not for:** opening a PR on a repository you are already working in — that is `dev`. This skill exists for the two-repository case, where the change has to cross a dependency boundary and the consumer has to be re-pointed afterwards.
 
@@ -138,7 +140,7 @@ Read `CONTRIBUTING.md` if present and follow it — it outranks this skill on br
 
 **Stop and ask the user if:** the repo is archived, the license does not permit the contribution, a CLA is required, or `CONTRIBUTING.md` requires discussion before a PR. Submitting into a project that does not accept drive-by PRs wastes a maintainer's time.
 
-**If you lack push access**, fork first — `gh repo fork "$UPSTREAM_SLUG" --clone=false --remote=false` — and branch from the fork. Most upstreams are contributed to this way.
+**If you lack push access, ask the user before forking.** A fork creates a repository on their account — an outward action like the upstream PR, and one that outlives this run. On their yes, fork — `gh repo fork "$UPSTREAM_SLUG" --clone=false --remote=false` — and branch from the fork. Most upstreams are contributed to this way.
 
 ### 1.3 Branch
 
@@ -343,7 +345,7 @@ A prerelease pin is temporary. Note in the consumer PR that it should move to th
 |---|---|
 | Upstream repo cannot be resolved from the manifest | Ask the user directly — do not guess |
 | Clone fails | Check `gh auth status`; for a private upstream, confirm access |
-| No push access to upstream | Fork and branch from the fork (1.2) |
+| No push access to upstream | Ask the user, then fork and branch from the fork (1.2) |
 | Upstream archived, or CLA required | Stop and ask the user |
 | Reused clone is dirty | Stop — do not reset over uncommitted work |
 | Upstream tests fail | Fix upstream before proceeding; never skip its CI |

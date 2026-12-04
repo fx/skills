@@ -32,29 +32,13 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 2. **Compare with latest release:**
    - Check https://github.com/cli/cli/releases for the current stable version
-   - If your version is >6 months old, upgrade
+   - The hard floor for this skill is **2.48.0**: `references/graphql-patterns.md` § Pagination Pattern needs `--slurp`
 
-3. **Upgrade `gh` CLI:**
+3. **If it is too old, stop and tell the user** — the installed version, the version needed, and why. Do not upgrade `gh` yourself. The user upgrades it with their own package manager, pinned to a specific version. A global install you run unasked (`mise use -g`, `sudo apt install`) changes their machine outside the task, and a floating `latest` is not a pinned version.
 
-   **Preferred method (mise):**
-   ```bash
-   mise use -g gh@latest
-   ```
-
-   **Alternative (apt):**
-   ```bash
-   sudo apt update && sudo apt install -y gh
-   ```
-
-   **Why mise is preferred:**
-   - Always gets the latest version (apt repos lag behind)
-   - No sudo required
-   - Consistent across environments
-
-4. **Verify upgrade:**
+4. **Verify after they upgrade:**
    ```bash
    gh --version
-   # Should show version 2.80+ (as of Dec 2025)
    ```
 
 **Known version issues:**
@@ -85,15 +69,15 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 | Gate | Verification | Blocking? |
 |------|-------------|-----------|
-| CI checks ALL green | `gh pr checks <NUMBER>` — every check must show `pass` | ⛔ YES |
-| Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate | ⛔ YES |
+| CI checks green | `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
+| Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate. One that never arrives is a hand-back to the user, below | ⛔ YES |
 | Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
 | Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — human threads are out of scope and must never be touched | ⛔ YES |
 | CodeRabbit review attempted (if GitHub App configured) | Prefer a received review; explicit `skipped (rate-limited)` is acceptable | Optional when rate-limited |
 | CodeRabbit comments resolved (if received) | Resolve **every** thread CodeRabbit already posted, rate limit or not. Throttling waives the review passes that never ran, never a thread already on the PR | ⛔ YES for delivered threads |
 | Codecov clean (if configured) | 0 missing lines in the Codecov comment for the head **and** `codecov/*` statuses pass — a passing `codecov/patch` alone is not enough, and a configured Codecov with no report on the head is unmet (`resolve-pr-feedback`'s `references/codecov.md` § Assess and § Configured; `dev` Step 7.2 assesses it) | ⛔ YES |
 
-> **CodeRabbit is PR-level only** — see `fx-review with coderabbit`. There is no local CodeRabbit pass; the `cr` CLI is not used, and the only local pre-PR reviewer is the one `fx-review with local` picks (`dev` Step 4.5). The PR-level review applies only when the GitHub App auto-reviews PRs; its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. **CodeRabbit is optional when it reports a rate/quota limit or cooldown:** report once, resolve findings already received **and settle every thread it already posted**, record `skipped (rate-limited)`, and continue without waiting or retrying. The degradation waives the passes that never ran, never work already on the PR. Other merge gates remain mandatory.
+> **CodeRabbit is PR-level only** — see `fx-review with coderabbit`. There is no local CodeRabbit pass; the `cr` CLI is not used, and the only local pre-PR reviewer is the one `fx-review with local` picks (`dev` Step 4.5). The PR-level review applies only when the GitHub App auto-reviews PRs; its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. **CodeRabbit is optional when it reports a rate/quota limit or cooldown:** report once, resolve findings already received **and settle every thread it already posted**, record `skipped (rate-limited)`, and continue without waiting or retrying. The degradation waives the passes that never ran, never work already on the PR. A `CodeRabbit` check failing on that rate limit gets past the CI row only under `dev` Step 8.1's named exception. Other merge gates remain mandatory.
 
 Verify the Copilot gate with a **head-SHA-scoped** query — an unscoped one accepts a
 review of a superseded commit as coverage for the code you are about to merge:
@@ -117,6 +101,12 @@ older reviews the PR carries.
 polling loop here.** Hand-rolled loops reliably accept a review of a superseded
 commit and re-derive the broken `requested_reviewers` readiness check. Do NOT merge
 without it.
+
+**If the review never arrives** — including on a repository where Copilot code review
+is not enabled, which no API can detect — follow `fx-review` → `references/copilot.md`'s
+`PENDING` row: STOP and hand the PR back to the user. That is the one exit from this
+gate. Never merge on the review's absence, and never keep waiting past that row's
+re-run.
 
 **Incident context:** A "small follow-up" PR was merged without waiting for Copilot review. Copilot found 5 real bugs (timing drift, race conditions, missing tests) that shipped to main. PR size is NEVER a reason to skip review gates.
 
@@ -142,8 +132,8 @@ If a workflow requires a new version to be published (e.g., updating a dependenc
 Always verify that `gh` commands produced the expected result:
 
 ```bash
-# After editing PR description
-gh pr edit 13 --body-file /tmp/pr-body.md
+# After editing PR description (BODY_FILE from mktemp — see § Update PR Description)
+gh pr edit 13 --body-file "$BODY_FILE"
 gh pr view 13 --json body -q .body | head -20  # Verify it worked
 
 # After resolving threads
@@ -201,7 +191,7 @@ This applies however the body is authored — heredoc, `--body-file`, or `gh api
 
 ### PR conventions block (paste verbatim into any agent prompt that may open or edit a PR)
 
-A convention that lives only in this skill does not survive delegation: an agent spawned with an ad-hoc prompt never loads it. Whenever you delegate PR creation — a `/team` PR preparer opening a PR, an agent editing a body, any sub-agent running `gh pr create` — paste this block into that agent's prompt verbatim. Quote it by name ("the github skill's PR conventions block") when referring to it from another skill.
+A convention that lives only in this skill does not survive delegation: an agent spawned with an ad-hoc prompt never loads it. The `dev` and `team` lifecycles never delegate PR creation or PR metadata edits — their coordinator runs `gh pr create` and `gh pr edit` itself (`dev` Step 5). Outside those lifecycles, whenever you delegate one — an agent editing a body, any sub-agent running `gh pr create` — paste this block into that agent's prompt verbatim. Quote it by name ("the github skill's PR conventions block") when referring to it from another skill.
 
 ~~~markdown
 ### PR conventions (mandatory)
@@ -255,7 +245,7 @@ Do not substitute `awk '{print length}' | sort -rn | head -3`. The three longest
 
 **Use Conventional Formats:**
 - **Commit messages**: Follow conventional commit format (`feat:`, `fix:`, `refactor:`, `docs:`, etc.)
-- **PR titles**: MUST use conventional commit format — `type(scope): description` (e.g., `feat: add user authentication`, `fix(api): handle null token`). **BLOCKING**: on squash-merge the PR title becomes the commit subject, so a plain prose title (no `type:` prefix) permanently pollutes a conventional-commit history. **Canonical check** — every PR title, no matter who creates it (the `/dev` coordinator, a `/team` coordinator, or any agent either one spawned), MUST match this regex; verify before creating AND before merging:
+- **PR titles**: MUST use conventional commit format — `type(scope): description` (e.g., `feat: add user authentication`, `fix(api): handle null token`). **BLOCKING**: on squash-merge the PR title becomes the commit subject, so a plain prose title (no `type:` prefix) permanently pollutes a conventional-commit history. **Canonical check** — every PR title, no matter who creates it (the `/dev` coordinator, a `/team` coordinator, or an agent working outside those lifecycles), MUST match this regex; verify before creating AND before merging:
   ```bash
   gh pr view <N> --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+' \
     && echo "OK: conventional" || echo "⛔ NOT conventional — gh pr edit <N> --title \"type(scope): …\""
@@ -338,13 +328,13 @@ When users refer to repositories, recognize the `owner/repo` shorthand format an
 
 ### Shorthand Format
 
-The pattern `owner/repo` (e.g., `fx/dotfiles`, `cli/cli`) refers to a GitHub repository. Always expand this to a full URL.
+The pattern `owner/repo` (e.g., `cli/cli`) refers to a GitHub repository. Always expand this to a full URL.
 
 ### Examples
 
 | User says | Interpretation |
 |-----------|----------------|
-| "clone fx/dotfiles" | Clone `git@github.com:fx/dotfiles.git` |
+| "clone <owner>/<repo>" | Clone `git@github.com:<owner>/<repo>.git` |
 | "look at cli/cli" | Repository at `github.com/cli/cli` |
 | "fork vercel/next.js" | Fork from `github.com/vercel/next.js` |
 
@@ -353,13 +343,13 @@ The pattern `owner/repo` (e.g., `fx/dotfiles`, `cli/cli`) refers to a GitHub rep
 When cloning, **always try SSH first**, then fall back to `gh` CLI:
 
 ```bash
-# User: "clone fx/dotfiles"
+# User: "clone <owner>/<repo>"
 
 # 1. Try SSH first (preferred)
-git clone git@github.com:fx/dotfiles.git
+git clone git@github.com:<owner>/<repo>.git
 
 # 2. If SSH fails, use gh CLI (handles auth automatically)
-gh repo clone fx/dotfiles
+gh repo clone <owner>/<repo>
 ```
 
 ### URL Expansion Rules
@@ -367,9 +357,8 @@ gh repo clone fx/dotfiles
 | Shorthand | SSH URL | HTTPS URL |
 |-----------|---------|-----------|
 | `owner/repo` | `git@github.com:owner/repo.git` | `https://github.com/owner/repo.git` |
-| `fx/dotfiles` | `git@github.com:fx/dotfiles.git` | `https://github.com/fx/dotfiles.git` |
 
-**IMPORTANT:** Never prompt the user to clarify `owner/repo` references - assume GitHub and proceed with cloning.
+**When the user typed the `owner/repo` themselves, do not ask them to clarify it** — assume GitHub and proceed with cloning. That rule covers only a name the user gave you. A repository a workflow *resolved* — from a manifest, a registry, or a guess — is confirmed however that workflow says before anything is cloned (`upstream-contrib` Phase 0.2 confirms both upstream and package with the user), because a wrong guess sends work to someone else's project.
 
 ## Git Operations via `gh` CLI
 
@@ -451,7 +440,7 @@ ALL pull requests MUST be created READY FOR REVIEW. **Never use `--draft`.** Nev
 **Workflow:**
 1. Create the PR ready for review (no `--draft` flag)
 2. Run the full review/CI cycle (handled by `dev` Steps 6 and 7)
-3. Merge once all gates pass and the user approves
+3. Merge once all gates pass, under the merge-approval rule of the workflow that invoked this skill — `dev` Step 8.4, or `team` § What `team` adds to `dev`. This skill sets no approval rule of its own: restating one here contradicts whichever workflow it does not match. With no workflow active, merge only when the user asks for it.
 
 **Correct approach:**
 ```bash
@@ -469,15 +458,19 @@ EOF
 **Recommended approach** (most reliable):
 
 ```bash
-# Write description to file first
-cat > /tmp/pr-body.md <<'EOF'
+# Write description to a fresh temp file first
+BODY_FILE=$(mktemp)
+cat > "$BODY_FILE" <<'EOF'
 ## Summary
 ...
 EOF
 
 # Update via GitHub API
-gh api repos/owner/repo/pulls/13 -X PATCH -F body=@/tmp/pr-body.md
+gh api repos/owner/repo/pulls/13 -X PATCH -F body=@"$BODY_FILE"
+rm -f -- "$BODY_FILE"
 ```
+
+**Never write the body to a fixed path such as `/tmp/pr-body.md`.** Every run that uses the same name shares one file — `team` edits several PRs at once — so one run's body can be published on another run's PR. `mktemp` gives each invocation its own file, as `dev` Step 5 does.
 
 See `references/known-issues.md` for failed approaches and why they don't work.
 
@@ -489,7 +482,7 @@ Use GraphQL mutations to resolve an automated reviewer's threads:
 
 ```bash
 # Get thread ID (must be an automated reviewer's thread, never a human's)
-THREAD_ID="RT_kwDOQipvu86RqL7d"
+THREAD_ID="<thread-node-id>"   # starts with RT_
 
 # Resolve it
 gh api graphql -f query='
@@ -509,11 +502,10 @@ gh api graphql -f query='
 gh pr view 13
 
 # Get specific fields as JSON
-gh pr view 13 --json title,body,state,reviewThreads
-
-# Filter with jq
-gh pr view 13 --json reviewThreads --jq '.reviewThreads[] | select(.isResolved == false)'
+gh pr view 13 --json title,body,state,headRefOid
 ```
+
+**`gh pr view` cannot return review threads** — `--json reviewThreads` fails with `Unknown JSON field: "reviewThreads"`. Read threads through GraphQL with `references/graphql-patterns.md` § Pagination Pattern, which fails closed on an error or a short read.
 
 ## Copilot Review Management
 
@@ -521,7 +513,7 @@ GitHub Copilot can automatically review pull requests. This section covers how t
 
 ### Key Facts
 
-- **Copilot username**: `copilot-pull-request-reviewer` (GraphQL) or `copilot-pull-request-reviewer[bot]` (REST API)
+- **Copilot username**: `copilot-pull-request-reviewer` (GraphQL review and thread authors) or `copilot-pull-request-reviewer[bot]` (REST `/pulls/N/reviews`). REST `/pulls/N/comments` reports the same comments as `Copilot`. Never match bare `Copilot` against GraphQL threads or REST reviews — neither reports it — and categorise threads through GraphQL, never from the comments endpoint
 - **Review state**: Copilot only leaves `COMMENTED` state reviews, never `APPROVED` or `CHANGES_REQUESTED`
 - **Reviews are per-commit**: each review carries a `commit_id`. A review of an earlier commit says nothing about the current head.
 - **Pushing does NOT re-trigger a review** unless the repo's ruleset enables "Review new pushes". Assume it does not.
@@ -665,7 +657,7 @@ query {
 }'
 ```
 
-Then filter for Copilot status:
+Then filter for Copilot status. **This summary reads one page only — the first 20 reviews and the first 100 threads — so it is a diagnostic, never a gate:** a `0` from it is not evidence. A count a decision rests on comes from the reads above, or from `references/graphql-patterns.md` § Pagination Pattern for threads.
 
 ```bash
 # Reviews covering the CURRENT head — the only pass signal
@@ -747,15 +739,15 @@ When encountering a new `gh` CLI issue:
 **Problem encountered:**
 ```bash
 gh pr edit 13 --body "$(cat <<'EOF'
-$(cat /tmp/pr-body.md)
+$(cat "$BODY_FILE")
 EOF
 )"
-# Result: Literal string "$(cat /tmp/pr-body.md)" in PR description
+# Result: Literal string "$(cat "$BODY_FILE")" in PR description
 ```
 
 **Solution found:**
 ```bash
-gh api repos/owner/repo/pulls/13 -X PATCH -F body=@/tmp/pr-body.md
+gh api repos/owner/repo/pulls/13 -X PATCH -F body=@"$BODY_FILE"
 # Result: PR description correctly updated
 ```
 

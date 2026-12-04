@@ -138,6 +138,6 @@ If Playwright MCP is not available:
 - User needs to install/configure Playwright MCP server
 
 Common fixes:
-- Install: `npx @anthropic-ai/mcp-server-playwright`
+- Install: configure the MCP server command `npx @playwright/mcp@<version>` (npm package `@playwright/mcp`), pinned to a released version
 - Verify MCP server is configured in Claude settings
 - Check browser installation: `npx playwright install chromium`
