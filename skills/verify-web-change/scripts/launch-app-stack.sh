@@ -187,6 +187,15 @@ detect_port() {
     fi
 }
 
+# Every step that starts or creates something records it in VERIFY_DIR first;
+# without a usable one it must not act (SKILL.md Step 3.0)
+require_verify_dir() {
+    if [[ -z "${VERIFY_DIR:-}" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+        echo "❌ VERIFY_DIR is unset or not a directory — $1" >&2
+        return 1
+    fi
+}
+
 # --- Compose services ---
 
 start_compose_services() {
@@ -195,6 +204,7 @@ start_compose_services() {
     if [[ -z "$compose_file" ]]; then
         return 0
     fi
+    require_verify_dir "not starting or using the stack" || return 1
 
     # Compose v2 only: the pinned project name comes from v2's resolved `name:`,
     # and compose's own name resolution is not re-implemented for v1 (SKILL.md Step 3.3)
@@ -328,6 +338,7 @@ start_compose_services() {
 # with the file's identity (inode + checksum, each read checked) so cleanup
 # removes it only while it is unchanged. SKILL.md Step 4.2 is the same logic.
 check_env_files() {
+    require_verify_dir "not creating a .env it could not record" || return 1
     if [[ -L ".env" ]]; then
         echo "[Env] ⚠️  .env is a symlink — copying nothing"
     elif [[ ! -e ".env" ]] && [[ ! -e ".env.local" ]]; then
@@ -448,8 +459,13 @@ wait_for_server() {
 
 # --- Main execution ---
 
-# Created before anything is started, so every exit leaves a record to clean up from
-VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
+# Created before anything is started, so every exit leaves a record to clean up
+# from; if it cannot be created, stop before any setup
+if ! VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX") \
+   || [[ -z "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ could not create the run's scratch directory — stopping before any setup" >&2
+    exit 1
+fi
 echo "VERIFY_DIR=$VERIFY_DIR"
 
 PACKAGE_MANAGER=$(detect_package_manager)
@@ -486,6 +502,8 @@ if [[ -n "$PACKAGE_MANAGER" ]] && [[ -n "$DEV_COMMAND" ]]; then
     echo ""
     echo "=== Starting dev server ==="
     echo "Running: $PACKAGE_MANAGER run $DEV_COMMAND"
+
+    require_verify_dir "not launching a server it could not record" || exit 1
 
     # Own process group, so a group stop also reaches the server child the
     # package manager launches; killing only the PM's PID orphans it.

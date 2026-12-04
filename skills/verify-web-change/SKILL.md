@@ -96,10 +96,14 @@ Run this even when Step 3.1 finds no compose file. Every step from here records 
 
 **What that guarantees, exactly:** a compose project this run starts is its own by construction, because its name is unique to this run. The dev server and the `.env` are judged at the moment of each check; a concurrent process that changes them between two consecutive commands of this run — between the identity comparison and the signal or `rm` — is not guarded against.
 
-Carry the printed `VERIFY_DIR` into every later step:
+Carry the printed `VERIFY_DIR` into every later step. If it cannot be created, stop here, before any setup: every step that starts or creates something records it in `VERIFY_DIR` first, and an empty value would let it create a `.env` or start a stack it cannot record. Steps 3.3, 4.2 and 4.6 each refuse to act without a usable `VERIFY_DIR` for the same reason.
 
 ```bash
-VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX")
+if ! VERIFY_DIR=$(mktemp -d "${TMPDIR:-/tmp}/verify-web-change.XXXXXX") \
+   || [[ -z "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ could not create the run's scratch directory — stopping before any setup" >&2
+    exit 1
+fi
 echo "VERIFY_DIR=$VERIFY_DIR"
 ```
 
@@ -177,6 +181,10 @@ Skip this if Step 3.2 left Docker not running.
 Every read is checked on its own status; if this block fails, report it and go to Step 8.
 
 ```bash
+if [[ -z "${VERIFY_DIR:-}" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ VERIFY_DIR from Step 3.0 is unset or not a directory — not starting or using the stack" >&2
+    exit 1
+fi
 if [[ -z "${COMPOSE_FILE:-}" ]]; then
     echo "❌ COMPOSE_FILE from Step 3.1 is not set — not starting or using the stack" >&2
     exit 1
@@ -330,6 +338,10 @@ Many apps won't start without environment configuration. Copy a template only wh
 Create `.env` with no-clobber (`set -C`), so the create itself fails if a `.env` appears between the check and the create, then copy the template into it. A copy that fails after the create — a full disk — leaves a partial file this run made: remove it at once and fail, rather than run on it or record it. Record ownership only after both succeeded. Record the copy's identity too — its inode and checksum, each read with its own status checked — in the same record, moved into place. Step 8 removes the file only if both still match when it checks: a `.env` replaced or edited before then is someone else's now.
 
 ```bash
+if [[ -z "${VERIFY_DIR:-}" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ VERIFY_DIR from Step 3.0 is unset or not a directory — not creating a .env it could not record" >&2
+    exit 1
+fi
 # Check for env templates that need to be copied
 if [[ -L ".env" ]]; then
     echo "⚠️  .env is a symlink — copying nothing"
@@ -478,6 +490,10 @@ The PID record holds the PID and, on its second line, the process's start time. 
 The start-time probe's status is checked, and **nothing is ever signalled without a verified start time.** If the record cannot be written after the start time was read, the server is stopped at once through that routine with that start time. If the start time itself cannot be read while the server is alive, nothing is signalled: the step prints the PID and the exact command to stop it, so the user can check and stop it. Either way nothing is recorded and the step fails. A server that has already exited, process group and all, leaves nothing to stop or record; the step fails with its log:
 
 ```bash
+if [[ -z "${VERIFY_DIR:-}" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+    echo "❌ VERIFY_DIR from Step 3.0 is unset or not a directory — not launching a server it could not record" >&2
+    exit 1
+fi
 if ! PM="$PM" DEV_CMD="$DEV_CMD" VERIFY_DIR="$VERIFY_DIR" \
      UNDO="[SKILLS_DIR]/verify-web-change/scripts/cleanup-record.sh" bash <<'EOF'
 set -m
