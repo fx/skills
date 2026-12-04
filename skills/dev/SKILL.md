@@ -33,6 +33,12 @@ This skill defines the **mandatory** workflow for one explicitly invoked `/dev` 
 
 When the user explicitly invokes `dev`, or `team` runs it for one change. Run Steps 0–8 below for **one** change and **stop at the first PR boundary**: the PR is open, reviewed, CI green, its merge gates verified, and handed to the user (Step 8.4). `dev` **never merges on its own** — a later "merge it" is a standalone user request (Step 8.4). The only workflow that merges autonomously is `team`, which wraps this lifecycle and replaces the Step 8.4 hand-off with its own merge.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#team-runs-may-merge-within-approved-scope
+duvet= type=implication
+duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
+-->
+
 Everything from **CRITICAL RULES** to the end of this document is the Lifecycle role's procedure. An Implementer reads only its **Scope Discipline**, **Test Policy**, and task-reporting (sub-agent restriction) sections.
 
 ### Implementer
@@ -769,6 +775,12 @@ The `WRITE TARGETS` line is Step 4's MIRROR — a review-rule entry or a trackin
 
 Then invoke `resolve-pr-feedback` scoped to each reviewer's source to settle its threads, passing its blocking entries annotated `already fixed in <sha>` (`references/scope-contract.md` § Resolver dispositions). It settles one round and returns — never waiting, nudging or re-requesting (its § One round); the re-covers its report names are yours, in 6.3 per-reviewer step 4. Under a coordinator it never fixes or pushes itself (its Step 3); a second fix path would race this one on the same branch and buy two CI cycles for one round of feedback.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-005-a-resolver-under-a-coordinator-leaves-the-branch-alone
+duvet= type=implication
+duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
+-->
+
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
 **MANDATORY: Wait for and resolve EVERY automated reviewer configured on the repo.** **Copilot and CodeRabbit are the only two this step *requests*** — that roster is closed (`references/scope-contract.md` § Injecting the brief into reviews), so do not add a pass for another reviewer — in particular no in-session pass (`/code-review`, `/simplify`, a reviewing sub-agent), and no second run of the local CLI reviewer, which belongs to Step 4.5 and 6.1's delta re-entry only. But *requesting* and *settling* are different obligations: if the repo has some other automated reviewer configured and it posts threads anyway, those threads are triaged and settled like any others, because no thread from a configured automated reviewer may be left open under a merge (Step 8.1's checklist, and the spec behind it). **A reviewer outside `resolve-pr-feedback`'s § Supported Reviewers table has no waiter and no resolver, so settle it by hand** — triage against the brief, reply with the disposition, resolve via `resolveReviewThread` (`github`) — and do not read a clean `resolve-pr-feedback` report as covering it; that skill categorises by author login and covers only the three in its own § Supported Reviewers table — Copilot, CodeRabbit, Codecov (`references/scope-contract.md` § Injecting the brief into reviews). Reviewers are **independent feedback channels** with different latencies (Copilot 85 s to 12 m 42 s observed — do not budget for it being quick; CodeRabbit 2–10+ min and re-runs after every push).
@@ -814,6 +826,11 @@ bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh [PR_NUMBER] \
      duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
      -->
    - `NOT_CONFIGURED` — that reviewer does not apply to this repo. Terminal: report once, proceed without it, never retry. A CodeRabbit thread already on the PR still goes through step 2 and `resolve-pr-feedback` (`fx-review` → `references/coderabbit.md`'s `NOT_CONFIGURED` row).
+     <!--
+     duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+     duvet= type=implication
+     duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+     -->
    - `ERROR` — the wait never started. Report it — a hand-back to the user, never step 2.
 2. Read its unresolved threads and classify them in the shared ledger **before** invoking `resolve-pr-feedback`. A CodeRabbit `TERMINAL_FAIL` with no unresolved CodeRabbit thread goes through `fx-review` → `references/coderabbit.md` Step 1c instead: its review-body findings enter the ledger like threads, and its hand-back is that reviewer's outcome for this head — reported, and an unmet 8.1 gate for the user, never a re-wait. Neither Copilot nor the CodeRabbit GitHub App accepts a scope prompt, so the brief cannot reach them — you apply it at triage. Record the SHA each result observed; a result with no SHA is not evidence (`references/head-discipline.md` § Evidence is SHA-scoped).
 3. **Fix before you dispatch.** Take every blocking entry this wake produced, together with every other channel's outstanding blocking entries, through **one** Step 6.2 pass, and push once. Then invoke `resolve-pr-feedback` scoped to that reviewer's source (`sources: copilot` or `sources: coderabbit`), passing a disposition for every thread that carries a finding — `blocking` annotated `already fixed in <sha>`, `immaterial`, or `deferred` (`references/scope-contract.md` § Resolver dispositions). A thread whose premise you verified and rejected is listed as undisposed with the reason, not forced into one of the three. An un-fixed `blocking` disposition only comes back to you unfixed: fixing is always Step 6.2's one batched pass.

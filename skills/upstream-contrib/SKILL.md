@@ -347,6 +347,12 @@ A prerelease pin is temporary. Note in the consumer PR that it should move to th
 
 ## Error Handling
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-011-tests-are-never-skipped
+duvet= type=implication
+duvet# A failing test MUST NOT be skipped to let a change through; it is fixed, replaced, restructured, or removed when the behavior it tests no longer exists.
+-->
+
 | Error | Action |
 |---|---|
 | Upstream repo cannot be resolved from the manifest | Ask the user directly — do not guess |

@@ -67,6 +67,24 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 **NEVER run `gh pr merge` without verifying ALL of the following gates. No exceptions for PR size, urgency, or any other reason.**
 
+<!--
+duvet= docs/specs/merge-gates/index.md#merge-gates-apply-regardless-of-change-size
+duvet= type=implication
+duvet# The size, triviality, or follow-up status of a pull request MUST NOT be treated as grounds for waiving any merge gate.
+-->
+
+<!--
+duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
+-->
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+duvet= type=implication
+duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+-->
+
 | Gate | Verification | Blocking? |
 |------|-------------|-----------|
 | CI checks green | `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
@@ -96,6 +114,12 @@ gh api --paginate --slurp "/repos/${REPO_NWO}/pulls/${PR_NUMBER}/reviews" \
 A result of `0` means **the commit you are about to merge is UNREVIEWED**, whatever
 older reviews the PR carries.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+duvet= type=implication
+duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+-->
+
 **If a Copilot review of the current head has NOT been received:** WAIT — using
 `fx-review with copilot`, which owns the head-SHA-aware waiter. **Do not hand-roll a
 polling loop here.** Hand-rolled loops reliably accept a review of a superseded
@@ -107,6 +131,12 @@ is not enabled, which no API can detect — follow `fx-review` → `references/c
 `PENDING` row: STOP and hand the PR back to the user. That is the one exit from this
 gate. Never merge on the review's absence, and never keep waiting past that row's
 re-run.
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
 
 **Incident context:** A "small follow-up" PR was merged without waiting for Copilot review. Copilot found 5 real bugs (timing drift, race conditions, missing tests) that shipped to main. PR size is NEVER a reason to skip review gates.
 

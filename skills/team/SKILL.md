@@ -13,7 +13,13 @@ description: "Explicit-use only — invoke when the user explicitly names this s
 > `.agents` on Codex (`[SKILLS_DIR]/dev/references/host-adapters.md` § `[AGENT_DIR]`).
 > Substitute it; never write a literal `.claude/` path on another host.
 
-**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged except where § What `team` adds to `dev` replaces it — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires. `dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
+**`team` is a wrapper around `dev`.** It runs `dev`'s lifecycle — every step, unchanged except where § What `team` adds to `dev` replaces it — for every change in the approved scope, and adds only what running that lifecycle unattended across many changes requires.
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-001-dev-hands-off-at-an-unmerged-pull-request
+duvet= type=implication
+duvet# A `dev` lifecycle that `team` is not running MUST go no further than handing an unmerged pull request back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+-->
+`dev` stops at the first PR boundary and never merges; `team` does whatever needs doing, by itself, all the way through merge. The main session (you) acts strictly as coordinator — no code, no commits, only delegation and quality control.
 
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#the-team-coordinator-delegates-all-implementation
@@ -319,6 +325,12 @@ Two constraints worth knowing rather than rediscovering:
 
 **In an fx-adopted repo** (`dev` Step 2.5 recorded `FX_DOCS=adopted`), when you spawn the implementer for the FINAL piece of a change, your prompt MUST include: "This is the final implementing PR for <change>. In the same commit, flip `**Status:** draft` → `**Status:** complete` in `docs/changes/<NNNN>-*.md` AND flip `status: draft` → `status: complete` for that change's entry in `docs/index.yml`. Sync `docs/index.md` if present." For every NON-final implementer on the same change, your prompt MUST include: "Leave the change-doc `**Status:**` field and `docs/index.yml` entry untouched — the final PR flips them." This split prevents rebase-conflict storms across multi-PR changes and ensures the final PR carries the Status flip atomically. For a native contract document, flip its own status field only if it has one and its convention sets it on implementation, under the same final-PR-only rule; otherwise there is nothing to flip.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
+duvet= type=implication
+duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
+-->
+
 **⛔ No spawned agent opens or edits a PR (BLOCKING).** PR creation and every PR metadata edit are yours, run in this session with `gh pr create` / `gh pr edit` and the `github` skill's **"PR conventions block"** in hand — `dev` Step 5 forbids spawning a sub-agent for them, and the Implementer role opens and edits no PR. Load `github` before your first PR.
 
 This is not hypothetical. In an observed run, three implementation agents that opened their own PRs all received the TITLE rule — because this skill restates it inline below and gates it at merge — and none received the BODY rule, which lives only in `github`. All three PRs shipped hard-wrapped bodies that render ragged on GitHub. A spawned agent inherits your prompt, not your skills, so a convention that lives only in a skill it never loaded does not reach it; keeping PR metadata in the session that loaded `github` removes that gap rather than patching it per prompt.
@@ -394,6 +406,12 @@ Every waiter has its own 900 s budget and always exits, so its wake — a notifi
 
 #### Re-launching a `PENDING` waiter
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 `STATUS=PENDING` means the reviewer or check is still running — not a verdict, not a failure. Relaunch it if you still need that gate, in the same shape as the first launch (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): backgrounded on Claude Code, a fresh waiter child on Codex, in the foreground in a headless session (§ Headless sessions).
 
 **Prefer to have other work in flight while it runs.** If you have other PRs to advance, do that and pick the relaunched waiter up on its wake; that is strictly cheapest. Only when you have nothing else to do is it worth relaunching immediately and waiting on it alone. On a host where waiter children occupy concurrency slots, count the relaunch against the limit below before starting it.
@@ -408,6 +426,12 @@ Every waiter has its own 900 s budget and always exits, so its wake — a notifi
 duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
 duvet= type=implication
 duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
+-->
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
 -->
 
 | # | Gate | How to verify | Blocking? |
@@ -428,7 +452,15 @@ duvet# A pull request MUST NOT be merged while any required check on it is faili
 
 ### ⛔ Reviewer Gates (Gates 2 + 2b) — CRITICAL
 
-> **The local reviewer runs first — and it is the ONLY local reviewer.** You run it as `dev` Step 4.5, via `fx-review with local` over the implementer's branch (`codex` when you run on Claude Code or another non-Codex host, `claude` when you run on Codex — `fx-review` § Picking the local reviewer), passing the Scope Brief, and converge it before the Step 4.7 push (gate 7). Implementers do not run it: their role launches no reviewer. **Not `codex review --base main`** — that CLI rejects `--base` together with a prompt, so the promptless form cannot carry the brief and reports the work the change deliberately did not do. **Nor a hand-rolled `claude -p`** — the bundled script is what makes that run read-only and MCP-free. Prefer it **converged** (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence — no blocking finding left unresolved, not zero output). **There is no local CodeRabbit pass; the `cr` CLI is not used.** Gate 2b is the PR-level CodeRabbit review, which applies only when the GitHub App is configured — its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. If CodeRabbit rate-limits, resolve findings already received, record `skipped (rate-limited)`, and continue; never wait for its cooldown.
+> **The local reviewer runs first — and it is the ONLY local reviewer.** You run it as `dev` Step 4.5, via `fx-review with local` over the implementer's branch (`codex` when you run on Claude Code or another non-Codex host, `claude` when you run on Codex — `fx-review` § Picking the local reviewer), passing the Scope Brief, and converge it before the Step 4.7 push (gate 7).
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
+duvet= type=implication
+duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
+-->
+
+> Implementers do not run it: their role launches no reviewer. **Not `codex review --base main`** — that CLI rejects `--base` together with a prompt, so the promptless form cannot carry the brief and reports the work the change deliberately did not do. **Nor a hand-rolled `claude -p`** — the bundled script is what makes that run read-only and MCP-free. Prefer it **converged** (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence — no blocking finding left unresolved, not zero output). **There is no local CodeRabbit pass; the `cr` CLI is not used.** Gate 2b is the PR-level CodeRabbit review, which applies only when the GitHub App is configured — its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. If CodeRabbit rate-limits, resolve findings already received, record `skipped (rate-limited)`, and continue; never wait for its cooldown.
 
 **As coordinator, YOU own reviewer waits, and you never spend turns polling them.** Launch the Copilot and CodeRabbit waiters — the only two that exist — concurrently, in the shape your host's row prescribes (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): on Claude Code, one message with every call backgrounded to its own log, woken by a completion notification per reviewer, and no sub-agent involved; on Codex, one small-tier waiter child per reviewer that you `wait_agent` on; in a headless session, in the foreground per § Headless sessions. There is no execution mode to pick — read your host's row and follow it.
 
@@ -484,7 +516,13 @@ duvet= type=implication
 duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
 -->
 
-Apply `dev` Steps 2.5 and 6.3 as the canonical reviewer policy: maintain the coordinator-owned finding ledger, fix every **blocking** finding and only those (`[SKILLS_DIR]/dev/references/scope-contract.md` § Blocking — the class name does not decide it; a reviewer-originated Material or Substantive entry blocks whatever its class), and rerun only reviewer state invalidated by the latest delta. Do not restart every reviewer after each push or seek zero suggestions. Settle all required threads within the bounded remediation rounds. **If CodeRabbit reports a rate/quota limit or cooldown at any point, stop its loop immediately, report once, record `skipped (rate-limited)`, and continue without waiting or escalating — after fixing the blocking findings it already delivered and settling every thread it already posted.** The degradation waives only the passes that never ran (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited), never work already on the PR. Copilot must still satisfy its mandatory review gate.
+Apply `dev` Steps 2.5 and 6.3 as the canonical reviewer policy: maintain the coordinator-owned finding ledger, fix every **blocking** finding and only those (`[SKILLS_DIR]/dev/references/scope-contract.md` § Blocking — the class name does not decide it; a reviewer-originated Material or Substantive entry blocks whatever its class), and rerun only reviewer state invalidated by the latest delta. Do not restart every reviewer after each push or seek zero suggestions. Settle all required threads within the bounded remediation rounds.
+<!--
+duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+duvet= type=implication
+duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+-->
+**If CodeRabbit reports a rate/quota limit or cooldown at any point, stop its loop immediately, report once, record `skipped (rate-limited)`, and continue without waiting or escalating — after fixing the blocking findings it already delivered and settling every thread it already posted.** The degradation waives only the passes that never ran (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited), never work already on the PR. Copilot must still satisfy its mandatory review gate.
 
 <!--
 duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
@@ -551,6 +589,11 @@ If the flip is missing when you reach the gates anyway:
 1. **Do NOT merge.**
 2. **Spawn a focused fix agent** to flip both files, its prompt carrying the `WRITE TARGETS` line verbatim. Never commit it yourself — Coordinator Rules below: the coordinator writes no code and creates no commits. Commit message: `docs(changes): mark <NNNN> complete`.
 3. Record the resulting SHA as the new candidate head and **re-enter at step 7 of `[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head**, exactly as any other post-candidate push does: re-cover the delta with the hosted reviewers first — Copilot does not re-review a push on its own — then the CI wait, then the gates. Going straight to CI merges a commit no required reviewer has read.
+   <!--
+   duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+   duvet= type=implication
+   duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+   -->
 4. Then merge.
 
 This MUST NOT become a follow-up PR. Doing it post-merge means main spent some window in a wrong state, and the user sees a stale `draft` for every change you ship.

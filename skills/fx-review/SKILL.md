@@ -374,7 +374,13 @@ which fix invalidated the rejection.
 
 Every loop caps at the bound in § The iteration bound, which counts the initial
 pass as iteration 1 and which no skill restates or overrides. **The bound is a
-runaway backstop, not a target.** Reaching it is a failure to converge that you
+runaway backstop, not a target.**
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
+Reaching it is a failure to converge that you
 report as an escalation, never as a pass. Each pass on a real branch takes many
 minutes, so fix causes, not instances.
 

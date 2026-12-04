@@ -41,6 +41,12 @@ never counted in any verdict below. Its threads still gate the merge, and the
 caller settles them by hand (`[SKILLS_DIR]/dev/references/scope-contract.md`
 § Injecting the brief into reviews).
 
+<!--
+duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
+-->
+
 ## One round
 
 **Detect, triage, fix once, settle, report — then return. Never a wait, a nudge
@@ -232,6 +238,12 @@ reported.
 `HEAD_SHA` with no thread is CodeRabbit present and unsettled; detecting by
 threads alone reports it absent, and the caller reads a review that never
 finished as settled.
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
 
 **A failing check excluded from `ci` is its owner's, and is reported against that
 owner even when the owner is not in `sources:`** — a failing `CodeRabbit` check
