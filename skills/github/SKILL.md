@@ -61,6 +61,12 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 **The line is automated versus human, not Copilot versus everything else.** Copilot and CodeRabbit are the two `resolve-pr-feedback` has thread references for, and the merge gates below require CodeRabbit's delivered threads to be resolved — so a Copilot-only reading of this rule contradicts them. Any other bot a repo has configured is settled the same way, by hand, since no skill adapts it (`[SKILLS_DIR]/dev/references/scope-contract.md` § Injecting the brief into reviews).
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+duvet= type=implication
+duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+-->
+
 **Never respond to or interact with human reviewer comments.** Human threads are out of scope and must never be touched, replied to, or resolved — only automated feedback is addressed.
 
 ## ⛔ PR Merge Requirements (CRITICAL — BLOCKING)
@@ -111,6 +117,12 @@ re-run.
 **Incident context:** A "small follow-up" PR was merged without waiting for Copilot review. Copilot found 5 real bugs (timing drift, race conditions, missing tests) that shipped to main. PR size is NEVER a reason to skip review gates.
 
 ## ⛔ Release PR Prohibition (CRITICAL)
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-002-release-pull-requests-are-the-user-s-to-merge
+duvet= type=implication
+duvet# An agent MUST NOT merge a release pull request, whatever merge authority its workflow otherwise holds.
+-->
 
 **NEVER merge release PRs.** This includes PRs created by:
 

@@ -31,6 +31,12 @@ This skill defines the **mandatory** workflow for one explicitly invoked `/dev` 
 
 ### Lifecycle (default)
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-001-dev-hands-off-at-an-unmerged-pull-request
+duvet= type=implication
+duvet# A `dev` lifecycle MUST end at an unmerged pull request handed back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+-->
+
 When the user explicitly invokes `dev`, or `team` runs it for one change. Run Steps 0–8 below for **one** change and **stop at the first PR boundary**: the PR is open, reviewed, CI green, its merge gates verified, and handed to the user (Step 8.4). `dev` **never merges on its own** — a later "merge it" is a standalone user request (Step 8.4). The only workflow that merges autonomously is `team`, which wraps this lifecycle and replaces the Step 8.4 hand-off with its own merge.
 
 Everything from **CRITICAL RULES** to the end of this document is the Lifecycle role's procedure. An Implementer reads only its **Scope Discipline**, **Test Policy**, and task-reporting (sub-agent restriction) sections.
@@ -43,6 +49,12 @@ When a coordinator — this skill's own Lifecycle role, `team`, or another workf
 duvet= docs/specs/fx-dev-authority/index.md#implementer-delegates-hold-no-merge-authority
 duvet= type=implication
 duvet# An agent acting in the `dev` Implementer role MUST NOT merge a pull request, whichever coordinator spawned it.
+-->
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
+duvet= type=implication
+duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
 -->
 
 Do exactly that job:
@@ -172,6 +184,12 @@ Over-triggering is its own failure mode.
 
 ### Test Policy
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-011-tests-are-never-skipped
+duvet= type=implication
+duvet# A failing test MUST NOT be skipped to let a change through; it is fixed, replaced, restructured, or removed when the behavior it tests no longer exists.
+-->
+
 **⛔ NEVER skip tests.** If a test cannot pass:
 - **Fix it** - Update assertions to match correct behavior
 - **Replace it** - Write a new test that properly validates the behavior
@@ -286,6 +304,12 @@ included, not only reviewers. A reviewer without
 it reports the work you deliberately did not do, and every such finding costs a
 full review cycle to filter by hand.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-006-implementation-requires-an-approved-contract
+duvet= type=implication
+duvet# Implementation MUST NOT begin against a contract document whose approval for implementation cannot be confirmed.
+-->
+
 **Then freeze the implementation contract.** If the task is sourced from, names, or discovers a relevant `docs/changes/*.md` file, read it and the spec sections it links. Confirm implementation approval from the conversation or the change's recorded workflow state; if approval is unclear, STOP and ask the user. Record the contract path and approval evidence in the working brief. The change document, its linked specs, and all mandatory project rules form the implementation contract: the implementation outline and implementer prompt MUST map work to that contract and MUST NOT infer adjacent product or architecture work. **Run the docs-layout check once, here** — `bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh` — and record its output in the working brief with the contract path; Steps 4, 5, 8.2 and 8.4 read it from there (`fx-setup` → `references/adoption.md` § Running the check). Where it reports `FX_DOCS=not-adopted`, the contract document is the native design or decision document the request or issue names, and its approval evidence is that convention's own signal (an ADR marked `Accepted`, an RFC merged or labelled approved) or the user's word. No document named: the Scope Brief alone is the contract.
 
 The coordinator owns one in-memory finding ledger for the run; reviewer sub-agents return findings to the coordinator and MUST NOT mutate the ledger concurrently. Give every finding a stable fingerprint (`category + file + line/range + normalized claim`) and record its source, first-seen revision, classification, materiality tier, disposition, and verification evidence. Classification and materiality are independent fields — see Step 4.5 for how the tier is assigned. The tier is `n/a` for a contract blocker: filter 2 stops before the bar, so a rule violation is never ranked, and inventing a tier for one is the mistake that lets it be argued down. Classify each finding exactly once as:
@@ -293,6 +317,12 @@ The coordinator owns one in-memory finding ledger for the run; reviewer sub-agen
 - **required-by-contract** — Necessary to satisfy the change document, its linked specs, or any mandatory project, security, privacy, test, or merge rule.
 - **regression-caused-by-change** — A demonstrable correctness, security, privacy, or data-loss regression caused by this branch anywhere within its behavioral impact, including downstream consumers or integrations.
 - **follow-up/out-of-scope** — A pre-existing issue, hardening, cleanup, product addition, architecture expansion, or improvement not required by either category above.
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-007-work-beyond-the-contract-needs-an-amendment-or-a-stop
+duvet= type=implication
+duvet# Work beyond the approved contract MUST NOT be implemented unless the user first approves an amendment to that contract, and a run without one stops and reports that work instead.
+-->
 
 Fix the first two classes, and any entry that is blocking by tier — a reviewer-originated Material or Substantive finding blocks even where no written rule names it (`references/scope-contract.md` § Blocking). Deduplicate repeated or reworded findings by fingerprint and update the existing ledger entry. Record every **non-blocking** entry for the PR or later tracking without implementing it — `follow-up/out-of-scope` at tier `n/a` or `immaterial`. An entry of that class that blocks by tier is fixed like any other blocker; the class name never decides remediation. When reviewer resolvers are invoked by `/dev`, their deferred-feedback paths MUST return follow-ups to the coordinator instead of modifying task trackers in the implementation PR. To implement out-of-scope product or architecture work, first amend the change document and obtain user approval.
 
@@ -419,6 +449,12 @@ Proceed to Step 4.6 when all of the following are true:
 2. Contract-required tests and tests affected by the latest delta pass.
 3. The local review pass completed its initial pass, or its unavailability is documented as a permitted degradation.
 4. The review has **converged** as `references/scope-contract.md` § Convergence defines it — no blocking finding left unresolved, ledger-wide, not merely none new in the latest pass. As an additional gate, that state is confirmed by one verification pass over the latest affected delta.
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-an-unconverged-review-loop-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound without converging MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
 
 `follow-up/out-of-scope` entries with tier `n/a` — the class and the tier together, which is what identifies a filter-1 exclusion — and immaterial observations, do not block PR creation. Tier `n/a` alone does not qualify: a `required-by-contract` entry carries it too, and blocks. Nothing else is waivable here: a reviewer-originated Material or Substantive finding blocks even though no written requirement names it, exactly as item 1 above and `references/scope-contract.md` § Blocking say. Each review channel caps at the single bound defined in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no skill restates or overrides — count reviewer invocations in total, not remediation rounds on top of the first pass. **Convergence is the goal, and the bound is a runaway backstop, not a target.** Reaching it means the loop failed to converge; report it that way. Reaching the bound is a failure to converge and does not authorize Step 5. STOP, report the per-pass trend and everything still open, and let the user decide whether to create the PR — including when every remaining entry is `follow-up/out-of-scope` with tier `n/a`. A blocking entry at the bound is always an escalation; the bound never waives one. A contract amendment may change product scope, but it cannot waive mandatory correctness, security, privacy, testing, or merge rules.
 
@@ -642,6 +678,12 @@ A failure here is a defect that escaped Step 4.6, so treat it as one more input 
 
 Re-verify only the item that failed, on the new head.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-012-the-test-plan-gates-the-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged while any item of its test plan is unsettled — neither verified, confirmed by the user, nor explicitly accepted by the user as failed or unverified.
+-->
+
 **⛔ DO NOT REACH THE STEP 8.1 MERGE GATES until every test plan item is settled**, which means exactly one of: verified; confirmed by the user as a manual pass; a failure the user explicitly accepted; or a manual item the user explicitly accepted as unverified. `— requires manual testing` with no answer yet is **not** settled — it is the pending state, and merging on it ships the only verification that change had unperformed. A non-manual item that simply failed is not settled either.
 
 Waiting on a manual answer never blocks **Steps 6 and 7** — post the request, launch the reviewers, and carry on. It blocks only the gates, by which point the user is present anyway: Step 8.4 hands them the PR for merge approval, so asking for their test result costs no extra round trip.
@@ -784,9 +826,21 @@ Never let a reviewer's findings reach an implementer before you have classified 
 
 ##### Bounded delta review
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-014-an-unconverged-review-loop-is-escalated-not-merged
+duvet= type=implication
+duvet# A review loop that reaches its bound without converging MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+-->
+
 Fix every **blocking** finding and only those (`references/scope-contract.md` § Blocking), whatever its ledger class. Record the non-blocking remainder without implementing it, and settle its thread with the disposition that actually fits (`references/scope-contract.md` § Resolver dispositions): `deferred` — citing the exclusion — for a finding excluded by scope, and `immaterial` — replying with the materiality reasoning — for an in-scope observation that fails the bar. Both are no-edit, and they are not interchangeable: citing a scope exclusion for an in-scope observation invents an exclusion that does not exist. Each reviewer channel caps at the canonical bound in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no local instruction restates or overrides. Convergence, not the bound, is what should end it: the early signals (converged, and the same disagreement in successive passes, both per `references/scope-contract.md` § Convergence) fire in single digits, as does a rising blocking count of one class — which is a cause to fix and continue, not an exit, and an escalation only where that cause is a design choice. Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to the user. Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
 
 ##### Skip rules
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
+duvet= type=implication
+duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+-->
 
 - If a reviewer is **not configured** for the repo (its waiter reports `STATUS=NOT_CONFIGURED` — e.g. no `CodeRabbit` check ever appears), report this once and proceed without that reviewer. That status is terminal: never retry or wait it out.
 - If **CodeRabbit reports a rate/quota limit or cooldown**, report it once, mark CodeRabbit `skipped (rate-limited)`, and proceed immediately. Do not raise timeouts, sleep, poll, or retry for CodeRabbit throttling. **The degradation waives only the review passes that never ran** (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited): anything CodeRabbit already delivered still counts — fix its blocking findings and settle every thread it already posted before recording the skip, or the PR carries an open thread past a gate that requires none.
@@ -837,6 +891,12 @@ Script behavior:
 - `PR_HEAD_SHA=` equals `CANDIDATE_HEAD` → read the STATUS below.
 - Anything else — a different SHA, or `unknown` — → **the verdict is superseded or unattributable. Discard it, do not act on it, and relaunch the wait against `CANDIDATE_HEAD`.** `unknown` is not "probably fine": the script emits it precisely because it could not tie the result to one commit, and re-reading the head yourself afterwards cannot retroactively attribute a `gh pr checks` response taken earlier. A failure on a superseded SHA is not this head's failure either — never send one to Step 7.2.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 Then branch on the trailing `STATUS=` line:
 
 | STATUS | Exit | What to do |
@@ -886,6 +946,12 @@ Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, source
 #### 8.1 Final Verification (MANDATORY MERGE GATES)
 
 **⛔ ALL of the following must be verified before ANY PR can be merged. No exceptions.**
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+duvet= type=implication
+duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+-->
 
 **Every gate below is evidence about one SHA.** Read the head once, verify all gates against it, and merge that commit:
 
@@ -943,13 +1009,13 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 ```
 
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#required-checks-gate-every-merge
+duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
 duvet= type=implication
 duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 -->
 
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#unresolved-reviewer-threads-gate-every-merge
+duvet= docs/specs/merge-gates/index.md#unresolved-reviewer-threads-gate-every-merge
 duvet= type=implication
 duvet# A pull request MUST NOT be merged while any review thread on it from a configured automated reviewer remains unresolved.
 -->
@@ -967,7 +1033,13 @@ duvet# A pull request MUST NOT be merged while any review thread on it from a co
 - [ ] No unresolved review threads from any reviewer (Copilot, CodeRabbit, human, or any other configured automated reviewer); follow-up/out-of-scope threads are settled without expanding implementation. **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review
 
 <!--
-duvet= docs/specs/fx-dev-authority/index.md#merge-gates-apply-regardless-of-change-size
+duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+duvet= type=implication
+duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+-->
+
+<!--
+duvet= docs/specs/merge-gates/index.md#merge-gates-apply-regardless-of-change-size
 duvet= type=implication
 duvet# The size, triviality, or follow-up status of a pull request MUST NOT be treated as grounds for waiving any merge gate.
 -->
@@ -1010,6 +1082,12 @@ Changes:
 Awaiting your approval to merge.
 ```
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
+duvet= type=implication
+duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+-->
+
 **If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 
 If Step 2.5 recorded a layer as not adopted and a step was skipped or redirected because of it, append the matching block from `fx-setup` → `references/adoption.md` § Report — once, here, not at each step.
@@ -1025,6 +1103,12 @@ duvet# A `dev` run MUST obtain explicit approval from the user before merging an
 **⚠️ NEVER MERGE WITHOUT COPILOT REVIEW RECEIVED AND ADDRESSED**
 
 **This hand-off is the first PR boundary, and the Lifecycle role ends here.** When `team` is running this lifecycle, it replaces this step with its own merge once the Step 8.1 gates pass (`team` § What team adds to dev); `dev` on its own never does.
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-001-dev-hands-off-at-an-unmerged-pull-request
+duvet= type=implication
+duvet# A `dev` lifecycle MUST end at an unmerged pull request handed back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+-->
 
 After this handoff, a later user message such as "merge it" is a standalone mechanical request, not a new `/dev` phase. Recheck the live gates and merge directly in the coordinator session. Do not re-invoke `/dev`, reload its internal skills, or spawn a merge sub-agent.
 

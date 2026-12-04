@@ -320,6 +320,12 @@ Three common shapes:
 - **Release-PR based** (release-please, changesets, semantic-release). A release PR must merge first.
 - **Manual tagging.** Wait for the maintainer.
 
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-002-release-pull-requests-are-the-user-s-to-merge
+duvet= type=implication
+duvet# An agent MUST NOT merge a release pull request, whatever merge authority its workflow otherwise holds.
+-->
+
 **⛔ NEVER merge a release PR.** Those control versioning and are the maintainer's to merge — including on repos where you have write access.
 
 If no usable version exists yet, say so plainly and stop:

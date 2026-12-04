@@ -42,14 +42,18 @@
 
 '$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
 
-# The authority spec is prose markdown, not an IETF RFC. Without an explicit
-# `format`, duvet applies the `ietf` parser, which silently extracts zero
-# requirements from this document rather than failing.
+# The specs are prose markdown, not IETF RFCs. Without an explicit `format`,
+# duvet applies the `ietf` parser, which silently extracts zero requirements
+# from a markdown document rather than failing — so every stanza needs it.
 [[specification]]
 source = "docs/specs/fx-dev-authority/index.md"
 format = "markdown"
 
-# The authority requirements are `implication` because the skills ARE the
+[[specification]]
+source = "docs/specs/merge-gates/index.md"
+format = "markdown"
+
+# The requirements are `implication` because the skills ARE the
 # implementation. Each requirement is a rule stated in a prompt document and
 # honored by the agent that loads it — there is no hook, CI job, or runtime
 # guard to cite, and nothing to unit-test. The citation marks the sentence in

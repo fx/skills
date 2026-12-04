@@ -2,9 +2,43 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
   SECTION: [Dev Runs Require User Approval Before Merge](#dev-runs-require-user-approval-before-merge)
     TEXT[!MUST,implication]: A `dev` run MUST obtain explicit approval from the user before merging any pull request it produced.
 
+  SECTION: [REQ-001: Dev Hands Off at an Unmerged Pull Request](#req-001-dev-hands-off-at-an-unmerged-pull-request)
+    TEXT[!MUST,implication]: A `dev` lifecycle MUST end at an unmerged pull request handed back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
+
   SECTION: [Team Runs May Merge Within Approved Scope](#team-runs-may-merge-within-approved-scope)
     TEXT[!MAY,implication]: A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
 
+  SECTION: [REQ-002: Release Pull Requests Are the User's to Merge](#req-002-release-pull-requests-are-the-user-s-to-merge)
+    TEXT[!MUST,implication]: An agent MUST NOT merge a release pull request, whatever merge authority its workflow otherwise holds.
+
+  SECTION: [The Dev Coordinator Delegates Implementation Writes](#the-dev-coordinator-delegates-implementation-writes)
+    TEXT[!MUST,implication]: During an explicitly invoked `dev` lifecycle, the coordinator MUST delegate repository implementation edits and commits to sub-agents; it MAY perform mechanical coordination and GitHub operations directly.
+
+  SECTION: [The Team Coordinator Delegates All Implementation](#the-team-coordinator-delegates-all-implementation)
+    TEXT[!MUST,implication]: The `team` coordinator MUST NOT implement a task's code itself and MUST route all implementation work through agents it spawns.
+
+  SECTION: [REQ-003: The Team Coordinator Never Commits](#req-003-the-team-coordinator-never-commits)
+    TEXT[!MUST,implication]: The `team` coordinator MUST NOT create a commit itself, including a documentation-only correction.
+
+  SECTION: [Implementer Delegates Hold No Merge Authority](#implementer-delegates-hold-no-merge-authority)
+    TEXT[!MUST,implication]: An agent acting in the `dev` Implementer role MUST NOT merge a pull request, whichever coordinator spawned it.
+
+  SECTION: [REQ-004: Implementer Delegates Do Not Drive the Pull Request](#req-004-implementer-delegates-do-not-drive-the-pull-request)
+    TEXT[!MUST,implication]: An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
+
+  SECTION: [REQ-005: A Resolver Under a Coordinator Makes No Writes](#req-005-a-resolver-under-a-coordinator-makes-no-writes)
+    TEXT[!MUST,implication]: When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit, commit, or push.
+
+  SECTION: [REQ-006: Implementation Requires an Approved Contract](#req-006-implementation-requires-an-approved-contract)
+    TEXT[!MUST,implication]: Implementation MUST NOT begin against a contract document whose approval for implementation cannot be confirmed.
+
+  SECTION: [REQ-007: Work Beyond the Contract Needs an Amendment or a Stop](#req-007-work-beyond-the-contract-needs-an-amendment-or-a-stop)
+    TEXT[!MUST,implication]: Work beyond the approved contract MUST NOT be implemented unless the user first approves an amendment to that contract, and a run without one stops and reports that work instead.
+
+  SECTION: [Spec Writer Touches Only the Docs Tree](#spec-writer-touches-only-the-docs-tree)
+    TEXT[!MUST,implication]: The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.
+
+SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
   SECTION: [Required Checks Gate Every Merge](#required-checks-gate-every-merge)
     TEXT[!MUST,implication]: A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
 
@@ -14,14 +48,23 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
   SECTION: [Merge Gates Apply Regardless of Change Size](#merge-gates-apply-regardless-of-change-size)
     TEXT[!MUST,implication]: The size, triviality, or follow-up status of a pull request MUST NOT be treated as grounds for waiving any merge gate.
 
-  SECTION: [The Dev Coordinator Delegates Implementation Writes](#the-dev-coordinator-delegates-implementation-writes)
-    TEXT[!MUST,implication]: During an explicitly invoked `dev` lifecycle, the coordinator MUST delegate repository implementation edits and commits to sub-agents; it MAY perform mechanical coordination and GitHub operations directly.
+  SECTION: [REQ-008: An Open Human Review Thread Hands the Pull Request Back](#req-008-an-open-human-review-thread-hands-the-pull-request-back)
+    TEXT[!MUST,implication]: An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
 
-  SECTION: [The Team Coordinator Delegates All Implementation](#the-team-coordinator-delegates-all-implementation)
-    TEXT[!MUST,implication]: The `team` coordinator MUST NOT implement a task's code itself and MUST route all implementation work through agents it spawns.
+  SECTION: [REQ-009: Gate Evidence Covers the Commit Being Merged](#req-009-gate-evidence-covers-the-commit-being-merged)
+    TEXT[!MUST,implication]: A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
 
-  SECTION: [Implementer Delegates Hold No Merge Authority](#implementer-delegates-hold-no-merge-authority)
-    TEXT[!MUST,implication]: An agent acting in the `dev` Implementer role MUST NOT merge a pull request, whichever coordinator spawned it.
+  SECTION: [REQ-010: Gates Fail Closed](#req-010-gates-fail-closed)
+    TEXT[!MUST,implication]: A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
 
-  SECTION: [Spec Writer Touches Only the Docs Tree](#spec-writer-touches-only-the-docs-tree)
-    TEXT[!MUST,implication]: The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.
+  SECTION: [REQ-011: Tests Are Never Skipped](#req-011-tests-are-never-skipped)
+    TEXT[!MUST,implication]: A failing test MUST NOT be skipped to let a change through; it is fixed, replaced, restructured, or removed when the behavior it tests no longer exists.
+
+  SECTION: [REQ-012: The Test Plan Gates the Merge](#req-012-the-test-plan-gates-the-merge)
+    TEXT[!MUST,implication]: A pull request MUST NOT be merged while any item of its test plan is unsettled — neither verified, confirmed by the user, nor explicitly accepted by the user as failed or unverified.
+
+  SECTION: [REQ-013: A Degraded Reviewer's Delivered Feedback Still Gates](#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates)
+    TEXT[!MUST,implication]: Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
+
+  SECTION: [REQ-014: An Unconverged Review Loop Is Escalated, Not Merged](#req-014-an-unconverged-review-loop-is-escalated-not-merged)
+    TEXT[!MUST,implication]: A review loop that reaches its bound without converging MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.

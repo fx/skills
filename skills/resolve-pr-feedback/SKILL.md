@@ -18,6 +18,12 @@ each source's state on the head, and returns. `fx-review` owns the procedure;
 each reference holds only its source's mechanics (`fx-review` § What a tool
 reference adds). Where they disagree, `fx-review` wins.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 **"Every" is a claim the queries below have to earn, and one page does not earn
 it.** `reviewThreads(first: 100)` returns *at most* the first 100 threads, not the
 thread list — a PR that has accumulated more (a long review cycle, several
@@ -276,6 +282,12 @@ indicators — Copilot's `[nitpick]`, CodeRabbit's severity labels, the CI
 categories, the Codecov threshold — live in the loaded references.
 
 ## Step 3: Fix once
+
+<!--
+duvet= docs/specs/fx-dev-authority/index.md#req-005-a-resolver-under-a-coordinator-makes-no-writes
+duvet= type=implication
+duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit, commit, or push.
+-->
 
 **Coordinator-owned** — a lifecycle coordinator (`dev`, `team`) is running this
 PR, directly or through the adapter that called you. **Make no edit, no commit
