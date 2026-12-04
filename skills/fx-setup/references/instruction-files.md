@@ -107,7 +107,10 @@ Patterns are **case-sensitive**: `review.md` does not match `**/REVIEW.md`.
 Never delete convention content during migration — move it.
 
 Use `git mv <src> <dst> 2>/dev/null || mv <src> <dst>`: the source may be
-untracked during first-time setup, and `git mv` aborts on untracked paths.
+untracked during first-time setup, and `git mv` aborts on untracked paths. Run
+it only after both paths pass `scripts/check-write-target.sh`, in the same
+command and from the repository root (`fx-upgrade` Step 4 (a)). A symlinked source is never moved: the check refuses it, and a link
+is deleted or replaced as a link instead (`fx-upgrade` Step 4 (b)).
 
 ## Symlinks in legacy repos
 
@@ -124,7 +127,10 @@ canonicalize() {
     || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null
 }
 
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+# No fallback root, and every test below runs from it: "in-repo" is a claim about
+# the root git reports, and the writes these results decide act on root paths.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -n "$repo_root" ] && cd "$repo_root" || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
 for p in AGENTS.md CLAUDE.md REVIEW.md; do
   [ -L "$p" ] || continue
   t=$(canonicalize "$p")

@@ -9,7 +9,7 @@ description: "Explicit-use only — invoke when the user explicitly names this s
 > the parent of the directory containing this `SKILL.md`. Substitute its absolute path;
 > every skill referenced below is installed as a sibling there.
 
-Migrates a repository to the **current** these conventions. Unlike `fx-setup`,
+Migrates a repository to the **current** conventions. Unlike `fx-setup`,
 this skill is **intentionally intrusive**: it moves content between files,
 rewrites files in place, resolves symlinks, and deletes obsolete paths.
 
@@ -20,7 +20,7 @@ The two skills split along one line: **who is allowed to destroy something.**
 | | `fx-setup` | `fx-upgrade` |
 |---|---|---|
 | Invocation | **Explicit only** for writes — the user asks for it by name; any other load is a read-only check | **Explicit only** — the user asks for it by name |
-| May create missing files | yes | yes (via fx-setup) |
+| May create missing files | yes | yes, directly (Step 5 seeds from fx-setup's seed blocks; never by invoking fx-setup) |
 | May append a missing marker block | yes | yes |
 | May move, merge, overwrite, or delete | **never** | yes, that is the point |
 | On finding a legacy layout | reports it and stops | migrates it |
@@ -36,10 +36,12 @@ a legacy layout, it reports and recommends — it does not migrate.
 
 **This skill migrates instruction files only.** A bare "upgrade" is ambiguous — "upgrade React", "upgrade the database", "upgrade to Node 24" are ordinary code work and belong to `dev`. If the request does not clearly concern AI instruction files or these conventions, **ask before assuming**; this skill rewrites files.
 
-- User says "migrate conventions", "update instruction files", "upgrade instruction-file conventions", "migrate to AGENTS.md"
-- `fx-setup` reported a legacy layout and told the user to run this
-- After pulling a catalog update that changed a convention
-- User says "adopt duvet" or asks for requirements traceability — Step 6 offers it, and it runs even when there is nothing to migrate, so this skill is a valid entry point for adoption alone
+Invoked explicitly (`/fx-upgrade`). In scope:
+
+- Migrating a repository's AI instruction files to the current conventions
+- A legacy layout `fx-setup` reported, which it told the user to migrate with this skill
+- A convention that changed in a catalog update the user pulled
+- Duvet adoption on its own — Step 6 offers it even when there is nothing to migrate
 
 ## Migration Registry
 
@@ -53,7 +55,7 @@ it writes files even on an otherwise no-op run.
 
 | ID | Migration | Detect (any one is enough) |
 |----|-----------|--------|
-| **M1** | Instruction files → `AGENTS.md` / `REVIEW.md` | `AGENTS.md` or `REVIEW.md` missing; `CLAUDE.md` has non-pointer content; `.github/copilot-instructions.md` exists; any canonical path is a symlink; `AGENTS.md` lacks the Codex pointer; `AGENTS.md` still holds stale task-tracking language (M1.6); `.coderabbit.yaml` lacks `**/REVIEW.md` or has `code_guidelines.enabled: false` |
+| **M1** | Instruction files → `AGENTS.md` / `REVIEW.md` | `AGENTS.md` or `REVIEW.md` missing; `CLAUDE.md` has non-pointer content; `.github/copilot-instructions.md` exists; any canonical path is a symlink; `AGENTS.md` lacks the Codex pointer; `AGENTS.md` lacks the task-tracking block; `AGENTS.md` still holds stale task-tracking language (M1.6); `.coderabbit.yaml` lacks `**/REVIEW.md` or has `code_guidelines.enabled: false` |
 
 ## Workflow
 
@@ -70,7 +72,10 @@ canonicalize() {
     || readlink -f "$1" 2>/dev/null \
     || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null
 }
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+# No fallback root, and every test below runs from it: "in-repo" is a claim about
+# the root git reports, and the writes these results decide act on root paths.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -n "$repo_root" ] && cd "$repo_root" || { echo "not inside a git repository; nothing classified" >&2; exit 2; }
 
 # is_plain <path> -> true only for a regular file that is NOT a symlink
 is_plain() { [ -f "$1" ] && [ ! -L "$1" ]; }
@@ -91,7 +96,11 @@ for p in AGENTS.md CLAUDE.md REVIEW.md; do
 done
 
 echo "--- legacy paths ---"
-ls -l .github/copilot-instructions.md 2>/dev/null && echo "  [MIGRATE]" || echo "copilot-instructions: absent"
+if ! bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh .github >/dev/null; then
+  echo ".github: SYMLINK — copilot-instructions not inspected  [report only: do not read, move or delete through it]"
+else
+  ls -l .github/copilot-instructions.md 2>/dev/null && echo "  [MIGRATE]" || echo "copilot-instructions: absent"
+fi
 
 echo "--- pointers (only inspected when the path is a plain in-repo file) ---"
 if is_plain CLAUDE.md; then
@@ -101,14 +110,16 @@ else
 fi
 if is_plain AGENTS.md; then
   grep -q '## Code Review Rules' AGENTS.md && echo "AGENTS.md: Codex pointer present" || echo "AGENTS.md: Codex pointer MISSING  [MIGRATE]"
+  # fx-setup 6.2's marker: the block's own first line, never a bare /project-management mention
+  grep -qF 'Each task lives in exactly one place' AGENTS.md && echo "AGENTS.md: task-tracking block present" || echo "AGENTS.md: task-tracking block MISSING  [MIGRATE]"
 else
   echo "AGENTS.md: skipped (symlink or missing — already classified above)"
 fi
 
 echo "--- stale task language (M1.6) ---"
 if is_plain AGENTS.md; then
-  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs' AGENTS.md \
-    && echo "  ^ review these: obsolete task rules may survive alongside the current marker  [MIGRATE]" \
+  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md \
+    && echo "  ^ review these: obsolete task rules may survive alongside the current block  [MIGRATE]" \
     || echo "AGENTS.md: no stale task language"
 else
   echo "AGENTS.md: skipped (symlink or missing)"
@@ -117,8 +128,14 @@ fi
 echo "--- coderabbit config ---"
 if is_plain .coderabbit.yaml; then
   cat .coderabbit.yaml
+elif [ -L .coderabbit.yaml ]; then
+  t=$(canonicalize .coderabbit.yaml)
+  case "${t:-UNRESOLVED}" in
+    "$repo_root"/*) echo ".coderabbit.yaml: SYMLINK -> in-repo: $t  [MIGRATE]" ;;
+    *)              echo ".coderabbit.yaml: SYMLINK -> ESCAPES REPO: ${t:-unresolvable}  [MIGRATE, do not read]" ;;
+  esac
 else
-  echo ".coderabbit.yaml: absent or a symlink  [MIGRATE]"
+  echo ".coderabbit.yaml: absent  [MIGRATE]"
 fi
 ```
 
@@ -137,6 +154,11 @@ Classify every symlink **before** planning to copy anything:
 |---|---|
 | `SYMLINK -> in-repo` | Replace the link with a regular file holding the target's content. A `CLAUDE.md -> AGENTS.md` link has no content of its own — plan a delete, not a merge |
 | `SYMLINK -> ESCAPES REPO` or unresolvable | **Plan to delete the link and seed the path fresh. Do NOT plan to copy the contents, and do not read them.** `~/.claude/CLAUDE.md` holds private, machine-wide instructions; inlining them into a tracked, possibly public, `AGENTS.md` leaks them. Report the path so the user can port what they want, themselves |
+
+Step 4 applies every link row as shape (b): the link is removed as a link, and
+anything that replaces it is written fresh as a regular file. Never plan a move,
+a copy or a write through a link — the move check refuses its source, and a copy
+or write lands in the target.
 
 This is a privacy boundary, not a style preference. **When in doubt, do not copy.**
 
@@ -174,13 +196,73 @@ If the user cancels, stop immediately and change nothing.
 
 ### Step 4: Apply
 
-Work migration by migration. Prefer `git mv` so history follows the content, and
-fall back to plain `mv` — the file may be untracked, and `git mv` aborts on
-untracked paths:
+Work migration by migration. **Check every path before creating, writing, moving,
+or deleting it** — in this step and in Step 5 — with the write rule of `fx-setup`
+→ `references/adoption.md` § Who gates on what, and act on it in the same
+command, from the repository root:
 
 ```bash
-git mv <src> <dst> 2>/dev/null || mv <src> <dst>
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <path> &&
+  <act on <path>>)
 ```
+
+**Every `<path>` below is relative to the repository root, and every check runs
+in one subshell with its act.** The script resolves paths from the root, but a
+bare `mv`, `rm` or redirect resolves them from the working directory: run from a
+subdirectory, `sub/.github` can be a link while the root's `.github` passes, and
+the act then deletes or writes outside the repository. Entering the root first
+makes the checked path and the path acted on the same string relative to the
+same directory. A failed root lookup refuses — zsh treats `cd ""` as success, so
+`[ -n "$root" ]` is what keeps the act out of the working directory. A write made
+with a file tool rather than the shell names `<root>/<path>`, the root joined to
+the exact path checked.
+
+A refused path is not touched; name it in the Step 7 report. Every change is one
+of two shapes, and each is checked its own way. The script refuses any path that
+is itself a symlink — that is its job — so a link is never handled as shape (a).
+
+**(a) Moving a regular file.** Prefer `git mv` so history follows the content,
+and fall back to plain `mv` — the file may be untracked, and `git mv` aborts on
+untracked paths. The move runs only when both paths pass:
+
+```bash
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <src> <dst> &&
+  { git mv <src> <dst> 2>/dev/null || mv <src> <dst>; })
+```
+
+**(b) Deleting or replacing a link Step 2 classified.** Check the link's parent
+directory — `.` for a root file — confirm the path is still a link, and remove
+the link itself, without following it:
+
+```bash
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <parent-dir> &&
+  [ -L <link> ] && rm -- <link>)
+```
+
+The parent must pass because a link reached through a linked directory is
+outside the repository: a symlinked `.github` makes `rm
+.github/copilot-instructions.md` delete a file wherever `.github` points. `rm`
+on the link itself removes the link, never its target. The `[ -L ]` keeps the
+command from deleting a regular file that has replaced the link since Step 1.
+
+A replacement is then created as a new regular file, only after the path passes
+the check on its own — the link is gone, so the path now passes only if nothing
+on it is a link:
+
+```bash
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+  bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh <link> &&
+  <write the new regular file at <link>>)
+```
+
+Where Step 2 planned the target's content for it, read that content from the
+target's own in-repo path, which Step 1 printed — never through the link.
+**Never `cp`, `>`, or an editor's write through the old link:** each follows it
+and edits the target — `AGENTS.md` itself for a `CLAUDE.md -> AGENTS.md` link, a
+file outside the repository for an escaping one.
 
 **Never delete convention content.** Every rule in a legacy file must land in
 `AGENTS.md` or `REVIEW.md`, or be reported as deliberately dropped. "I rewrote
@@ -193,8 +275,17 @@ reviews it with `git diff` and commits it themselves.
 
 Create whatever the migration left absent, **limited to the instruction-file
 layout**: `AGENTS.md`, `REVIEW.md`, the `CLAUDE.md` pointer, the `## Code Review
-Rules` section, `.coderabbit.yaml`. Use the exact seed blocks from
-`fx-setup` Steps 6.3, 7, 8.2, 8.3 and 9.
+Rules` section, `.coderabbit.yaml`, and the task-tracking block. Use the exact
+seed blocks from `fx-setup` Steps 6.3, 7, 8.2, 8.3 and 9, and decide whether
+each is absent by its own marker — for the task-tracking block, fx-setup 6.2's
+`Each task lives in exactly one place`, never a bare `/project-management`
+mention, which an unrelated line elsewhere in `AGENTS.md` can satisfy.
+
+A path Step 4 (b) cleared of a link is absent here like any other. Every seed
+is written the way Step 4 writes: checked with `check-write-target.sh` and
+written in the same command, from the repository root — or, with a file tool, at
+`<root>/<path>` after that check. Never write to a path that is still a link —
+the write lands in its target.
 
 **Do NOT invoke `fx-setup` here.** It also scaffolds `docs/specs`,
 `docs/changes`, `tasks.md`, and the index files. This skill migrates instruction
@@ -226,8 +317,10 @@ early-exit path ("Already current — nothing to migrate"), come here, then stil
 run Step 7 so `git status` covers whatever adoption wrote.
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-test -d "$repo_root/.duvet" && echo "duvet: adopted" || echo "duvet: not adopted"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$repo_root" ]; then echo "duvet: no repository"
+elif [ -d "$repo_root/.duvet" ]; then echo "duvet: adopted"
+else echo "duvet: not adopted"; fi
 ```
 
 The gate is the **repository root**, so resolve it explicitly — a bare
@@ -235,6 +328,8 @@ The gate is the **repository root**, so resolve it explicitly — a bare
 whenever upgrade runs from a subdirectory.
 
 - **`duvet: adopted`** → do nothing and say nothing. Never re-offer, never nag.
+- **`duvet: no repository`** → not inside a git repository: offer nothing, and
+  say so once (`fx-setup` → `references/duvet-adoption.md` § The gate).
 - **`duvet: not adopted`** → offer adoption once, and on acceptance follow
   **`fx-setup` → `references/duvet-adoption.md`**. That file is the canonical
   procedure, shared with fx-setup: read it before offering, and do not restate or
@@ -324,7 +419,7 @@ If `AGENTS.md` or `REVIEW.md` is simply absent — no legacy file to migrate fro
 
 | Found | Apply |
 |-------|-------|
-| `AGENTS.md` missing, `CLAUDE.md` is a regular file with content | Move it: `git mv CLAUDE.md AGENTS.md 2>/dev/null \|\| mv CLAUDE.md AGENTS.md`, then write the pointer (M1.2) |
+| `AGENTS.md` missing, `CLAUDE.md` is a regular file with content | Move it with Step 4's checked move (`<src>` `CLAUDE.md`, `<dst>` `AGENTS.md`), then write the pointer (M1.2) |
 | Both are regular files with content | Merge `CLAUDE.md` into `AGENTS.md`, then write the pointer |
 | `CLAUDE.md` is a symlink to `AGENTS.md` | Delete the link — it has no content of its own |
 | `CLAUDE.md` is a symlink elsewhere in-repo | Replace with a regular file holding the target's content, then treat as the rows above |
@@ -388,6 +483,7 @@ CodeRabbit's defaults cover `**/AGENTS.md` and `**/CLAUDE.md` but **not**
 | Found | Apply |
 |-------|-------|
 | No `.coderabbit.yaml` | Create it with the block below |
+| A symlink | Replace the link with a regular file first, per Step 1's classification and Step 2's table — in-repo target: its content; escaping or unresolvable: do not read it, seed the block below fresh and report the path. Then apply the rows below. Writing through the link edits its target, possibly outside the repo |
 | Exists, `code_guidelines.enabled: false` | Set `enabled: true` and add the pattern — but **call this out explicitly in the Step 3 plan**. Someone disabled it deliberately, and flipping it back changes review behaviour beyond instruction-file plumbing. If the user declines this one, leave the file alone and report that CodeRabbit will not see `REVIEW.md` |
 | Exists, `**/REVIEW.md` not in `filePatterns` | Add it — including when `filePatterns` is absent, since the defaults do not cover it |
 | Exists, `enabled` true/absent **and** `**/REVIEW.md` present | Nothing to do |
@@ -412,12 +508,13 @@ Legacy instruction files often carry task rules that predate `/project-managemen
 | Remove | Keep |
 |---|---|
 | Sentences and bullets describing how to mark tasks done (`- [x]`, "mark complete", PR-number conventions) | Every rule in the same section that is not about task tracking |
+| The MUST-load trigger earlier `fx-setup` versions seeded (`You MUST load the /project-management skill before …` and the rest of that paragraph). It turns every task edit into a skill load, which the explicit-use rule forbids | The current block, which states the rules and names the command |
 | References to `PROJECT.md` or `docs/specs/` **as the place tasks live** | References to `docs/specs/` as the place specs live |
 | A heading whose body is *entirely* obsolete task rules | A heading with any surviving content |
 
 If a section is mixed, edit the lines and leave the heading. If you cannot tell whether a rule is task-tracking, **keep it** and mention it in the Step 7 report — a stale rule is recoverable, a deleted one is not.
 
-Then let Step 5 insert the current `/project-management` block.
+Then let Step 5 insert the current task-tracking block wherever its marker is absent.
 
 Section deletion is the reason this lives here and not in fx-setup: removing anything from a user's file must be reviewed.
 

@@ -144,7 +144,13 @@ The `<!--` and `-->` delimiters must sit on their own lines; duvet reads the who
 
 `.duvet/snapshot.txt` is committed, and the `Requirements traceability` workflow (`.github/workflows/duvet.yml`) runs `duvet query -c implementation` and `duvet report --ci` on every pull request and every push to `main`: it fails when a requirement has no citing annotation, or when the re-derived report disagrees with the committed snapshot. Any change to a spec or an annotation therefore regenerates and commits the snapshot in the same PR.
 
-Regenerate it from the repository root with `rm -rf .duvet/requirements && duvet report`, using duvet 0.4.3 — the version CI pins. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
+Regenerate it with this command, using duvet 0.4.3 — the version CI pins:
+
+```bash
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" && for p in .duvet .duvet/config.toml .duvet/reports .duvet/reports/report.json .duvet/reports/report.html .duvet/snapshot.txt .duvet/requirements; do if [ -L "$p" ]; then echo "refusing: $p is a symlink" >&2; exit 1; fi; done && rm -rf .duvet/requirements && duvet report)
+```
+
+The loop is not optional — duvet writes through a symlink at any path it writes, and reads `.duvet/config.toml` through one, so a linked config can name output paths the loop never lists; the command refuses a symlink at the config, at each output path and at their parent directories before anything is removed or written. Its list is complete because `.duvet/config.toml` uses duvet's default output paths; change a `[report.*] path` there and that path and its parent directories join the loop, here and in the config header — read from the config only while neither it nor `.duvet` is a symlink. The path must stay relative and inside the repository, with no `..` segment and only the characters `A-Za-z0-9._/-` — `fx-setup` → `references/duvet-adoption.md` § What duvet writes refuses any other. The `rm -rf` is not optional — duvet writes one TOML per current spec section and never deletes stale ones, so a renamed heading leaves an orphan behind. The root is not optional either: run from a subdirectory, duvet loads no specifications, writes no snapshot, and still exits 0. Then confirm `duvet report --ci` exits 0 before committing.
 
 ## Testing
 

@@ -9,7 +9,7 @@ description: "Explicit-use only — invoke when the user explicitly names this s
 > the parent of the directory containing this `SKILL.md`. Substitute its absolute path;
 > every skill referenced below is installed as a sibling there.
 
-This skill scaffolds the `docs/` folder structure required for spec-driven development and creates the standard AI instruction files (`AGENTS.md`, `REVIEW.md`, plus the `CLAUDE.md` pointer and `.coderabbit.yaml`) so that task tracking defers to the `/project-management` skill. **It writes only when the user explicitly invokes it** (§ Invocation mode); every other load is a read-only adoption check.
+This skill scaffolds the `docs/` folder structure required for spec-driven development and creates the standard AI instruction files (`AGENTS.md`, `REVIEW.md`, plus the `CLAUDE.md` pointer and `.coderabbit.yaml`) including the `AGENTS.md` block that tells agents where tasks live and names `/project-management` as the command for managing them. **It writes only when the user explicitly invokes it** (§ Invocation mode); every other load is a read-only adoption check.
 
 ## Invocation mode — decide before anything else
 
@@ -55,29 +55,38 @@ When it finds anything needing those — a `CLAUDE.md` full of conventions, an o
 ### Step 1: Check Existing Structure (explicit mode)
 
 ```bash
-ls -la docs/ 2>/dev/null
-ls docs/specs/ docs/changes/ 2>/dev/null
-test -f docs/tasks.md && echo "tasks.md exists" || echo "tasks.md missing"
-test -f docs/index.yml && echo "index.yml exists" || echo "index.yml missing"
-test -f docs/index.md && echo "index.md exists" || echo "index.md missing"
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
+for p in docs/specs docs/changes docs/tasks.md docs/index.yml docs/index.md; do
+  r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$p") || { echo "$r — skipped"; continue; }
+  if [ -e "$p" ]; then echo "$p: exists"; else echo "$p: missing"; fi
+done)
 ```
+
+**A path reported `skipped` is never created or written in Steps 2–5.** `scripts/check-write-target.sh` is the write rule of `references/adoption.md` § Who gates on what as a command: it refuses a path with a symlink at any component from the repository root down, `docs` itself included. `test -f`, `mkdir -p` and a file write all follow links, so a dangling `docs/tasks.md` link reads as missing and creating it writes wherever the link points — possibly outside the repository. Name each skipped path in the Step 10 report.
 
 **If all docs/ files exist**, skip to Step 5.5 (instruction files). Do not overwrite existing docs/ files.
 
 **Instruction files are checked on every run**, even when `docs/` is already complete.
 
-**If partially exists**, only create what's missing in Steps 2-5. Never overwrite existing files.
+**If partially exists**, only create what's missing in Steps 2-5 — a path Step 1 reported `missing`, never one it reported `skipped`. Never overwrite existing files.
+
+**Every path Steps 2–9 create or write is relative to the repository root, and is written there.** A shell write runs in the same command as its check, from the root, the way Step 2 does; a file-tool write names `<root>/<path>`, the root joined to the exact path checked (`references/adoption.md` § Who gates on what). A cwd-relative write from a subdirectory lands beside a path the check never looked at.
 
 ### Step 2: Create Directory Structure
 
 ```bash
-mkdir -p docs/specs
-mkdir -p docs/changes
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
+for d in docs/specs docs/changes; do
+  r=$(bash [SKILLS_DIR]/fx-setup/scripts/check-write-target.sh "$d") || { echo "$r — skipped"; continue; }
+  mkdir -p "$d"
+done)
 ```
+
+The check runs again here, in the same command as the `mkdir` and from the root, so the guard is the command itself rather than a reading of Step 1's output, and the `mkdir` acts on the very path the check resolved. A failed root lookup refuses: zsh treats `cd ""` as success, so without `[ -n "$root" ]` the `mkdir` would run in the working directory.
 
 ### Step 3: Create `docs/tasks.md`
 
-Only if it doesn't exist. If `docs/PROJECT.md` exists, offer to migrate it.
+Only if Step 1 reported it `missing`. If `docs/PROJECT.md` exists, offer to migrate it.
 
 ```markdown
 # Tasks
@@ -103,7 +112,7 @@ AskUserQuestion:
 
 ### Step 4: Create `docs/index.yml`
 
-Only if it doesn't exist. **Use this exact structure — field names and format are strict:**
+Only if Step 1 reported it `missing`. **Use this exact structure — field names and format are strict:**
 
 ```yaml
 # Documentation Index
@@ -127,7 +136,7 @@ changes:
 
 ### Step 5: Create `docs/index.md`
 
-Only if it doesn't exist. **Use these exact column names — table schema is strict:**
+Only if Step 1 reported it `missing`. **Use these exact column names — table schema is strict:**
 
 ```markdown
 # Documentation
@@ -150,6 +159,9 @@ Only if it doesn't exist. **Use these exact column names — table schema is str
 **fx-setup creates defaults. It never moves, merges, overwrites, or deletes anything.** The user asked for the layout, not a migration, so it must never make a change a user would want to review first. In check mode this step's bash block is the only thing that runs besides the adoption check — it only reads. Migration is `fx-upgrade`'s job.
 
 ```bash
+# Every test runs from the root: the steps these flags gate write root paths.
+root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || { echo "not inside a git repository; nothing detected" >&2; exit 2; }
+
 # -e follows symlinks, so a DANGLING link reads as absent. Always pair it with -L.
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
 # A plain file is safe to inspect or append to; a symlink is not (writing goes to its target).
@@ -223,7 +235,7 @@ The dangerous case is `AGENTS.md` missing while `CLAUDE.md` holds real conventio
 
 ---
 
-### Step 6: Ensure `AGENTS.md` Defers to /project-management
+### Step 6: Ensure `AGENTS.md` Carries the Task-Tracking Block
 
 `AGENTS.md` at the repo root is the canonical project-conventions file. Codex, Copilot, and CodeRabbit all read it natively.
 
@@ -237,22 +249,25 @@ The dangerous case is `AGENTS.md` missing while `CLAUDE.md` holds real conventio
 
 #### 6.2 Check for CURRENT language
 
-Search `AGENTS.md` for the exact string `/project-management`. This is the only valid marker.
+Search `AGENTS.md` for the exact string `Each task lives in exactly one place` — the first line of the 6.3 block. This is the only valid marker, and `fx-upgrade` Step 5 uses the same one, so a fresh setup and a migration agree on whether the block is present.
 
-- **If `/project-management` is found** → the current marker is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
+**Never use `/project-management` as the marker.** Any mention of the command satisfies it — the old MUST-load trigger, or a stray line elsewhere in the file — so a file without the placement and completion rules reads as current and never receives them.
+
+- **If the marker is found** → the current block is present. Before skipping to Step 7, check for obsolete rules surviving *alongside* it:
 
   ```bash
-  grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs' AGENTS.md
+  (root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" &&
+    grep -nEi 'PROJECT\.md|- \[x\]|mark.*(done|complete)|tasks?.*(in|under|go).*docs/specs|must load the `?/project-management' AGENTS.md)
   ```
 
-  Any hit means the file carries both the current rule and a conflicting older one. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
+  Any hit means the file carries both the current rule and a conflicting older one — the last alternative is the MUST-load trigger earlier versions of this step seeded. **Do not remove it** — report it as a legacy finding recommending `/fx-upgrade` (M1.6), then continue to Step 7.
 - **If NOT found** → missing. Proceed to 6.3.
 
 #### 6.3 Handle stale or missing language
 
 **Append** the block below to the end of `AGENTS.md`. That is the only write fx-setup makes to this file.
 
-**If stale task-tracking language exists** (anything referencing `PROJECT.md`, `docs/specs/` for tasks, `- [x]`, `mark.*done`, or task-tracking rules that don't mention `/project-management`) → **do not remove it.** Append the new block anyway so the current rule is present, and report the stale section so the user can run `/fx-upgrade` to clear it. Deleting a section from someone's file is not fx-setup's call.
+**If stale task-tracking language exists** (anything referencing `PROJECT.md`, `docs/specs/` for tasks, `- [x]`, `mark.*done`, a MUST-load `/project-management` trigger, or task-tracking rules that don't mention `/project-management`) → **do not remove it.** Append the new block anyway so the current rule is present, and report the stale section so the user can run `/fx-upgrade` to clear it. Deleting a section from someone's file is not fx-setup's call.
 
 **The EXACT block to insert (do NOT add to, modify, or expand this):**
 
@@ -260,17 +275,25 @@ Search `AGENTS.md` for the exact string `/project-management`. This is the only 
 
 ## Task Tracking
 
-**You MUST load the `/project-management` skill before creating, modifying, or completing any task.** It owns all task-tracking rules and knows where tasks belong. Do not manage tasks without it.
+Each task lives in exactly one place:
+
+- `docs/changes/NNNN-<name>.md` — the `## Tasks` checklist of the change document the work belongs to. Work tied to a spec or change document goes here.
+- `docs/tasks.md` — orphan work tied to no change document. Never copy a change document's tasks into it.
+
+A PR that finishes a task checks its box in the file where it lives, in that same PR. When that finishes every task in a change document, the same PR sets the document's `**Status:**` to `complete` and updates its entries in `docs/index.yml` and `docs/index.md`.
+
+The user can run `/project-management` to add, break down, or pick up tasks. Agents follow the rules above directly and load that skill only when the user explicitly invokes it.
 ```
 
+**The block states the rules and names the command; it never tells an agent it MUST load a skill.** A MUST-load line in `AGENTS.md` turns every task edit into a skill invocation, which this catalog's explicit-use rule forbids (`project-management` § Invocation Boundary: reading or editing a task list does not by itself load it). The command is named as the user's to run, never as an imperative: a bare "Run `/project-management`" reads to an agent as an instruction to invoke it, which is the same trigger in politer words.
+
+**Keep its first line verbatim and its wording clear of Step 6.2's stale-language grep.** The first line is the 6.2 marker; reword it and every repo seeded before the change reads as missing the block and gets a second copy. And no checkbox literal, no "mark … done", no task sentence naming `docs/specs` — or the next fx-setup run reports the block it just wrote as stale, and `fx-upgrade` M1.6 deletes it.
+
 **⛔ FORBIDDEN: Do NOT add ANY of the following to AGENTS.md:**
-- Descriptions of docs/ folder structure
-- Rules about `- [x]`, PR numbers, status fields, or task placement
+- Task-tracking rules beyond the block above — the full procedure stays in `/project-management`
 - Explanations of specs vs changes vs tasks.md
 - Review rules — those belong in `REVIEW.md` (Step 8)
 - Anything beyond the exact block above
-
-The `/project-management` skill contains all the rules. AGENTS.md just says "load it."
 
 ---
 
@@ -284,7 +307,7 @@ Otherwise `CLAUDE.md` is a plain in-repo file or absent:
 
 - **If `CLAUDE.md` does not exist** → create it with the block below.
 - **If `CLAUDE.md` already contains `@AGENTS.md`** → current, skip to Step 8.
-- **If `CLAUDE.md` exists with other content** → Step 5.5 already flagged this as legacy. **Do not modify it** — run `/fx-upgrade`.
+- **If `CLAUDE.md` exists with other content** → Step 5.5 already flagged this as legacy. **Do not modify it** — report it and tell the user to run `/fx-upgrade`; never invoke it yourself.
 
 **The EXACT block for a fresh `CLAUDE.md`:**
 
@@ -309,7 +332,10 @@ That single line is the whole file. Claude Code expands the import at load time,
 If Step 5.5 found one, do not touch it and do not create `REVIEW.md` from it — report and defer to `/fx-upgrade`, which folds its rules into `REVIEW.md`.
 
 ```bash
-test -f REVIEW.md && echo "REVIEW.md exists" || echo "REVIEW.md missing — will create"
+(root=$(git rev-parse --show-toplevel) && [ -n "$root" ] && cd "$root" || exit 1
+if [ -L REVIEW.md ]; then echo "REVIEW.md: symlink — skipped (fx-upgrade migrates it)"
+elif [ -f REVIEW.md ]; then echo "REVIEW.md exists"
+else echo "REVIEW.md missing — will create"; fi)
 ```
 
 #### 8.2 Check for CURRENT language
@@ -387,13 +413,16 @@ Patterns are case-sensitive: `review.md` does not match `**/REVIEW.md`.
 ### Step 9.5: Offer Duvet Adoption (explicit mode only, once per run, only if not already adopted)
 
 ```bash
-repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-test -d "$repo_root/.duvet" && echo "duvet: adopted" || echo "duvet: not adopted"
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
+if [ -z "$repo_root" ]; then echo "duvet: no repository"
+elif [ -d "$repo_root/.duvet" ]; then echo "duvet: adopted"
+else echo "duvet: not adopted"; fi
 ```
 
 The gate is the **repository root**, so resolve it explicitly — a bare `test -d .duvet` is cwd-relative and would offer adoption to a duvet repo whenever fx-setup runs from a subdirectory.
 
 - **`duvet: adopted`** → do nothing and say nothing. Never re-offer, never nag.
+- **`duvet: no repository`** → not inside a git repository: offer nothing, and say so once (`references/duvet-adoption.md` § The gate).
 - **`duvet: not adopted`** → offer adoption once per run, and on acceptance follow **`references/duvet-adoption.md`**. That file is the canonical procedure — read it before offering, and do not restate or reinvent any of its steps here.
 
 One clarification against fx-setup's "never delete" rule: the procedure's revert paths remove `.duvet/` and undo the edits **adoption itself made in this same run**, with the user choosing that at a prompt. That is not fx-setup deleting the user's content — the blanket prohibition still holds for everything fx-setup did not just create.
@@ -420,7 +449,7 @@ Docs structure ready:
   └── index.md        (human-readable index)
 
 Instruction files:
-  ├── AGENTS.md       (project conventions; defers task tracking to /project-management)
+  ├── AGENTS.md       (project conventions; task-tracking rules, /project-management named)
   ├── REVIEW.md       (review conventions; PR review checks)
   ├── CLAUDE.md       -> @AGENTS.md
   └── .coderabbit.yaml (points CodeRabbit at REVIEW.md)
@@ -452,7 +481,7 @@ If Step 5.5 found a legacy layout, always end the report with the specific findi
 - **Offer migration** if PROJECT.md exists
 - **Keep it minimal** — bare templates, not example content
 - **Idempotent** — safe to run multiple times; repeated runs MUST NOT duplicate content
-- **Exact marker checks** — AGENTS.md checks for `/project-management`, REVIEW.md checks for `docs/changes/`, CLAUDE.md checks for `@AGENTS.md`
+- **Exact marker checks** — AGENTS.md checks for `Each task lives in exactly one place`, REVIEW.md checks for `docs/changes/`, CLAUDE.md checks for `@AGENTS.md`
 - **Report stale language, do not replace it** — if old-style references exist (`PROJECT.md`, `docs/specs/` for tasks), append the current block and report the stale section for `/fx-upgrade`
 - **Insert ONLY the exact blocks specified** — do NOT expand, embellish, or add detail to the AGENTS.md, REVIEW.md, or CLAUDE.md content. The blocks above are the complete content. Adding anything extra violates the design
 - **Prepend for REVIEW.md** — review rules go at the TOP so they're seen first

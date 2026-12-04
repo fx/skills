@@ -339,7 +339,13 @@ Agent tool:
              review-rules file, check its path from the repository root down —
              relative, no `..` component, no component a symlink (ancestors
              included) — and if any check fails, write nothing to it and report
-             the path.
+             the path. Then act on exactly the path you checked, from that same
+             root: resolve it with `git rev-parse --show-toplevel`, write
+             nothing if that prints nothing, and either run the check and the
+             write in one subshell that has entered the root or write
+             `<root>/<path>` with a file tool — never a path relative to the
+             working directory. Any test that decides a write runs from that
+             root too.
            - Do NOT create PR"
   description: "Implement changes"
 ```
@@ -710,7 +716,12 @@ Agent tool:
            review-rules file, check its path from the repository root down —
            relative, no `..` component, no component a symlink (ancestors
            included) — and if any check fails, write nothing to it and report
-           the path.
+           the path. Then act on exactly the path you checked, from that same
+           root: resolve it with `git rev-parse --show-toplevel`, write nothing
+           if that prints nothing, and either run the check and the write in
+           one subshell that has entered the root or write `<root>/<path>` with
+           a file tool — never a path relative to the working directory. Any
+           test that decides a write runs from that root too.
            Push once, at the end."
   description: "Fix review issues"
 ```
