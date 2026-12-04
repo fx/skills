@@ -134,6 +134,11 @@ duvet# During an explicitly invoked `dev` lifecycle, the coordinator MUST delega
 - ❌ NEVER delegate review to a reviewing sub-agent — review is the local reviewer (`fx-review with local` — Codex or Claude, picked by host), Copilot, and CodeRabbit, each driven by `fx-review with <tool>` from the coordinator session
 - ✅ ALWAYS instruct delegated role agents to load their named skills via the Skill tool
 - ✅ ALWAYS perform straightforward status checks, branch synchronization, PR metadata updates, and an explicitly approved merge directly when delegation adds no independent judgment
+  <!--
+  duvet= docs/specs/fx-dev-authority/index.md#the-dev-coordinator-delegates-implementation-writes
+  duvet= type=implication
+  duvet# During an explicitly invoked `dev` lifecycle, the coordinator MUST delegate repository implementation edits and commits to sub-agents; it MAY perform mechanical coordination and GitHub operations directly.
+  -->
 - ✅ ALWAYS verify each lifecycle gate before proceeding, except where the user explicitly waives a procedural pass that is not a mandatory correctness, security, privacy, test, or merge gate
 - ✅ ALWAYS fix, replace, refactor, or remove tests - never skip them
 - ✅ ALWAYS carry the Scope Brief (Step 2.5) verbatim into every delegated lifecycle role and reviewer call
@@ -889,6 +894,12 @@ Script behavior:
 
 Then branch on the trailing `STATUS=` line:
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 | STATUS | Exit | What to do |
 |---|---|---|
 | `TERMINAL_PASS` | 0 | Every check completed, none failed → **proceed to Step 7.2** for the Codecov assessment; Step 8 once it returns nothing to fix |
@@ -950,6 +961,12 @@ MERGE_HEAD=$(gh pr view [NUMBER] --json headRefOid --jq '.headRefOid')   # must 
 ```
 
 **Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own.
+
+<!--
+duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
+duvet= type=implication
+duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
+-->
 
 ```bash
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one

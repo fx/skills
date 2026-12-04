@@ -519,6 +519,12 @@ gh pr view 13 --json title,body,state,headRefOid
 
 **`gh pr view` cannot return review threads** — `--json reviewThreads` fails with `Unknown JSON field: "reviewThreads"`. Read threads through GraphQL with `references/graphql-patterns.md` § Pagination Pattern, which fails closed on an error or a short read.
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
+duvet= type=implication
+duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
+-->
+
 ## Copilot Review Management
 
 GitHub Copilot can automatically review pull requests. This section covers how to check review status and manage Copilot reviews.
