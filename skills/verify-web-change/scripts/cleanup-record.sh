@@ -6,18 +6,20 @@
 #
 # Usage:
 #   cleanup-record.sh dev-server <VERIFY_DIR>   stop the recorded dev server
-#   cleanup-record.sh compose    <VERIFY_DIR>   `down -v` the compose project this run created
+#   cleanup-record.sh compose    <VERIFY_DIR>   take down the compose project this run started
 #   cleanup-record.sh env        <VERIFY_DIR>   remove the .env this run created
 #   cleanup-record.sh dev-server-unrecorded <pid> <start-time>
 #       stop a dev server that was never recorded — only on the launch path whose
 #       record write failed after its start time was read. Without a verified
 #       start time nothing is ever signalled.
 #   cleanup-record.sh project-name <VERIFY_DIR> <default-project-name>
-#       print the run-unique compose project name, <default>-verify-<hex>, where
-#       <hex> encodes VERIFY_DIR's random mktemp suffix. VERIFY_DIR names are
-#       unique, so no other run or user has resources under that name: this run
-#       owns everything in it by construction, and `compose` below acts only on a
-#       name of exactly that form for this VERIFY_DIR.
+#       print a run-unique compose project name, <default>-verify-<token>, where
+#       <token> is 64 random bits from /dev/urandom recorded in VERIFY_DIR
+#       (compose-token; an existing valid token is reused). Before printing, it
+#       asks Docker directly whether anything already carries that project label
+#       — containers in any state (one-off `compose run` containers included),
+#       networks, volumes — and refuses if anything does or any read fails. The
+#       probe only confirms a fresh name is unused; it never adopts a project.
 #
 # Exit codes: 0 — done, or no record of that type; 1 — not done (reason on stderr).
 #
@@ -103,27 +105,54 @@ signal_group() {
 
 valid_pid() { [[ "$1" =~ ^[1-9][0-9]*$ ]]; }   # never 0: `kill -- -0` is the caller's own group
 
-# Run-unique project name for VERIFY_DIR; sets RUN_PROJECT or refuses
-run_project() {
-    local dir="$1" base="$2" suffix hex
-    suffix="${dir##*.}"
-    [[ "$suffix" =~ ^[A-Za-z0-9]+$ ]] || refuse "VERIFY_DIR '$dir' has no mktemp suffix to name the run's project after"
-    # Hex keeps the name lowercase without folding two suffixes that differ only in case
-    if ! hex=$(printf '%s' "$suffix" | od -An -tx1) ; then
-        refuse "Could not encode the VERIFY_DIR suffix"
+# The run's token, read from VERIFY_DIR; sets TOKEN or refuses
+read_token() {
+    local t="$VERIFY_DIR/compose-token"
+    TOKEN=""
+    if [[ -L "$t" ]] || [[ ! -f "$t" ]] || ! IFS= read -r TOKEN < "$t" || [[ ! "$TOKEN" =~ ^[0-9a-f]{16}$ ]]; then
+        refuse "No readable compose-token in $VERIFY_DIR"
     fi
-    hex="${hex//[[:space:]]/}"
-    [[ "$hex" =~ ^[0-9a-f]+$ ]] && (( ${#hex} == 2 * ${#suffix} )) || refuse "Could not encode the VERIFY_DIR suffix"
-    RUN_PROJECT="$base-verify-$hex"
-    [[ "$RUN_PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "'$RUN_PROJECT' is not a valid compose project name"
+}
+
+# Anything at all labelled with compose project <name>? Every read checked.
+label_in_use() {
+    local name="$1" out kind
+    for kind in "ps -a" "network ls" "volume ls"; do
+        # shellcheck disable=SC2086
+        if ! out=$(docker $kind -q --filter "label=com.docker.compose.project=$name"); then
+            refuse "Could not ask Docker whether project $name is in use ($kind) — not starting it"
+        fi
+        [[ -z "$out" ]] || return 0
+    done
+    return 1
 }
 
 kind="${1:-}"
 
 if [[ "$kind" == "project-name" ]]; then
-    [[ "${3:-}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "Not a valid default compose project name: '${3:-}'"
-    run_project "${2:-}" "$3"
-    printf '%s\n' "$RUN_PROJECT"
+    VERIFY_DIR="${2:-}"; base="${3:-}"
+    if [[ -z "$VERIFY_DIR" ]] || [[ -L "$VERIFY_DIR" ]] || [[ ! -d "$VERIFY_DIR" ]]; then
+        refuse "VERIFY_DIR '$VERIFY_DIR' is unset, missing or a symlink"
+    fi
+    [[ "$base" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "Not a valid default compose project name: '$base'"
+    if ! has "$VERIFY_DIR/compose-token"; then
+        if ! token=$(od -An -N8 -tx1 /dev/urandom); then
+            refuse "Could not read /dev/urandom for the run's project token"
+        fi
+        token="${token//[[:space:]]/}"
+        [[ "$token" =~ ^[0-9a-f]{16}$ ]] || refuse "Could not read /dev/urandom for the run's project token"
+        if ! printf '%s\n' "$token" > "$VERIFY_DIR/compose-token.tmp" \
+           || ! mv -f -- "$VERIFY_DIR/compose-token.tmp" "$VERIFY_DIR/compose-token"; then
+            refuse "Could not record the run's project token"
+        fi
+    fi
+    read_token
+    name="$base-verify-$TOKEN"
+    [[ "$name" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || refuse "'$name' is not a valid compose project name"
+    if label_in_use "$name"; then
+        refuse "Docker already has containers, networks or volumes labelled with project $name — not starting it"
+    fi
+    printf '%s\n' "$name"
     exit 0
 fi
 
@@ -175,19 +204,31 @@ compose)
        || [[ ! -d "$dir" ]] || [[ ! -f "$dir/$file" ]]; then
         refuse "Incomplete or unreadable compose record — stack not stopped"
     fi
-    # Only a project named for this very run: -verify-<this VERIFY_DIR's hex>
-    run_project "$VERIFY_DIR" "${project%-verify-*}"
-    if [[ "$project" != "$RUN_PROJECT" ]] || [[ "$project" != *-verify-* ]]; then
+    # Only the project named for this very run: -verify-<the token recorded in VERIFY_DIR>
+    read_token
+    if [[ "$project" != *"-verify-$TOKEN" ]]; then
         refuse "The compose record names '$project', not this run's own project — not taken down"
     fi
     if ! docker compose version > /dev/null 2>&1; then
         refuse 'Compose v2 (`docker compose`) is required; standalone docker-compose v1 is not supported — stack not stopped'
     fi
     mark_inflight
-    # -p and -f pinned from the record, run from the recorded directory. -v is safe:
-    # a run-unique project's volumes were all created by this run.
-    (cd "$dir" && docker compose -p "$project" -f "$file" down -v --remove-orphans) && settle
-    unknown "docker compose down failed for project $project in $dir"
+    # -p and -f pinned from the record, run from the recorded directory. No -v: a
+    # volume with its own `name:` is not scoped by project, and `down -v` would
+    # delete a pre-existing one. Volumes are removed below, by label only.
+    if ! (cd "$dir" && docker compose -p "$project" -f "$file" down --remove-orphans); then
+        unknown "docker compose down failed for project $project in $dir"
+    fi
+    # Compose labels a volume with the project that created it; a pre-existing
+    # volume carries another project's label or none, and is never listed here.
+    if ! vols=$(docker volume ls -q --filter "label=com.docker.compose.project=$project"); then
+        unknown "Could not list the volumes of project $project"
+    fi
+    if [[ -n "$vols" ]]; then
+        mapfile -t vol_ids <<< "$vols"
+        docker volume rm -- "${vol_ids[@]}" || unknown "Could not remove the volumes of project $project"
+    fi
+    settle
     ;;
 env)
     begin env-created

@@ -16,8 +16,9 @@
 #     identity) when it created .env from a template — each written to a .tmp
 #     name and moved into place, so a record is complete or absent
 #   A running default project is used as found (no up, no down, no record);
-#     otherwise the stack starts under <default>-verify-<hex>, unique to this
-#     run's VERIFY_DIR, with fresh volumes. The dev server and .env are judged
+#     otherwise the stack starts under <default>-verify-<token>, a random token
+#     recorded in VERIFY_DIR, after Docker confirms nothing carries that label,
+#     with fresh volumes. The dev server and .env are judged
 #     at the moment of each check; a concurrent change between two consecutive
 #     commands of this run is not guarded against
 #   Run SKILL.md Step 8 with that VERIFY_DIR after ANY exit: it stops the server
@@ -255,7 +256,10 @@ start_compose_services() {
             return 1
         fi
         echo "[Compose] Starting services from $compose_file as project $project (fresh volumes, not the user's data)..."
-        "${dc[@]}" up -d
+        if ! "${dc[@]}" up -d; then
+            echo "[Compose] ❌ docker compose up failed for $project — run SKILL.md Step 8 to remove what it started" >&2
+            return 1
+        fi
     fi
 
     # Wait for the stack: judged against the services the compose file defines
