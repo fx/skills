@@ -9,7 +9,9 @@
 # If `duvet` is not on your PATH, substitute the invocation your install
 # provides — `mise exec -- duvet report` when this repo pins cargo:duvet with
 # mise and the shell is not activated, or `~/.cargo/bin/duvet report` after a
-# `cargo install duvet --locked`.
+# `cargo +1.97.1 install duvet --version 0.4.3 --locked`. Use duvet 0.4.3, the
+# version CI pins: a snapshot written by another version can fail `--ci`
+# unchanged.
 #
 # The loop is not decoration. duvet writes through a symlink at any path it
 # writes, sending the snapshot or a report wherever the link points, so the
