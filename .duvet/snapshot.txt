@@ -66,5 +66,5 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
   SECTION: [REQ-013: A Degraded Reviewer's Delivered Feedback Still Gates](#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates)
     TEXT[!MUST,implication]: Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
 
-  SECTION: [REQ-014: An Unconverged Review Loop Is Escalated, Not Merged](#req-014-an-unconverged-review-loop-is-escalated-not-merged)
-    TEXT[!MUST,implication]: A review loop that reaches its bound without converging MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+  SECTION: [REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged](#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged)
+    TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.

@@ -133,7 +133,7 @@ This applies to skill bodies, references, scripts, test fixtures, and commit mes
 Two specs constrain skill behavior:
 
 - `docs/specs/fx-dev-authority/index.md` — **authority**: who decides to merge (`dev` hands off, `team` merges within approved scope, no agent merges a release PR), and who may write — the coordinators delegate implementation, the Implementer role and `resolve-pr-feedback` under a coordinator stay inside their lane, implementation keeps to an approved contract, and `spec-writer` touches only `docs/`.
-- `docs/specs/merge-gates/index.md` — **merge gates**: what must be true before an agent merges a PR on any path (`team`'s autonomous merge, or a standalone merge the user approved after a `dev` handoff) — required checks, automated and human review threads, evidence on the exact merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers, unconverged review loops.
+- `docs/specs/merge-gates/index.md` — **merge gates**: what must be true before an agent merges a PR on any path (`team`'s autonomous merge, or any merge an agent carries out on the user's explicit approval, with or without a `dev` run) — required checks, automated and human review threads, evidence on the exact merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers, review loops that reach their bound.
 
 Both admit only properties a user relies on that must survive any rewrite of the workflows — never procedure such as step numbers, timeouts, prompt wording, or script names. Skill sentences carrying those requirements are annotated:
 
