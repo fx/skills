@@ -570,9 +570,19 @@ restates Steps 1–8.
   or PR-level comment, and any interaction with a human reviewer's threads. The
   only permitted operations are replying to an existing *bot* thread with
   `addPullRequestReviewThreadReply` and resolving it with `resolveReviewThread`.
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
+  duvet= type=implication
+  duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+  -->
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
   STOP and report it to the user.
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-024-no-interactive-authentication
+  duvet= type=implication
+  duvet# While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
+  -->
 - **Absence of feedback is not evidence of quality.** A reviewer that has not run,
   a poll that saw nothing, and a timeout are all *unreviewed*, not clean.
   <!--

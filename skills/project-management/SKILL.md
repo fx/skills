@@ -129,6 +129,11 @@ When instructed to break down tasks for a change document or spec:
 When Pre-Flight found no tracker at all — the docs layer not adopted, no `task-tracking:` value, no `NATIVE_TRACKING` file — and the request needs a durable one, ask with AskUserQuestion:
 
 - **Open a GitHub issue** — only after the user confirms its text; creating one is a shared-system write
+  <!--
+  duvet= docs/specs/outward-actions/index.md#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation
+  duvet= type=implication
+  duvet# Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+  -->
 - **Keep it in this report only**
 - **Run `/fx-setup` now** — adopts the fx layout; an explicit invocation, because the user chose it
 

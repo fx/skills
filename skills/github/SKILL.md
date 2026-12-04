@@ -48,12 +48,24 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 
 ## ⛔ PR Comments Prohibition (CRITICAL)
 
+<!--
+duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
+duvet= type=implication
+duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+-->
+
 **NEVER leave comments directly on GitHub PRs.** This is strictly forbidden:
 
 - ❌ `gh pr review --comment` - FORBIDDEN
 - ❌ `gh pr comment` - FORBIDDEN
 - ❌ `gh api` mutations that create new reviews or PR-level comments - FORBIDDEN
 - ❌ Responding to human review comments - FORBIDDEN
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
+duvet= type=implication
+duvet# An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+-->
 
 **The ONLY permitted interaction with review threads:**
 - ✅ Reply to an EXISTING thread created by an **automated reviewer** using `addPullRequestReviewThreadReply`
@@ -394,7 +406,13 @@ gh repo clone <owner>/<repo>
 |-----------|---------|-----------|
 | `owner/repo` | `git@github.com:owner/repo.git` | `https://github.com/owner/repo.git` |
 
-**When the user typed the `owner/repo` themselves, do not ask them to clarify it** — assume GitHub and proceed with cloning. That rule covers only a name the user gave you. A repository a workflow *resolved* — from a manifest, a registry, or a guess — is confirmed however that workflow says before anything is cloned (`upstream-contrib` Phase 0.2 confirms both upstream and package with the user), because a wrong guess sends work to someone else's project.
+**When the user typed the `owner/repo` themselves, do not ask them to clarify it** — assume GitHub and proceed with cloning. That rule covers only a name the user gave you.
+<!--
+duvet= docs/specs/outward-actions/index.md#req-021-an-upstream-contribution-confirms-its-target-and-any-fork
+duvet= type=implication
+duvet# `upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+-->
+A repository a workflow *resolved* — from a manifest, a registry, or a guess — is confirmed however that workflow says before anything is cloned (`upstream-contrib` Phase 0.2 confirms both upstream and package with the user), because a wrong guess sends work to someone else's project.
 
 ## Git Operations via `gh` CLI
 

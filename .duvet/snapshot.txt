@@ -69,6 +69,25 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
   SECTION: [REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged](#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged)
     TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
 
+SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
+  SECTION: [REQ-019: No New Pull Request Comments or Reviews](#req-019-no-new-pull-request-comments-or-reviews)
+    TEXT[!MUST,implication]: An agent MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+
+  SECTION: [REQ-020: An Issue Without a Tracker Needs the User's Confirmation](#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation)
+    TEXT[!MUST,implication]: Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+
+  SECTION: [REQ-021: An Upstream Contribution Confirms Its Target and Any Fork](#req-021-an-upstream-contribution-confirms-its-target-and-any-fork)
+    TEXT[!MUST,implication]: `upstream-contrib` MUST confirm the upstream repository and package with the user before cloning, and MUST ask the user before forking the upstream.
+
+  SECTION: [REQ-022: Nothing Identifying a Private Consumer Reaches a Public Upstream](#req-022-nothing-identifying-a-private-consumer-reaches-a-public-upstream)
+    TEXT[!MUST,implication]: When the upstream is public and the consumer is not, or either visibility is in doubt, `upstream-contrib` MUST NOT put the consumer's name, organization, repository, URL, or authors, or any consumer-specific value, into any upstream artifact.
+
+  SECTION: [REQ-023: An Upstream Contribution Stops at the Upstream Pull Request](#req-023-an-upstream-contribution-stops-at-the-upstream-pull-request)
+    TEXT[!MUST,implication]: `upstream-contrib` MUST stop once it has reported the upstream pull request ready, and MUST NOT update the consumer's dependency to the upstream change until the user confirms that pull request merged.
+
+  SECTION: [REQ-024: No Interactive Authentication](#req-024-no-interactive-authentication)
+    TEXT[!MUST,implication]: While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
+
 SPECIFICATION: [Review Protocol](docs/specs/review-protocol/index.md)
   SECTION: [REQ-015: The Scope Brief Never Excuses a Defect in the Change](#req-015-the-scope-brief-never-excuses-a-defect-in-the-change)
     TEXT[!MUST,implication]: Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.

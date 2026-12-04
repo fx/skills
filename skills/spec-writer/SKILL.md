@@ -483,7 +483,13 @@ If updating to match existing implementation (no change document), use `—` for
 
 ### Phase 5: Propose Change Documents
 
-**Not adopted: skip `docs/changes/` entirely.** Put the plan where the native convention holds plans if it has such a section (an RFC's implementation plan, an ADR's consequences — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule); otherwise put the task breakdown in the Output report. Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
+**Not adopted: skip `docs/changes/` entirely.** Put the plan where the native convention holds plans if it has such a section (an RFC's implementation plan, an ADR's consequences — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule); otherwise put the task breakdown in the Output report.
+<!--
+duvet= docs/specs/outward-actions/index.md#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation
+duvet= type=implication
+duvet# Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
+-->
+Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
 
 For every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
 
