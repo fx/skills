@@ -164,7 +164,7 @@ Use `TaskCreate` for every task identified in Step 0. Set up dependencies with `
 
 ## STEP 2.5: Worktree Isolation Setup (MANDATORY for concurrent implementers)
 
-**Why this step exists:** `isolation: "worktree"` on the Agent tool does nothing for teammates — a spawned teammate runs as a full independent session in the lead's working directory, not in an isolated worktree (see STEP 3). Without real isolation, every concurrent implementer shares the coordinator's single working tree and git HEAD and they corrupt each other. The coordinator MUST pre-create one git worktree per implementer that will run concurrently, each on its own branch, and pin each teammate to its worktree via a prompt preamble.
+**Why this step exists:** a teammate runs in the lead's working directory. On Claude Code an `isolation` value in a subagent definition does not change that, and `isolation` passed on the `Agent` call itself launches a plain subagent rather than a teammate (host-adapters.md, Claude Code). Codex has no isolation flag at all. So do not rely on a host's isolation option: pre-create the worktrees, so the mechanism is the same on every host. Without real isolation, every concurrent implementer shares the coordinator's single working tree and git HEAD and they corrupt each other. The coordinator MUST pre-create one git worktree per implementer that will run concurrently, each on its own branch, and pin each teammate to its worktree via a prompt preamble.
 
 **Skip this step only if you will run implementers strictly one-at-a-time** (fully sequential, never two implementers alive at once). In that single-writer case the shared tree is safe. The moment you want parallelism, this step is required.
 
@@ -243,11 +243,11 @@ Agent tool:
   name:      "<short-descriptive-handle>"    # ← REQUIRED, NO EXCEPTIONS
   subagent_type: "general-purpose"            # Claude Code; a skill is never an agent type
   model:     "<per the size table below>"     # ← pick deliberately, do not default
-  isolation: "worktree"                      # NO-OP for teammates — see STEP 2.5; pre-create real worktrees instead
-  mode: "bypassPermissions"
   prompt: "..."
   run_in_background: true                    # usually — never in a headless session (host-adapters.md § Headless sessions)
 ```
+
+It carries no `mode` and no `isolation`: a teammate inherits the lead's permission mode (`mode` is deprecated and ignored), and `isolation` on the call would launch a plain subagent instead of a teammate (STEP 2.5).
 
 That block is Claude Code syntax, shown as an example of the delegate operation (host-adapters.md, op 1). The same spawn on Codex:
 
