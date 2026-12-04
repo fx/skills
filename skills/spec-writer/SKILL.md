@@ -513,9 +513,11 @@ duvet# Where the project has no tracker for the work, an agent MUST NOT open an 
 -->
 Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
 
-For every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
+**Adopted:** for every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
 
 #### 5.1 Determine Change Numbering
+
+**Adopted only** — 5.1 through 5.4 write under `docs/changes/`. A repo that has not adopted the layout follows the paragraph above instead, and only 5.3.1's testing rules carry over to wherever its plan lands.
 
 ```bash
 ls docs/changes/ 2>/dev/null | sort -n | tail -1
@@ -614,7 +616,7 @@ The rules you write MUST come from the project you're operating in, discovered v
 
 **Not adopted: skip 6.1 and 6.2.** Update the native convention's own index if it keeps one (a `docs/adr/README.md`, say) the way its existing entries are written — a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule like any other — and report — do not apply — any registration outside `docs/`, such as a `mkdocs.yml` nav entry, as 6.3 already does for duvet. **Adopted with `FX_DOCS_MISSING` naming an index file:** recreate it from the templates below (adoption.md § Partial adoption).
 
-After creating or modifying specs and changes, update both index files — `docs/index.yml` and `docs/index.md`, each a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule. **Index files MUST strictly follow their templates — no ad-hoc columns, renamed fields, or alternative status values.**
+**Adopted:** after creating or modifying specs and changes, update both index files — `docs/index.yml` and `docs/index.md`, each a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule. **Index files MUST strictly follow their templates — no ad-hoc columns, renamed fields, or alternative status values.**
 
 #### 6.1 Update `docs/index.yml`
 
