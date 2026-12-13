@@ -163,6 +163,7 @@ Stop and inform the user **only** when a task requires something the approved co
   duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
   -->
   That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
+- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user. Its gate stays unmet until the user decides, so never merge over it: record the PR as `blocked on review escalation — reported, not merged` and carry on with every other PR
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -499,11 +500,14 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 
 # On each wake — a notification, or the wait_agent that returns: read the log,
 # branch on its STATUS= line, classify its findings in the ledger, then combine
-# every channel's outstanding blocking findings into ONE set, hand that whole set
-# to a SINGLE fix teammate, and push once (§ Batch findings) — one teammate for
-# all channels, never one per channel. Only AFTER that push do you invoke
+# every channel's outstanding blocking findings and review-rule entries
+# (fx-review Step 6, which `dev` 6.3 per-reviewer step 2 records) into ONE set,
+# hand that whole set to a SINGLE fix teammate, and push once (§ Batch findings)
+# — one teammate for all channels, never one per channel. You never commit: the
+# fix teammate lands the rules. Only AFTER that push do you invoke
 # `resolve-pr-feedback` for each reviewer's source, with its blocking threads
 # annotated `already fixed in <sha>` (scope-contract.md § Resolver dispositions)
+# and threads whose rule that push landed annotated `review rule in <sha>`
 # — handed an UN-fixed blocking disposition, it returns it to you unfixed.
 ```
 

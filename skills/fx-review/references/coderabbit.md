@@ -216,7 +216,7 @@ unmet until the user decides.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial, <thread id> deferred (<exclusion>) — false premise: <thread id> (<what does not hold>)"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial [(review rule in <sha>)], <thread id> deferred (<exclusion>[; review rule in <sha>]) — false premise: <thread id> (<what does not hold>[; review rule in <sha>])"
 ```
 
 **`sources: coderabbit` keeps it to CodeRabbit's threads, and it runs one round
@@ -225,9 +225,10 @@ loop, and the wait its report names after a push is this skill's Step 1.
 
 **Both suffixes are mandatory.** Invoked with only a PR number it re-derives
 triage it cannot see and treats threads you classified immaterial or deferred as
-work. The false-premise suffix routes a thread Step 1b rejected to its
-outdated/incorrect handling instead of a re-triage that loses the `fx-review`
-Step 6 entry.
+work. The false-premise suffix routes a thread Step 1b rejected, with your
+evidence, to its outdated/incorrect handling instead of leaving it to a re-triage
+from the comment text alone. `review rule in <sha>` marks a thread whose
+`fx-review` Step 6 entry the batched push already landed.
 
 **Where a coordinator is running several channels, the blocking fixes are batched
 and pushed before this call** (`[SKILLS_DIR]/dev/references/head-discipline.md`

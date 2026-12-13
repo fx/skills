@@ -74,7 +74,7 @@ review threads, coverage or failing checks does not load it.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial | deferred (<exclusion>) — false premise: <id> (<what does not hold>)"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <id> (<what does not hold>[; review rule in <sha>])"
 ```
 
 - **The Scope Brief is mandatory.** Run standalone without one, reconstruct it
@@ -89,9 +89,14 @@ Skill tool: skill="resolve-pr-feedback",
   them.
 - **False-premise threads are listed separately, not as a disposition.** A thread
   the caller verified and rejected goes in `— false premise: <id> (<what does not
-  hold>)`. That keeps the outdated/incorrect handling reachable — reply, resolve,
-  and the `fx-review` Step 6 entry where a convention was misread — which an
-  authoritative disposition would close off.
+  hold>)`. None of the three dispositions is true of it, and an authoritative one
+  would override the outdated/incorrect handling that fits it — reply with the
+  evidence and resolve (`fx-review` Step 5).
+- **`review rule in <sha>` marks a thread whose `fx-review` Step 6 entry the
+  caller's batched push already landed**, on an `immaterial` or `deferred`
+  disposition or a false-premise item. Confirm the rule is on the branch, as for
+  `already fixed in <sha>`, cite it in the reply, and make no edit. If it is not
+  on the branch, the annotation is wrong — report that rather than citing it.
 - **No bare invocation.** A call with only a PR number is incomplete, not a
   shorthand: the skill then re-derives triage it cannot see and treats findings
   the caller classified immaterial or deferred as work.
@@ -281,7 +286,9 @@ caller's is authoritative; assign your own, per `fx-review` Steps 2–3, only to
 what the caller left undisposed. **Verify the premise before disposing of
 anything**: a finding describing code that no longer exists, or misreading a
 deliberate convention, is a false positive, not a finding — it takes the
-false-premise path (Step 4), never a disposition.
+false-premise path (Step 4), never a disposition. For every thread settled with
+no change, decide whether `fx-review` Step 6 applies; where it does, the entry is
+required (Step 3 says who writes it).
 
 **A thread with no disposition and no stated reason is untriaged, not rejected:
 run the filters over it, premise check included.** Reading a bare omission as a
@@ -319,7 +326,8 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
 - A `blocking` disposition that arrives un-fixed goes back to the caller unfixed,
   with that note.
 - A review-rule entry `fx-review` Step 6 requires goes back as exact rule text for
-  that batched fix, unless the caller says it already landed.
+  that batched fix, unless the caller annotated the thread `review rule in <sha>`
+  (§ Arguments).
 
 **Standalone** — no lifecycle coordinator: the user invoked this skill, or
 `fx-review with copilot` / `with coderabbit`, directly. Spawn **one** implementer — a
@@ -344,12 +352,14 @@ with `github`'s reply and resolve mutations (`github` § Resolve Copilot Review
 Threads; `[SKILLS_DIR]/github/references/graphql-patterns.md` § Review Thread
 Management), following `fx-review` Step 5. Codecov threads take the same path.
 
-- **False premise** — reply with the evidence and resolve, plus the `fx-review`
-  Step 6 entry where a deliberate convention was misread.
+- **False premise** — reply with the evidence and resolve.
 - **Deferred** — return the follow-up to the caller, never a tracker commit on
   this PR (`fx-review` Step 5).
-- **Review-rule entries** (`fx-review` Step 6) are landed by the caller's batched
-  fix when coordinator-owned, or by the standalone implementer.
+- **Any settled thread where `fx-review` Step 6 applies** — a false premise,
+  `immaterial` or `deferred` — has its review-rule entry cited in the reply where
+  the caller annotated it `review rule in <sha>`. Otherwise the entry is landed by
+  the caller's batched fix when coordinator-owned (Step 3), or by the standalone
+  implementer.
 
 Re-query and confirm `isResolved` for every thread you settled. Code changed but a
 thread left open is unfinished work.

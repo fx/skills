@@ -226,8 +226,8 @@ Per § Three things that are not findings, and not narrowed here:
 A finding's premise can be wrong. When one rests on a claim about the tree, check
 it. Where it does not hold:
 
-- **Reviewing** — reject the finding with the evidence, and put it in the next
-  pass's do-not-re-report list.
+- **Reviewing** — reject the finding with the evidence, put it in the next
+  pass's do-not-re-report list, and record the Step 6 entry where it applies.
 - **Resolving threads** — the thread is a false positive, not a finding. It gets
   **no disposition**; hand it to the outdated/incorrect handler with the reason.
   If the `blocking` disposition came from a coordinator, do **not** close the
@@ -274,17 +274,17 @@ duvet# A blocking review finding MUST be discharged by a change to the reviewed 
 |---|---|
 | **blocking** | Fix it, swept as a class, and push (or commit, for a local review). A contract blocker is never discharged by a reply explaining it — the artifact has to change. |
 | **blocking, annotated `already fixed in <sha>`** | The same disposition, already discharged by the coordinator's batched push — handle it exactly as § Resolver dispositions says, which is reply-and-resolve with no edit. |
-| **immaterial** | **Reply with the reasoning** — what the observation is, why it is below the bar — and resolve. **No edit.** For a local review with no threads, it goes in the closing note instead. |
-| **deferred** | Reply citing the exclusion that covers it, and resolve. **No edit, and no commit** — including no tracker commit, which widens the change. Return the follow-up to the coordinator, or propose it to the user when running standalone. |
+| **immaterial** | **Reply with the reasoning** — what the observation is, why it is below the bar — and resolve. **No edit** for the finding; the Step 6 entry is not one, and it is required wherever Step 6 applies. For a local review with no threads, it goes in the closing note instead. |
+| **deferred** | Reply citing the exclusion that covers it, and resolve. **No edit, and no commit** for the finding — including no tracker commit, which widens the change. The Step 6 entry is not one, and it is required wherever Step 6 applies. Return the follow-up to the coordinator, or propose it to the user when running standalone. |
 
 **A false premise is not a fourth disposition.** There are exactly three
 (§ Resolver dispositions), and a thread whose premise does not hold carries
 **none** of them — that absence is what routes it to the adapter's
-outdated/incorrect handler: reply with the evidence, resolve, and where a
-deliberate convention was misread, record it (Step 6). A coordinator hands it over
-as an explicitly undisposed item *with the reason*, never as a disposition value,
-because an authoritative one would close that route off and lose the Step 6
-review-rules entry with it.
+outdated/incorrect handler: reply with the evidence, resolve, and record the
+Step 6 entry where Step 6 applies. A coordinator hands it over as an explicitly
+undisposed item *with the reason*, never as a disposition value: none of the
+three is true of a thread with no finding behind it, and an authoritative value
+that is false is never corrected downstream.
 
 **Never edit for an immaterial finding.** Every push requires another reviewer
 pass before the loop can converge, so actioning one manufactures the next round's
@@ -295,12 +295,51 @@ input — it is the churn the materiality bar exists to stop. The gate is zero
 resolver's own categorisation (§ Resolver dispositions): the coordinator holds the
 brief and the ledger, and a resolver classifying from comment text alone does not.
 
-## Step 6: Record incorrect findings in the review-rules file
+## Step 6: Record the convention behind a no-change finding
 
-When a reviewer flags a pattern that is a deliberate project convention, write the
-rule where every reviewer reads it. That entry is **required work, not an edit made
-for an immaterial finding**: it is the only thing that stops the false positive
-recurring, and its commit is expected.
+**When a finding is settled with no change to the artifact — a false premise,
+`immaterial`, or `deferred` — and its dismissal rests on a standing project fact
+that a reviewer reading the diff cannot see, write that fact as a rule where every
+reviewer reads it.** A standing fact holds beyond this PR: a deliberate
+convention, the targets or platforms the project supports, a policy, or work the
+project's change documents assign elsewhere. Without the rule, every reviewer
+rediscovers the finding on every pass and every later PR, and each time it costs a
+triage, a reply, and — for a reviewer whose gate needs a clean review — a round
+that cannot come back clean.
+
+It does **not** apply to:
+
+- a misreading of specific code in this diff — the reply with the evidence is the
+  whole answer;
+- a deferral that rests only on this PR's Scope Brief, with no general convention
+  behind it;
+- a correct observation that is merely below the bar — a preference, not a
+  convention;
+- a finding a rule already in the target covers — reply citing that rule and add
+  nothing. A reviewer that still raises it is not reaching the rule, and a second
+  copy will not reach it either; `references/codex.md` says how that shows for
+  Codex.
+
+**Write the convention, not the instance** — the pattern a reviewer will meet
+again, never the line it met this time (Step 4). A rule that holds only until a
+later change lands names that change, so it can be removed when that change
+lands.
+
+**Never write a rule that exempts a security, privacy, data-loss or correctness
+defect, or a violation of a written rule, from review.** A review rule suppresses
+a false positive; one that hides a real defect turns the review-rules file into
+the excuse Step 1 forbids the brief to be.
+
+The entry is **required work, not an edit made for the finding**, whatever the
+finding's disposition: it is the only thing that stops the finding recurring, and
+its commit is expected.
+
+**It belongs to the PR under review and lands in that PR's next batched push**
+(`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings) — never in a
+separate PR to the base branch, and never a reason to hold the PR's reviews or
+wait on another merge. Copilot reads `REVIEW.md` from the head branch
+(`resolve-pr-feedback` → `references/copilot.md`) and the local reviewers read the
+branch they review, so the rule takes effect on this same PR's next review.
 
 **Where it goes — first match wins. Never create a review-rules file from a
 review.**
@@ -316,7 +355,7 @@ review.**
    `references/instruction-files.md` § Who reads what) — then
    `.github/copilot-instructions.md`, which only Copilot reads. **Append only:** add
    the rule, written in full, at the end of that section, and change nothing else.
-3. **Otherwise, write nothing.** Reply on the thread with the evidence as usual, and
+3. **Otherwise, write nothing.** Reply on the thread as its disposition says, and
    put a `Proposed review rule (not written — no review-rules file in this repo)`
    block with the exact rule text in the report, followed by the instruction-layer
    block from `fx-setup` → `references/adoption.md` § Report.
@@ -403,12 +442,17 @@ particular state of the tree, and later fixes change that tree — if a fix remo
 what made a finding a false positive, it is valid now. Report it as new and say
 which fix invalidated the rejection.
 
-### The two exits, and one signal that is not one
+### The exits, and one signal that is not one
 
 - **Converged** — no blocking finding left unresolved. The only successful exit.
 - **The same disagreement in successive passes** — a human decision, not a review
   outcome. Escalate it **by name** and stop; do not spend the remaining iterations
   re-arguing it.
+- **Repeated no-change rounds from a reviewer whose gate needs a clean review** —
+  the signal `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence
+  defines, not a looser one. Stop re-requesting and escalate as that section
+  says. It ends the loop, never toward merge: that reviewer's gate stays unmet
+  until the user decides.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
   root fix is itself reviewed. It ends the loop only where that cause is a design

@@ -75,14 +75,17 @@ never settle a thread on the prefix alone.
 | Valid, but out of scope for this PR | `deferred` |
 
 A coordinator's disposition wins over this table (`fx-review` Step 5); use it
-only for threads the caller did not dispose of.
+only for threads the caller did not dispose of. An `immaterial` or `deferred`
+row can owe a review-rule entry as much as a false premise can: `fx-review`
+Step 6 decides.
 
 **Copilot reads `REVIEW.md` from the head branch**, so where `fx-review` Step 6
 wrote its rule to `REVIEW.md`, the rule takes effect on this same PR's next
 review.
 
 Every push costs a full Copilot wait cycle: sweep the class before any push
-(`fx-review` Step 4), and let only blocking findings produce one.
+(`fx-review` Step 4), and let only blocking findings and review-rule entries
+(`fx-review` Step 6) produce one.
 
 ## State on head
 

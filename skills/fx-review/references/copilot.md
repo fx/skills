@@ -148,10 +148,12 @@ it. Copilot's `[nitpick]` prefix is an input to that judgment, never a verdict.
 (Step 5), so editing for an immaterial finding costs a full wait cycle *and*
 produces a fresh commit for it to comment on. Push fixes for blocking findings;
 reply-and-resolve the rest without a commit. The one exception is the review-rules
-entry for a misread convention (`fx-review` Step 6) — required work, and its
-commit is expected. Reply-only settling saves the commit, not the re-review: any
-review that was not clean (Step 2b) costs one re-request either way
-(Step 5).
+entry `fx-review` Step 6 requires — required work, and its commit is expected; it
+rides the next batched push, which moves the head, so Copilot is relaunched on
+the new head (Step 5). Reply-only settling saves the commit, not the re-review:
+any review that was not clean (Step 2b) costs one re-request either way
+(Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's
+no-change signal stops them.
 
 **A half-closed class costs a wait cycle per sibling.** The class sweep in
 `fx-review` Step 4 pays for itself more here than anywhere else: closing a
@@ -301,7 +303,7 @@ After the review is received, invoke `resolve-pr-feedback` scoped to Copilot:
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial | deferred (<exclusion>) — false premise: <item or thread id> (<what does not hold>)"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <item or thread id> (<what does not hold>[; review rule in <sha>])"
 ```
 
 **Never invoke it with only the PR number.** The Scope Brief must travel into
@@ -447,6 +449,14 @@ either holds:
   (Step 2b) — and you settled it without a push. Run the waiter with
   `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` from that review: a plain re-run is
   satisfied at once by the review already on the head and re-reads nothing.
+  Settling that recorded a review-rule entry (`fx-review` Step 6) did not end
+  without a push: the entry rides the next batched push, and the first bullet
+  applies to that head instead — a plain relaunch, no baseline.
+
+**Neither bullet applies once `[SKILLS_DIR]/dev/references/scope-contract.md`
+§ Convergence's no-change signal has fired.** Request nothing further: land that
+round's review-rule entries and escalate as that section says. The gate stays
+unmet until the user decides.
 
 ```bash
 COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \
@@ -455,8 +465,9 @@ COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \
 ```
 
 **Stop only when the newest review of the head is clean** (Step 4, all three
-conditions). The loop, its bound and its escalation triggers — including the same
-disagreement in successive passes — are `fx-review` Step 7; every iteration here
+conditions), **or an escalation ends the loop with the gate unmet**. The loop,
+its bound and its escalation triggers — including the same disagreement in
+successive passes and repeated no-change rounds — are `fx-review` Step 7; every iteration here
 costs a full Copilot wait cycle, so fix causes rather than instances. `PENDING`
 twice on an unchanged head means the API nudge is not reaching Copilot: hand back
 to the user to press the re-request button in the PR's Reviewers panel (`github`
@@ -499,7 +510,7 @@ This skill is complete when ALL of:
 - ✅ Copilot review has been received (script exited 0) **for the current head commit** — `REVIEWED_COMMIT_ID` equals `PR_HEAD_SHA`, checked by you, not for an earlier commit
 - ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look** (an unrecognised headline only once judged clean per Step 2b), never **Changes recommended**
 - ✅ All Copilot threads resolved (0 unresolved, **filtered to the Copilot login**)
-- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push, but the review that raised them still owes a re-request (Step 5)
+- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push of their own — a review-rule entry `fx-review` Step 6 requires rides the next batched push — but the review that raised them still owes a re-request (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change signal turns it into an escalation, which leaves this gate unmet
 
 A suppressed-comments block does **not** appear in that list, in any state
 (**D4**). It is not a criterion, and neither `SUPPRESSED_COMMENTS=1` nor `unknown`

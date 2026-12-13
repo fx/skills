@@ -57,7 +57,7 @@ privacy or correctness defect carrying `Nitpick` still blocks.
 
 An AI prompt or a committable suggestion says nothing about materiality: a
 formatted comment can still rank immaterial, and then it is replied to with no
-edit like any other.
+edit like any other — plus the `fx-review` Step 6 entry where that step applies.
 
 ## AI-prompt handler (blocking only)
 
@@ -66,7 +66,7 @@ edit like any other.
    coordinator's, return the thread with the evidence for reclassification and
    leave it open. If you assigned the disposition yourself, treat the thread as a
    false premise — outdated or incorrect, with the `fx-review` Step 6 entry where
-   a deliberate convention was misread.
+   that step applies.
 3. Pass the extracted instructions **verbatim** to whoever fixes — the caller's
    batched fix or the standalone implementer (`resolve-pr-feedback` Step 3).
 
