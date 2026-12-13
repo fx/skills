@@ -16,7 +16,7 @@ Request, wait for, and resolve GitHub Copilot's PR review on a pull request.
 
 **A Copilot review must be REQUESTED. Do not assume one will appear.** Some repos have a ruleset that auto-requests a review when a PR opens, which makes the first review look automatic — but that is a per-repo setting you cannot count on, and it is **not** the same as re-reviewing later pushes.
 
-**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit. **A re-request must produce a NEW review.** On an unchanged head the review already there satisfies a plain re-run at once, so pass the waiter `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` (Step 5).
+**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit. Step 5 names the one exception. **A re-request must produce a NEW review.** On an unchanged head the review already there satisfies a plain re-run at once, so pass the waiter `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` (Step 5).
 
 - **A review of an earlier commit is NOT coverage for the current one.** Coverage is per-head-SHA. `wait-for-copilot-review.sh` enforces this: it only accepts a review whose `commit_id` equals the PR's current `headRefOid`, and it keeps waiting (then reports `STATUS=PENDING`) when the newest review is for an older commit.
 - **"No new feedback appeared" is NOT evidence that code is clean.** Only a *received* review whose `commit_id` equals the head SHA is evidence. Note the converse trap too: because the request API is inert (**D1**), you can never confirm a review "was requested" — so *never* gate your conclusion on that question, and never conclude "not requested, therefore nothing to wait for". Wait for the review itself. This is the single most common way this gate gets falsely reported as passed.
@@ -153,7 +153,7 @@ rides the next batched push, which moves the head, so Copilot is relaunched on
 the new head (Step 5). Reply-only settling saves the commit, not the re-review:
 any review that was not clean (Step 2b) costs one re-request either way
 (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's
-no-change signal stops them.
+no-change escalation stops every re-request and relaunch, whatever pushes later.
 
 **A half-closed class costs a wait cycle per sibling.** The class sweep in
 `fx-review` Step 4 pays for itself more here than anywhere else: closing a
@@ -162,7 +162,7 @@ class halfway spends a full Copilot wait to be told about the other half.
 ## When to Use
 
 - After creating a PR (SDLC Step 6.3)
-- **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped.
+- **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped. The one exception is Step 5's no-change escalation.
 - After settling any Copilot review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (Step 2b) — push or not
 - Before merging any PR (team coordinator merge gate), against the head commit being merged
 
@@ -454,9 +454,9 @@ either holds:
   applies to that head instead — a plain relaunch, no baseline.
 
 **Neither bullet applies once `[SKILLS_DIR]/dev/references/scope-contract.md`
-§ Convergence's no-change signal has fired.** Request nothing further: land that
-round's review-rule entries and escalate as that section says. The gate stays
-unmet until the user decides.
+§ Convergence's no-change signal has fired**, whatever pushes later. Request
+nothing further: land that round's review-rule entries and escalate as that
+section says. The gate stays unmet until the user decides.
 
 ```bash
 COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \

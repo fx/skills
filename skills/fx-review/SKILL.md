@@ -450,8 +450,7 @@ which fix invalidated the rejection.
   re-arguing it.
 - **Repeated no-change rounds from a reviewer whose gate needs a clean review** —
   the signal `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence
-  defines, not a looser one. Stop re-requesting and escalate as that section
-  says. It ends the loop, never toward merge: that reviewer's gate stays unmet
+  defines, not a looser one. Escalate, and stop the PR, as that section says. It ends the loop, never toward merge: that reviewer's gate stays unmet
   until the user decides.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
