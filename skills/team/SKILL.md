@@ -507,7 +507,9 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 # fix teammate lands the rules. Only AFTER that push do you invoke
 # `resolve-pr-feedback` for each reviewer's source, with its blocking threads
 # annotated `already fixed in <sha>` (scope-contract.md § Resolver dispositions)
-# and threads whose rule that push landed annotated `review rule in <sha>`
+# and threads whose rule that push landed annotated `review rule in <sha>`,
+# plus `escalation: no-change` once scope-contract.md § Convergence's
+# no-change escalation is in force for the PR
 # — handed an UN-fixed blocking disposition, it returns it to you unfixed.
 ```
 

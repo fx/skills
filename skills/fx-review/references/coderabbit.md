@@ -216,7 +216,7 @@ unmet until the user decides.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial [(review rule in <sha>)], <thread id> deferred (<exclusion>[; review rule in <sha>]) — false premise: <thread id> (<what does not hold>[; review rule in <sha>])"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial [(review rule in <sha>)], <thread id> deferred (<exclusion>[; review rule in <sha>]) — false premise: <thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change]"
 ```
 
 **`sources: coderabbit` keeps it to CodeRabbit's threads, and it runs one round

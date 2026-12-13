@@ -148,3 +148,7 @@ exactly one, for `resolve-pr-feedback` Step 5:
   hand-back with Step 1c's wording.
 - **Hand-back** — also when threads stay unreadable after one retry; never read
   that as zero.
+- **Under `escalation: no-change`** (`resolve-pr-feedback` § Arguments), every
+  "wait on CodeRabbit" next action in this file is instead "report the escalation, gate
+  unmet, no re-request" (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence). The state itself is reported
+  unchanged.

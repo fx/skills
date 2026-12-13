@@ -74,7 +74,7 @@ review threads, coverage or failing checks does not load it.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <id> (<what does not hold>[; review rule in <sha>])"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change]"
 ```
 
 - **The Scope Brief is mandatory.** Run standalone without one, reconstruct it
@@ -97,6 +97,11 @@ Skill tool: skill="resolve-pr-feedback",
   disposition or a false-premise item. Confirm the rule is on the branch, as for
   `already fixed in <sha>`, cite it in the reply, and make no edit. If it is not
   on the branch, the annotation is wrong — report that rather than citing it.
+- **`escalation: no-change` says `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change signal has
+  fired for this PR, or its escalation is in force.** Only the caller can tell:
+  it counts the rounds and holds the user's answer, and this skill sees one
+  round. Given it, § Step 5 reports the escalation in place of every reviewer
+  request or wait. Absent, read it as not in force.
 - **No bare invocation.** A call with only a PR number is incomplete, not a
   shorthand: the skill then re-derives triage it cannot see and treats findings
   the caller classified immaterial or deferred as work.
@@ -339,7 +344,9 @@ spawned agent cannot follow by link). It pushes
 once, at the end (`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch
 findings). Then run Step 4 with those threads annotated `already fixed in <sha>`.
 That push leaves a head no reviewer has seen, and this skill does not wait for
-one: § Step 5 names each re-request it needs.
+one: § Step 5 names each re-request it needs. Under `escalation: no-change`
+(§ Arguments) the implementer lands only that round's review-rule entries, and
+nothing else is pushed.
 
 **When unsure which applies, coordinator-owned wins.** Returning costs a round
 trip; a second fix path races the coordinator's on the same branch and buys a
@@ -441,11 +448,16 @@ state as it stands is the answer, and the caller's loop acts on it.
 |---|---|---|
 | This round pushed `<sha>` | "re-request / re-wait on `<sha>`" for every source with head evidence: Copilot nudge and wait, CodeRabbit wait, CI wait | `dev` 6.3 per-reviewer step 4 and Step 7; `fx-review` → `references/copilot.md` Step 5; `fx-review` → `references/coderabbit.md` Step 3 |
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
-| Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" | `fx-review` → `references/copilot.md` Step 5 |
+| Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" — or, under `escalation: no-change`, "report the escalation, gate unmet, no re-request" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
 | CI `configured, no report on head` (checks pending) | "wait on CI for `<sha>`" | `dev` 7.1 |
 | Codecov `configured, no report on head` | after a `TERMINAL_*` CI verdict: "re-run the CI wait once for `<sha>`, then re-invoke with `codecov`"; on a head with no CI (`NOT_CONFIGURED`): the "did not report on head" hand-back at once | `dev` 7.2 |
 | A reference's hand-back | "hand-back: `<reason>`" — the user's decision | the caller, then the user |
+
+**Under `escalation: no-change` (§ Arguments), no row requests, re-requests or
+waits on a reviewer.** Each Copilot and CodeRabbit next action above becomes
+"report the escalation, gate unmet, no re-request" (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence); the CI and
+Codecov rows, which wait on no reviewer, are unchanged.
 
 **Standalone** — the user invoked this skill — end with that list addressed to
 the user: what to re-request or re-wait, and on which SHA. No loop follows.
@@ -483,7 +495,7 @@ re-review due after that review.
 - Proposed review rules: <rule text | none>
 
 ### Next — owned by the caller (§ Step 5); this skill did none of it
-- <source>: re-request / re-wait on <sha> — <caller step> | none
+- <source>: re-request / re-wait on <sha> — <caller step> | report the escalation, gate unmet, no re-request | none
 
 ### Final Status
 - Settled sources: <list> (no other reviewer categorised)
