@@ -150,7 +150,8 @@ produces a fresh commit for it to comment on. Push fixes for blocking findings;
 reply-and-resolve the rest without a commit. The one exception is the review-rules
 entry `fx-review` Step 6 requires — required work, and its commit is expected; it
 rides the next batched push, which moves the head, so Copilot is relaunched on
-the new head (Step 5). Reply-only settling saves the commit, not the re-review:
+the new head (Step 5) — unless an escalation's firing round has passed, when it
+is held, not pushed (Step 3). Reply-only settling saves the commit, not the re-review:
 any review that was not clean (Step 2b) costs one re-request either way
 (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's
 no-change escalation stops every re-request and relaunch, whatever pushes later.
@@ -515,7 +516,7 @@ This skill is complete when ALL of:
 - ✅ Copilot review has been received (script exited 0) **for the current head commit** — `REVIEWED_COMMIT_ID` equals `PR_HEAD_SHA`, checked by you, not for an earlier commit
 - ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look** (an unrecognised headline only once judged clean per Step 2b), never **Changes recommended**
 - ✅ All Copilot threads resolved (0 unresolved, **filtered to the Copilot login**)
-- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push of their own — a review-rule entry `fx-review` Step 6 requires rides the next batched push — but the review that raised them still owes a re-request (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change signal turns it into an escalation, which leaves this gate unmet
+- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push of their own — a review-rule entry `fx-review` Step 6 requires rides the next batched push, or is held after an escalation's firing round — but the review that raised them still owes a re-request (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change signal turns it into an escalation, which leaves this gate unmet
 
 A suppressed-comments block does **not** appear in that list, in any state
 (**D4**). It is not a criterion, and neither `SUPPRESSED_COMMENTS=1` nor `unknown`

@@ -19,7 +19,7 @@ Per PR, in this order:
 5. Confirm everything else that would otherwise force a later commit **is already committed** — task-tracking docs, change-doc and index status flips, generated files, recorded test-plan results. These ride with the implementation in step 1, not in a finalizing commit of their own; this step is the check that none is outstanding, and finding one here means step 1 missed it.
 6. Push. **Record that SHA as the candidate head.**
 7. Open or update the PR, set its metadata, then start the hosted reviewers.
-8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence).
+8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence): then only the firing round's rules push, with no blocking finding, and no later round pushes at all.
 9. Once hosted review has converged, wait for CI on the current candidate head.
 10. Verify the merge gates against that same SHA, then merge.
 
@@ -51,7 +51,7 @@ Never run `finding → fix → push`, then `next finding → fix → push`. Each
 
 Before spawning a fix agent, drain everything already on the table: local reviewer output, every hosted reviewer that has reported, browser and test-plan verification results, and CI failures already known for this head. Classify all of it in the ledger, deduplicate by fingerprint, sweep each finding's class (`scope-contract.md` § Fix the class, not the instance), then hand the whole blocking set to **one** fix agent.
 
-**Review-rule entries join the batch** (`fx-review` Step 6), and a batch holding nothing but review-rule entries is still fixed and pushed once — a rule stops the next false positive only once it is on the head branch. That push moves the head like any other and re-enters at step 7 of § The candidate head: Copilot is relaunched on the new head, CodeRabbit re-reviews it, and CI re-runs — except the push that lands an escalated round's rules, which relaunches nothing (`scope-contract.md` § Convergence).
+**Review-rule entries join the batch** (`fx-review` Step 6), and a batch holding nothing but review-rule entries is still fixed and pushed once — a rule stops the next false positive only once it is on the head branch. That push moves the head like any other and re-enters at step 7 of § The candidate head: Copilot is relaunched on the new head, CodeRabbit re-reviews it, and CI re-runs — except the push that lands an escalated round's rules, which relaunches nothing (`scope-contract.md` § Convergence). After that push, a later round's entries are held for the report: no fix agent, no push.
 
 **Do not hold the batch open for a channel that has not reported.** Batching means "take everything currently available", not "wait for everyone". A reviewer that reports after the fix push is simply the next batch, against the new head.
 

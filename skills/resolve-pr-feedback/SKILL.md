@@ -342,7 +342,8 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
   it goes back as held rule text, reported with the escalation.
 
 **Standalone** — no lifecycle coordinator: the user invoked this skill, or
-`fx-review with copilot` / `with coderabbit`, directly. Spawn **one** implementer — a
+`fx-review with copilot` / `with coderabbit`, directly. Unless `escalation: no-change`
+applies (below), spawn **one** implementer — a
 sub-agent that loads `dev` in its Implementer role — with the Scope Brief, the
 whole blocking set across every source, review-rule entries included, and the
 `WRITE TARGETS` line of `dev` Step 4's implementer prompt verbatim (a MIRROR of
@@ -382,7 +383,9 @@ Management), following `fx-review` Step 5. Codecov threads take the same path.
   `immaterial` or `deferred` — has its review-rule entry cited in the reply where
   the caller annotated it `review rule in <sha>`. Otherwise the entry is landed by
   the caller's batched fix when coordinator-owned (Step 3), or by the standalone
-  implementer.
+  implementer — except under `escalation: no-change (in force)` (§ Arguments),
+  where nothing lands it and no implementer is spawned: reply without citing a
+  rule and report the entry as held.
 
 Re-query and confirm `isResolved` for every thread you settled. Code changed but a
 thread left open is unfinished work; a blocking thread left open without its fix

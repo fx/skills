@@ -85,7 +85,9 @@ review.
 
 Every push costs a full Copilot wait cycle: sweep the class before any push
 (`fx-review` Step 4), and let only blocking findings and review-rule entries
-(`fx-review` Step 6) produce one.
+(`fx-review` Step 6) produce one — under `escalation: no-change`, only the
+firing round's review-rule entries, and under `(in force)` nothing
+(`resolve-pr-feedback` Step 3).
 
 ## State on head
 
