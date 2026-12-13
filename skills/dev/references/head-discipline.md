@@ -19,13 +19,15 @@ Per PR, in this order:
 5. Confirm everything else that would otherwise force a later commit **is already committed** — task-tracking docs, change-doc and index status flips, generated files, recorded test-plan results. These ride with the implementation in step 1, not in a finalizing commit of their own; this step is the check that none is outstanding, and finding one here means step 1 missed it.
 6. Push. **Record that SHA as the candidate head.**
 7. Open or update the PR, set its metadata, then start the hosted reviewers.
-8. Batch every hosted blocking finding into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only.
+8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence): then only the firing round's rules push, with no blocking finding — nothing, where that round has none — and no later round pushes at all.
 9. Once hosted review has converged, wait for CI on the current candidate head.
 10. Verify the merge gates against that same SHA, then merge.
 
 **Every push after step 6 re-enters at step 7, whatever produced it.** A hosted-review fix, a CI-remediation fix, a late verification fix, a missing tracking commit — each creates a new candidate head, and the steps after 7 are the ones whose evidence it just invalidated. Re-entering means re-covering the delta with the reviewers that do not re-review a push on their own, then reaching CI and the gates on the new SHA. Skipping back in — jumping from a CI fix straight to another CI wait, say — ships a commit no reviewer has read, and finalization then discovers a reviewed SHA that is not the head.
 
-**Nothing between step 9 and the merge may push.** A gate that needs a commit is a defect in an earlier step — fix it there. If one slips through anyway, it is a push like any other: re-enter at step 7 rather than merging on evidence collected for its parent.
+**A no-change escalation overrides all of this** (`scope-contract.md` § Convergence): while one is in force for a PR, nothing further pushes to it and nothing re-enters at step 7 until the user decides, and a push made anyway resumes nothing. The push that lands the firing round's rules, where it has any, batches no blocking finding: a blocker stays unfixed, its thread open, until the user decides.
+
+**Nothing between step 9 and the merge may push.** A gate that needs a commit is a defect in an earlier step — fix it there. If one slips through anyway, it is a push like any other: re-enter at step 7 rather than merging on evidence collected for its parent — never while a no-change escalation is in force for the PR (`scope-contract.md` § Convergence).
 
 CI normally starts by itself the moment you push, and that is fine — it may well be green by the time you reach step 9. The rule is not "stop CI from running", it is **do not spend a coordinator turn, or a concurrency slot, watching a run you are about to invalidate**.
 
@@ -37,7 +39,7 @@ When the head changes:
 
 - Outstanding CI waits for the previous SHA are **superseded**. Do not keep waiting on them, do not read their eventual verdict as merge evidence, and do not treat their failure as this head's failure. Where the waiter is a child process or teammate, stop it and reclaim the slot.
 - Review results for the previous SHA remain valid **for the code that did not change**; re-review the delta only. That is the existing bounded-delta rule, unchanged.
-- Re-launch the waiters whose evidence the delta invalidated, and only those. A head change is never by itself a reason to restart every reviewer — but it is always a reason to re-cover the code that changed, so a reviewer that does not re-review a push on its own (Copilot) must be relaunched explicitly or the new commits ship unreviewed by it.
+- Re-launch the waiters whose evidence the delta invalidated, and only those. A head change is never by itself a reason to restart every reviewer — but it is always a reason to re-cover the code that changed, so a reviewer that does not re-review a push on its own (Copilot) must be relaunched explicitly or the new commits ship unreviewed by it. While a no-change escalation is in force for the PR (`scope-contract.md` § Convergence), relaunch none of them.
 
 **A verdict whose SHA you cannot confirm is not a pass.** The CI waiter prints `PR_HEAD_SHA=` beside its verdict for exactly this comparison, and `PR_HEAD_SHA=unknown` when it could not read it; the Copilot waiter prints `REVIEWED_COMMIT_ID=` and `PR_HEAD_SHA=`, which must be equal.
 
@@ -48,6 +50,8 @@ When the head changes:
 Never run `finding → fix → push`, then `next finding → fix → push`. Each push restarts CI and every push-triggered reviewer, so serializing N findings buys N convergence cycles for work that fits in one.
 
 Before spawning a fix agent, drain everything already on the table: local reviewer output, every hosted reviewer that has reported, browser and test-plan verification results, and CI failures already known for this head. Classify all of it in the ledger, deduplicate by fingerprint, sweep each finding's class (`scope-contract.md` § Fix the class, not the instance), then hand the whole blocking set to **one** fix agent.
+
+**Review-rule entries join the batch** (`fx-review` Step 6), and a batch holding nothing but review-rule entries is still fixed and pushed once — a rule stops the next false positive only once it is on the head branch. That push moves the head like any other and re-enters at step 7 of § The candidate head: Copilot is relaunched on the new head, CodeRabbit re-reviews it, and CI re-runs — except the push that lands an escalated round's rules, which relaunches nothing (`scope-contract.md` § Convergence). After that push, a later round's entries are held for the report: no fix agent, no push.
 
 **Do not hold the batch open for a channel that has not reported.** Batching means "take everything currently available", not "wait for everyone". A reviewer that reports after the fix push is simply the next batch, against the new head.
 

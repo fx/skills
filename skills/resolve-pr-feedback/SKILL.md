@@ -74,7 +74,7 @@ review threads, coverage or failing checks does not load it.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial | deferred (<exclusion>) — false premise: <id> (<what does not hold>)"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: <copilot|coderabbit|codecov|ci, comma-separated; omitted = all> — dispositions: <id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change (fired | in force)]"
 ```
 
 - **The Scope Brief is mandatory.** Run standalone without one, reconstruct it
@@ -89,9 +89,24 @@ Skill tool: skill="resolve-pr-feedback",
   them.
 - **False-premise threads are listed separately, not as a disposition.** A thread
   the caller verified and rejected goes in `— false premise: <id> (<what does not
-  hold>)`. That keeps the outdated/incorrect handling reachable — reply, resolve,
-  and the `fx-review` Step 6 entry where a convention was misread — which an
-  authoritative disposition would close off.
+  hold>)`. None of the three dispositions is true of it, and an authoritative one
+  would override the outdated/incorrect handling that fits it — reply with the
+  evidence and resolve (`fx-review` Step 5).
+- **`review rule in <sha>` marks a thread whose `fx-review` Step 6 entry the
+  caller's batched push already landed**, on an `immaterial` or `deferred`
+  disposition or a false-premise item. Confirm the rule is on the branch, as for
+  `already fixed in <sha>`, cite it in the reply, and make no edit. If it is not
+  on the branch, the annotation is wrong — report that rather than citing it.
+- **`escalation: no-change` says `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change escalation
+  governs this PR**, with one of two values. **`(fired)`** — this round fired
+  the signal, and its review-rule entries are the one push the escalation
+  allows; with none, nothing pushes. **`(in force)`** — an earlier round fired it and the user has not
+  decided: nothing pushes. Only the caller can tell which: it counts the rounds
+  and holds the user's answer, and this skill sees one round. Under either
+  value, § Step 3 fixes no blocking finding, § Step 4 leaves every blocking
+  thread open, and § Step 5 reports the escalation in place of every reviewer
+  request or wait; `escalation: no-change` without a value in this skill means
+  either one. Absent, read it as not in force.
 - **No bare invocation.** A call with only a PR number is incomplete, not a
   shorthand: the skill then re-derives triage it cannot see and treats findings
   the caller classified immaterial or deferred as work.
@@ -281,7 +296,9 @@ caller's is authoritative; assign your own, per `fx-review` Steps 2–3, only to
 what the caller left undisposed. **Verify the premise before disposing of
 anything**: a finding describing code that no longer exists, or misreading a
 deliberate convention, is a false positive, not a finding — it takes the
-false-premise path (Step 4), never a disposition.
+false-premise path (Step 4), never a disposition. For every thread settled with
+no change, decide whether `fx-review` Step 6 applies; where it does, the entry is
+required (Step 3 says who writes it).
 
 **A thread with no disposition and no stated reason is untriaged, not rejected:
 run the filters over it, premise check included.** Reading a bare omission as a
@@ -315,14 +332,18 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
   -->
 - For ci and codecov, **return** the diagnosed blocking set in the loaded
   reference's hand-off format; the caller folds it into its one batched fix
-  (`dev` Step 6.2) and one push.
+  (`dev` Step 6.2) and one push — or, under `escalation: no-change` (§ Arguments),
+  reports it with the escalation, unfixed.
 - A `blocking` disposition that arrives un-fixed goes back to the caller unfixed,
-  with that note.
+  with that note, and its thread stays open (§ Step 4).
 - A review-rule entry `fx-review` Step 6 requires goes back as exact rule text for
-  that batched fix, unless the caller says it already landed.
+  that batched fix, unless the caller annotated the thread `review rule in <sha>`
+  (§ Arguments). Under `escalation: no-change (in force)` there is no such fix:
+  it goes back as held rule text, reported with the escalation.
 
 **Standalone** — no lifecycle coordinator: the user invoked this skill, or
-`fx-review with copilot` / `with coderabbit`, directly. Spawn **one** implementer — a
+`fx-review with copilot` / `with coderabbit`, directly. Unless `escalation: no-change`
+applies (below), spawn **one** implementer — a
 sub-agent that loads `dev` in its Implementer role — with the Scope Brief, the
 whole blocking set across every source, review-rule entries included, and the
 `WRITE TARGETS` line of `dev` Step 4's implementer prompt verbatim (a MIRROR of
@@ -332,6 +353,13 @@ once, at the end (`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch
 findings). Then run Step 4 with those threads annotated `already fixed in <sha>`.
 That push leaves a head no reviewer has seen, and this skill does not wait for
 one: § Step 5 names each re-request it needs.
+
+Under `escalation: no-change` (§ Arguments) the blocking set is not fixed, and
+no thread is annotated `already fixed in <sha>`. With `(fired)`, the implementer
+gets only this round's review-rule entries and pushes them once; with none,
+spawn no implementer and push nothing. With
+`(in force)`, spawn no implementer and push nothing: report this round's
+review-rule entries as held rule text, not written.
 
 **When unsure which applies, coordinator-owned wins.** Returning costs a round
 trip; a second fix path races the coordinator's on the same branch and buys a
@@ -344,15 +372,25 @@ with `github`'s reply and resolve mutations (`github` § Resolve Copilot Review
 Threads; `[SKILLS_DIR]/github/references/graphql-patterns.md` § Review Thread
 Management), following `fx-review` Step 5. Codecov threads take the same path.
 
-- **False premise** — reply with the evidence and resolve, plus the `fx-review`
-  Step 6 entry where a deliberate convention was misread.
+- **Blocking** — resolve it only once its fix is on the branch, citing the
+  commit (§ Step 3). A blocking thread with no fix on the branch — returned to
+  the caller unfixed, or held by `escalation: no-change` (§ Arguments) — gets no
+  reply and stays open: a reply does not discharge a blocker. Report it under
+  "Left open, unfixed".
+- **False premise** — reply with the evidence and resolve.
 - **Deferred** — return the follow-up to the caller, never a tracker commit on
   this PR (`fx-review` Step 5).
-- **Review-rule entries** (`fx-review` Step 6) are landed by the caller's batched
-  fix when coordinator-owned, or by the standalone implementer.
+- **Any settled thread where `fx-review` Step 6 applies** — a false premise,
+  `immaterial` or `deferred` — has its review-rule entry cited in the reply where
+  the caller annotated it `review rule in <sha>`. Otherwise the entry is landed by
+  the caller's batched fix when coordinator-owned (Step 3), or by the standalone
+  implementer — except under `escalation: no-change (in force)` (§ Arguments),
+  where nothing lands it and no implementer is spawned: reply without citing a
+  rule and report the entry as held.
 
 Re-query and confirm `isResolved` for every thread you settled. Code changed but a
-thread left open is unfinished work.
+thread left open is unfinished work; a blocking thread left open without its fix
+is the reported state above, not that.
 
 **A finding with no thread** — a CodeRabbit review-body item (`references/coderabbit.md`)
 — has nothing to reply to or resolve: record its disposition, and for a fixed one
@@ -431,11 +469,16 @@ state as it stands is the answer, and the caller's loop acts on it.
 |---|---|---|
 | This round pushed `<sha>` | "re-request / re-wait on `<sha>`" for every source with head evidence: Copilot nudge and wait, CodeRabbit wait, CI wait | `dev` 6.3 per-reviewer step 4 and Step 7; `fx-review` → `references/copilot.md` Step 5; `fx-review` → `references/coderabbit.md` Step 3 |
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
-| Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" | `fx-review` → `references/copilot.md` Step 5 |
+| Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" — or, under `escalation: no-change` (§ Arguments), "report the escalation, gate unmet, no re-request" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
 | CI `configured, no report on head` (checks pending) | "wait on CI for `<sha>`" | `dev` 7.1 |
 | Codecov `configured, no report on head` | after a `TERMINAL_*` CI verdict: "re-run the CI wait once for `<sha>`, then re-invoke with `codecov`"; on a head with no CI (`NOT_CONFIGURED`): the "did not report on head" hand-back at once | `dev` 7.2 |
 | A reference's hand-back | "hand-back: `<reason>`" — the user's decision | the caller, then the user |
+
+**Under `escalation: no-change` (§ Arguments), no row requests, re-requests or
+waits on a reviewer.** Each Copilot and CodeRabbit next action above becomes
+"report the escalation, gate unmet, no re-request" (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence); the CI and
+Codecov rows, which wait on no reviewer, are unchanged.
 
 **Standalone** — the user invoked this skill — end with that list addressed to
 the user: what to re-request or re-wait, and on which SHA. No loop follows.
@@ -467,13 +510,15 @@ re-review due after that review.
 - Threads settled: <n> (<count per disposition>)
 - Findings with no thread: <source>: <item> — <disposition> | none
 - Returned to the caller for its batched fix: <blocking set | none>
+- Left open, unfixed: <thread id — returned unfixed | held by the escalation> | none
 - Reported, not fixed: <flaky / infrastructure / untestable | none>
-- Pushed: <sha> | nothing pushed (coordinator-owned, or no blocking finding)
+- Pushed: <sha> | nothing pushed (coordinator-owned, no blocking finding, or `escalation: no-change (in force)`)
 - Handed back: <source>: <the reference's hand-back reason> | none
 - Proposed review rules: <rule text | none>
+- Held under the escalation, not written: <rule text | none>
 
 ### Next — owned by the caller (§ Step 5); this skill did none of it
-- <source>: re-request / re-wait on <sha> — <caller step> | none
+- <source>: re-request / re-wait on <sha> — <caller step> | report the escalation, gate unmet, no re-request | none
 
 ### Final Status
 - Settled sources: <list> (no other reviewer categorised)
@@ -495,9 +540,12 @@ would read as full coverage.
 2. Every in-scope thread from a categorised reviewer triaged, replied to and
    resolved — every author matched exactly against § Supported Reviewers' logins,
    Copilot never on the bare `Copilot`. Suppressed comments open no thread and are not part of this
-   (`fx-review` → `references/copilot.md` **D4**).
+   (`fx-review` → `references/copilot.md` **D4**). A blocking thread with no fix
+   on the branch is the exception: left open, unreplied, and reported (§ Step 4).
 3. Coordinator-owned: nothing edited, committed or pushed here; the blocking set
-   returned. Standalone: one implementer, one push.
+   returned. Standalone: one implementer, one push. Under
+   `escalation: no-change`, no blocking fix: `(fired)` pushes only that round's
+   review-rule entries, or nothing when it has none, `(in force)` pushes nothing (§ Step 3).
 4. One round: no waiter run, no nudge, no re-request, no second detection pass;
    the report names every next action with its SHA and the caller step that owns
    it.

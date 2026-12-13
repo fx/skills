@@ -75,14 +75,19 @@ never settle a thread on the prefix alone.
 | Valid, but out of scope for this PR | `deferred` |
 
 A coordinator's disposition wins over this table (`fx-review` Step 5); use it
-only for threads the caller did not dispose of.
+only for threads the caller did not dispose of. An `immaterial` or `deferred`
+row can owe a review-rule entry as much as a false premise can: `fx-review`
+Step 6 decides.
 
 **Copilot reads `REVIEW.md` from the head branch**, so where `fx-review` Step 6
 wrote its rule to `REVIEW.md`, the rule takes effect on this same PR's next
 review.
 
 Every push costs a full Copilot wait cycle: sweep the class before any push
-(`fx-review` Step 4), and let only blocking findings produce one.
+(`fx-review` Step 4), and let only blocking findings and review-rule entries
+(`fx-review` Step 6) produce one — under `escalation: no-change`, only the
+firing round's review-rule entries, and under `(in force)` nothing
+(`resolve-pr-feedback` Step 3).
 
 ## State on head
 
@@ -139,13 +144,19 @@ then hand it back — never `not-covered`. Report Copilot as exactly one:
   headline not judged clean (Step 2b), and this round
   settled it without a push. Settling is not Copilot agreeing: next action
   "re-request Copilot on `<sha>` after review `<id>`" (`fx-review` →
-  `references/copilot.md` Step 5).
+  `references/copilot.md` Step 5) — or, under `escalation: no-change`
+  (`resolve-pr-feedback` § Arguments), "report the escalation, gate unmet, no
+  re-request".
 - **Threads settled, re-review due** — this round pushed `<sha>`. Copilot does not
   re-review a push on its own: next action "request and wait for Copilot on
   `<sha>`" (`fx-review` → `references/copilot.md` Step 5 → Steps 1–2; `dev` 6.3 per-reviewer step 4).
 - **`configured, no report on head <sha>`** — not covered, whether Copilot never
   reviewed this head or reviewed only an older one: the same next action. Copilot
   is mandatory, so this is never clean.
+- **Under `escalation: no-change`** (`resolve-pr-feedback` § Arguments), every
+  next action in this file that requests or re-requests Copilot is instead "report the
+  escalation, gate unmet, no re-request" (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence). The state
+  itself is reported unchanged.
 - **Hand-back** — the caller's waiter ended `PENDING` again or `ERROR`
   (`fx-review` → `references/copilot.md`'s `PENDING` row: "Copilot review has not arrived for head
   `<sha>`"), or the thread count stayed unreadable after one retry.

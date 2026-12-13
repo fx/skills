@@ -16,7 +16,7 @@ Request, wait for, and resolve GitHub Copilot's PR review on a pull request.
 
 **A Copilot review must be REQUESTED. Do not assume one will appear.** Some repos have a ruleset that auto-requests a review when a PR opens, which makes the first review look automatic — but that is a per-repo setting you cannot count on, and it is **not** the same as re-reviewing later pushes.
 
-**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit. **A re-request must produce a NEW review.** On an unchanged head the review already there satisfies a plain re-run at once, so pass the waiter `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` (Step 5).
+**CRITICAL: Copilot does NOT reliably re-review a PR when you push new commits.** Some repos' rulesets enable "review new pushes" and it fires on some pushes and not others. After pushing fixes you MUST run this skill again for the new head SHA — the waiter re-issues the request and, crucially, re-scopes the wait to the new commit. Step 5 names the one exception. **A re-request must produce a NEW review.** On an unchanged head the review already there satisfies a plain re-run at once, so pass the waiter `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` (Step 5).
 
 - **A review of an earlier commit is NOT coverage for the current one.** Coverage is per-head-SHA. `wait-for-copilot-review.sh` enforces this: it only accepts a review whose `commit_id` equals the PR's current `headRefOid`, and it keeps waiting (then reports `STATUS=PENDING`) when the newest review is for an older commit.
 - **"No new feedback appeared" is NOT evidence that code is clean.** Only a *received* review whose `commit_id` equals the head SHA is evidence. Note the converse trap too: because the request API is inert (**D1**), you can never confirm a review "was requested" — so *never* gate your conclusion on that question, and never conclude "not requested, therefore nothing to wait for". Wait for the review itself. This is the single most common way this gate gets falsely reported as passed.
@@ -148,10 +148,13 @@ it. Copilot's `[nitpick]` prefix is an input to that judgment, never a verdict.
 (Step 5), so editing for an immaterial finding costs a full wait cycle *and*
 produces a fresh commit for it to comment on. Push fixes for blocking findings;
 reply-and-resolve the rest without a commit. The one exception is the review-rules
-entry for a misread convention (`fx-review` Step 6) — required work, and its
-commit is expected. Reply-only settling saves the commit, not the re-review: any
-review that was not clean (Step 2b) costs one re-request either way
-(Step 5).
+entry `fx-review` Step 6 requires — required work, and its commit is expected; it
+rides the next batched push, which moves the head, so Copilot is relaunched on
+the new head (Step 5) — unless an escalation's firing round has passed, when it
+is held, not pushed (Step 3). Reply-only settling saves the commit, not the re-review:
+any review that was not clean (Step 2b) costs one re-request either way
+(Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's
+no-change escalation stops every re-request and relaunch, whatever pushes later.
 
 **A half-closed class costs a wait cycle per sibling.** The class sweep in
 `fx-review` Step 4 pays for itself more here than anywhere else: closing a
@@ -160,7 +163,7 @@ class halfway spends a full Copilot wait to be told about the other half.
 ## When to Use
 
 - After creating a PR (SDLC Step 6.3)
-- **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped.
+- **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped. The one exception is Step 5's no-change escalation.
 - After settling any Copilot review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (Step 2b) — push or not
 - Before merging any PR (team coordinator merge gate), against the head commit being merged
 
@@ -301,7 +304,7 @@ After the review is received, invoke `resolve-pr-feedback` scoped to Copilot:
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial | deferred (<exclusion>) — false premise: <item or thread id> (<what does not hold>)"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <item or thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change (fired | in force)]"
 ```
 
 **Never invoke it with only the PR number.** The Scope Brief must travel into
@@ -324,7 +327,12 @@ Scoped to `sources: copilot`, it loads its Copilot reference, fetches every
 unresolved Copilot thread on the head, triages each one you did not dispose of,
 and replies to and resolves every Copilot thread. Under a coordinator it returns
 the blocking set unfixed for the coordinator's one batched fix; run standalone,
-it fixes the blocking set once and pushes once. **It settles only Copilot's
+it fixes the blocking set once and pushes once. Under `escalation: no-change` it
+fixes no blocking finding and leaves its thread open, and pushes only the firing
+round's review-rule entries (`(fired)`, nothing if it has none) or nothing
+(`(in force)`) — pass
+`(fired)` on the round Step 5's no-change signal fires and `(in force)` on every
+later one until the user decides (`resolve-pr-feedback` § Arguments). **It settles only Copilot's
 threads, runs one round, and never nudges, waits or re-requests** (its § One round) — Steps 4–5 below are the loop, and the re-request its report names — after a push, or after settling a review that was not clean without one — is this skill's Step 5. CodeRabbit's
 threads are `references/coderabbit.md`'s.
 
@@ -447,6 +455,15 @@ either holds:
   (Step 2b) — and you settled it without a push. Run the waiter with
   `COPILOT_AFTER_REVIEW_ID=<REVIEW_ID>` from that review: a plain re-run is
   satisfied at once by the review already on the head and re-reads nothing.
+  Settling that recorded a review-rule entry (`fx-review` Step 6) did not end
+  without a push: the entry rides the next batched push, and the first bullet
+  applies to that head instead — a plain relaunch, no baseline.
+
+**Neither bullet applies once `[SKILLS_DIR]/dev/references/scope-contract.md`
+§ Convergence's no-change signal has fired**, whatever pushes later. Request
+nothing further: land that round's review-rule entries, if it has any, and escalate as that
+section says; a later round's entries are held, and its blocking findings left
+open and unfixed (Step 3). The gate stays unmet until the user decides.
 
 ```bash
 COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \
@@ -455,8 +472,9 @@ COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \
 ```
 
 **Stop only when the newest review of the head is clean** (Step 4, all three
-conditions). The loop, its bound and its escalation triggers — including the same
-disagreement in successive passes — are `fx-review` Step 7; every iteration here
+conditions), **or an escalation ends the loop with the gate unmet**. The loop,
+its bound and its escalation triggers — including the same disagreement in
+successive passes and repeated no-change rounds — are `fx-review` Step 7; every iteration here
 costs a full Copilot wait cycle, so fix causes rather than instances. `PENDING`
 twice on an unchanged head means the API nudge is not reaching Copilot: hand back
 to the user to press the re-request button in the PR's Reviewers panel (`github`
@@ -499,7 +517,7 @@ This skill is complete when ALL of:
 - ✅ Copilot review has been received (script exited 0) **for the current head commit** — `REVIEWED_COMMIT_ID` equals `PR_HEAD_SHA`, checked by you, not for an earlier commit
 - ✅ The newest Copilot review of the head is clean: it opened no threads and is **Approval recommended** or **Needs a closer look** (an unrecognised headline only once judged clean per Step 2b), never **Changes recommended**
 - ✅ All Copilot threads resolved (0 unresolved, **filtered to the Copilot login**)
-- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push, but the review that raised them still owes a re-request (Step 5)
+- ✅ Any **blocking** findings have been fixed and pushed — **and the resulting head was itself reviewed**. Correct-but-immaterial observations are resolved by reply and produce no push of their own — a review-rule entry `fx-review` Step 6 requires rides the next batched push, or is held after an escalation's firing round — but the review that raised them still owes a re-request (Step 5), until `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change signal turns it into an escalation, which leaves this gate unmet
 
 A suppressed-comments block does **not** appear in that list, in any state
 (**D4**). It is not a criterion, and neither `SUPPRESSED_COMMENTS=1` nor `unknown`
