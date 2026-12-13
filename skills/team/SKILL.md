@@ -513,7 +513,7 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 # on every later round until the user decides — handed an UN-fixed blocking
 # disposition, it returns it to you unfixed and leaves its thread open. Under
 # either value the ONE set holds no blocking finding: (fired) pushes only that
-# round's rules; (in force) spawns no fix teammate, pushes nothing, and holds
+# round's rules, and nothing when it has none; (in force) spawns no fix teammate, pushes nothing, and holds
 # them for the report.
 ```
 

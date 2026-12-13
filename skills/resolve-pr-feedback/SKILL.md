@@ -100,7 +100,7 @@ Skill tool: skill="resolve-pr-feedback",
 - **`escalation: no-change` says `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence's no-change escalation
   governs this PR**, with one of two values. **`(fired)`** — this round fired
   the signal, and its review-rule entries are the one push the escalation
-  allows. **`(in force)`** — an earlier round fired it and the user has not
+  allows; with none, nothing pushes. **`(in force)`** — an earlier round fired it and the user has not
   decided: nothing pushes. Only the caller can tell which: it counts the rounds
   and holds the user's answer, and this skill sees one round. Under either
   value, § Step 3 fixes no blocking finding, § Step 4 leaves every blocking
@@ -356,7 +356,8 @@ one: § Step 5 names each re-request it needs.
 
 Under `escalation: no-change` (§ Arguments) the blocking set is not fixed, and
 no thread is annotated `already fixed in <sha>`. With `(fired)`, the implementer
-gets only this round's review-rule entries and pushes them once. With
+gets only this round's review-rule entries and pushes them once; with none,
+spawn no implementer and push nothing. With
 `(in force)`, spawn no implementer and push nothing: report this round's
 review-rule entries as held rule text, not written.
 
@@ -544,7 +545,7 @@ would read as full coverage.
 3. Coordinator-owned: nothing edited, committed or pushed here; the blocking set
    returned. Standalone: one implementer, one push. Under
    `escalation: no-change`, no blocking fix: `(fired)` pushes only that round's
-   review-rule entries, `(in force)` pushes nothing (§ Step 3).
+   review-rule entries, or nothing when it has none, `(in force)` pushes nothing (§ Step 3).
 4. One round: no waiter run, no nudge, no re-request, no second detection pass;
    the report names every next action with its SHA and the caller step that owns
    it.
