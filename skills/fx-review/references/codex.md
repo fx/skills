@@ -282,12 +282,12 @@ user's config (see the MCP section — same reasoning).
 The script applies these defaults itself. Override per run via env:
 
 ```bash
-CODEX_REVIEW_MODEL=gpt-6.2-terra CODEX_REVIEW_EFFORT=high \
+CODEX_REVIEW_MODEL=gpt-6.1-terra CODEX_REVIEW_EFFORT=high \
   bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh \
   [AGENT_DIR]/team/waits/codex-prompt-<key>.md
 ```
 
-**Default to `gpt-6.2-terra` at `medium`** — the newest `terra`; the tier is
+**Default to `gpt-6.1-terra` at `medium`** — the newest `terra`; the tier is
 the choice, the version is not. `terra` at `medium` takes roughly a tenth of the
 wall clock of a `sol`/`xhigh` default and is still substantive. Do not trade down to `luna` for
 the extra speed: it reported "no blocking defect" on a branch where `terra` at
@@ -300,7 +300,7 @@ convergence loop unaffordable long before the iteration bound.
 The measurements behind this choice are in the commit that made it
 (`git log -S gpt-5.6-terra`), not
 here: they are one branch on one machine at one point in time, and they date the
-moment the models change. They were taken on `gpt-5.6-terra`; `gpt-6.2-terra` is
+moment the models change. They were taken on `gpt-5.6-terra`; `gpt-6.1-terra` is
 that tier's successor and has not been re-measured.
 
 ### ⛔ A refused or missing model is a fallback, never a skipped review

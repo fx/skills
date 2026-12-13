@@ -182,7 +182,7 @@
 set -euo pipefail
 
 # See the header: these are per-invocation overrides of the user's config.
-CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-gpt-6.2-terra}"
+CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-gpt-6.1-terra}"
 CODEX_REVIEW_EFFORT="${CODEX_REVIEW_EFFORT:-medium}"
 
 PROMPT_SRC="${1:-}"
