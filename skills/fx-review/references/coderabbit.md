@@ -216,7 +216,7 @@ unmet until the user decides.
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial [(review rule in <sha>)], <thread id> deferred (<exclusion>[; review rule in <sha>]) — false premise: <thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change]"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: coderabbit — dispositions: <thread id> blocking (already fixed in <sha>), <thread id> immaterial [(review rule in <sha>)], <thread id> deferred (<exclusion>[; review rule in <sha>]) — false premise: <thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change (fired | in force)]"
 ```
 
 **`sources: coderabbit` keeps it to CodeRabbit's threads, and it runs one round
@@ -237,6 +237,13 @@ and pushed before this call** (`[SKILLS_DIR]/dev/references/head-discipline.md`
 § Resolver dispositions). Under a coordinator `resolve-pr-feedback` edits nothing
 (its Step 3): an un-fixed `blocking` disposition comes back to you unfixed — one
 more round trip, not a fix.
+
+**Under a no-change escalation** (`[SKILLS_DIR]/dev/references/scope-contract.md`
+§ Convergence), pass `escalation: no-change (fired)` on the round that fires it
+and `(in force)` on every later round until the user decides
+(`resolve-pr-feedback` § Arguments). A `blocking` disposition then goes
+un-annotated: nothing fixes it, and its thread stays open and is reported with
+the escalation.
 
 ## Step 3: Loop until settled
 

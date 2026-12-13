@@ -339,7 +339,10 @@ its commit is expected.
 separate PR to the base branch, and never a reason to hold the PR's reviews or
 wait on another merge. Copilot reads `REVIEW.md` from the head branch
 (`resolve-pr-feedback` → `references/copilot.md`) and the local reviewers read the
-branch they review, so the rule takes effect on this same PR's next review.
+branch they review, so the rule takes effect on this same PR's next review. The
+one exception is a no-change escalation
+(`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence): after the round
+that fired it, an entry is held and reported with the escalation, not pushed.
 
 **Where it goes — first match wins. Never create a review-rules file from a
 review.**

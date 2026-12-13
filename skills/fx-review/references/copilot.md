@@ -303,7 +303,7 @@ After the review is received, invoke `resolve-pr-feedback` scoped to Copilot:
 
 ```
 Skill tool: skill="resolve-pr-feedback",
-            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <item or thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change]"
+            args="<PR_NUMBER> — <Scope Brief verbatim> — sources: copilot — dispositions: <suppressed item or thread id> blocking (already fixed in <sha>) | immaterial [(review rule in <sha>)] | deferred (<exclusion>[; review rule in <sha>]) — false premise: <item or thread id> (<what does not hold>[; review rule in <sha>]) [— escalation: no-change (fired | in force)]"
 ```
 
 **Never invoke it with only the PR number.** The Scope Brief must travel into
@@ -326,7 +326,11 @@ Scoped to `sources: copilot`, it loads its Copilot reference, fetches every
 unresolved Copilot thread on the head, triages each one you did not dispose of,
 and replies to and resolves every Copilot thread. Under a coordinator it returns
 the blocking set unfixed for the coordinator's one batched fix; run standalone,
-it fixes the blocking set once and pushes once. **It settles only Copilot's
+it fixes the blocking set once and pushes once. Under `escalation: no-change` it
+fixes no blocking finding and leaves its thread open, and pushes only the firing
+round's review-rule entries (`(fired)`) or nothing (`(in force)`) — pass
+`(fired)` on the round Step 5's no-change signal fires and `(in force)` on every
+later one until the user decides (`resolve-pr-feedback` § Arguments). **It settles only Copilot's
 threads, runs one round, and never nudges, waits or re-requests** (its § One round) — Steps 4–5 below are the loop, and the re-request its report names — after a push, or after settling a review that was not clean without one — is this skill's Step 5. CodeRabbit's
 threads are `references/coderabbit.md`'s.
 
@@ -456,7 +460,8 @@ either holds:
 **Neither bullet applies once `[SKILLS_DIR]/dev/references/scope-contract.md`
 § Convergence's no-change signal has fired**, whatever pushes later. Request
 nothing further: land that round's review-rule entries and escalate as that
-section says. The gate stays unmet until the user decides.
+section says; a later round's entries are held, and its blocking findings left
+open and unfixed (Step 3). The gate stays unmet until the user decides.
 
 ```bash
 COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \

@@ -25,7 +25,7 @@ Per PR, in this order:
 
 **Every push after step 6 re-enters at step 7, whatever produced it.** A hosted-review fix, a CI-remediation fix, a late verification fix, a missing tracking commit — each creates a new candidate head, and the steps after 7 are the ones whose evidence it just invalidated. Re-entering means re-covering the delta with the reviewers that do not re-review a push on their own, then reaching CI and the gates on the new SHA. Skipping back in — jumping from a CI fix straight to another CI wait, say — ships a commit no reviewer has read, and finalization then discovers a reviewed SHA that is not the head.
 
-**A no-change escalation overrides all of this** (`scope-contract.md` § Convergence): while one is in force for a PR, nothing further pushes to it and nothing re-enters at step 7 until the user decides, and a push made anyway resumes nothing.
+**A no-change escalation overrides all of this** (`scope-contract.md` § Convergence): while one is in force for a PR, nothing further pushes to it and nothing re-enters at step 7 until the user decides, and a push made anyway resumes nothing. The push that lands the firing round's rules batches no blocking finding: a blocker stays unfixed, its thread open, until the user decides.
 
 **Nothing between step 9 and the merge may push.** A gate that needs a commit is a defect in an earlier step — fix it there. If one slips through anyway, it is a push like any other: re-enter at step 7 rather than merging on evidence collected for its parent — never while a no-change escalation is in force for the PR (`scope-contract.md` § Convergence).
 

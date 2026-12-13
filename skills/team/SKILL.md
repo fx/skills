@@ -163,7 +163,7 @@ Stop and inform the user **only** when a task requires something the approved co
   duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
   -->
   That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
-- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user. Its gate stays unmet and the PR stops as that section says until the user decides, so push nothing further to it and never merge over it: record the PR as `blocked on review escalation — reported, not merged` and carry on with every other PR
+- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user. Its gate stays unmet and the PR stops as that section says until the user decides, so push nothing further to it and never merge over it: record the PR as `blocked on review escalation — reported, not merged`, with every blocking finding left open and unfixed under it, and carry on with every other PR
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -508,9 +508,12 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 # `resolve-pr-feedback` for each reviewer's source, with its blocking threads
 # annotated `already fixed in <sha>` (scope-contract.md § Resolver dispositions)
 # and threads whose rule that push landed annotated `review rule in <sha>`,
-# plus `escalation: no-change` once scope-contract.md § Convergence's
-# no-change escalation is in force for the PR
-# — handed an UN-fixed blocking disposition, it returns it to you unfixed.
+# plus `escalation: no-change (fired)` on the round where scope-contract.md
+# § Convergence's no-change signal fires and `escalation: no-change (in force)`
+# on every later round until the user decides — handed an UN-fixed blocking
+# disposition, it returns it to you unfixed and leaves its thread open. Under
+# either value the ONE set holds no blocking finding: (fired) pushes only that
+# round's rules, (in force) pushes nothing and holds them for the report.
 ```
 
 <!--
