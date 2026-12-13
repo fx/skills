@@ -10,7 +10,8 @@
 # Env:
 #   CODEX_REVIEW_OUT=<path>    also tee the review to this file
 #   CODEX_REVIEW_DRY_RUN=1     print the resolved command and exit 0 without running
-#   CODEX_REVIEW_MODEL=<id>    override the review model     (default below)
+#   CODEX_REVIEW_TIER=<tier>   model tier to resolve         (default below)
+#   CODEX_REVIEW_MODEL=<id>    pin one model; wins over the tier (default: unset)
 #   CODEX_REVIEW_EFFORT=<lvl>  override reasoning effort     (default below)
 #
 # MODEL AND EFFORT ARE OVERRIDDEN PER INVOCATION, NEVER IN THE USER'S CONFIG.
@@ -18,17 +19,22 @@
 # ~/.codex/config.toml, and a reasoning-heavy default turns every pass into a 10-15
 # minute wait — which makes the convergence loop unaffordable long before the
 # iteration bound. Do NOT trade down for speed: a cheaper model reported "no
-# blocking defect" on a branch where the default below found a genuine P1, and a
+# blocking defect" on a branch where the default tier found a genuine P1, and a
 # reviewer that finishes fast by finding nothing is not faster. Raise effort to
 # `high` when you want every site of a class enumerated and can afford ~3x the wait.
 #
-# A REFUSED OR MISSING MODEL IS A FALLBACK, NEVER A SKIPPED REVIEW. Model ids churn
-# faster than this file, so the default WILL eventually be refused, absent from an
-# older codex's catalog, or unavailable to the user's account. Before the review the
+# THE DEFAULT IS A TIER, NOT A MODEL ID. Model ids churn faster than this file, so
+# with CODEX_REVIEW_MODEL unset the script resolves the newest `-<CODEX_REVIEW_TIER>`
+# model in `codex debug models` at run time and prints it as `MODEL_RESOLVED:`.
+#
+# A REFUSED OR MISSING MODEL IS A FALLBACK, NEVER A SKIPPED REVIEW. Even a resolved
+# model can be refused, absent from an older codex's catalog, or unavailable to the
+# user's account. Before the review the
 # script probes each candidate with a one-line `codex exec` at the requested EFFORT
 # and reviews with the first one accepted — effort stays fixed, the model moves:
-#   1. CODEX_REVIEW_MODEL itself
-#   2. same-tier catalog models (same last `-` segment, e.g. `-terra`), newest first
+#   1. CODEX_REVIEW_MODEL itself, when set
+#   2. same-tier catalog models (same last `-` segment, e.g. `-terra`), newest first —
+#      with CODEX_REVIEW_MODEL unset, the first of these is the resolved default
 #   3. the catalog's own `upgrade.model` successors of those
 #   4. the model in the user's codex config, with only the effort overridden
 # Candidates the catalog lists without the requested effort are skipped unprobed. A
@@ -182,7 +188,8 @@
 set -euo pipefail
 
 # See the header: these are per-invocation overrides of the user's config.
-CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-gpt-6.1-terra}"
+CODEX_REVIEW_TIER="${CODEX_REVIEW_TIER:-terra}"
+CODEX_REVIEW_MODEL="${CODEX_REVIEW_MODEL:-}"
 CODEX_REVIEW_EFFORT="${CODEX_REVIEW_EFFORT:-medium}"
 
 PROMPT_SRC="${1:-}"
@@ -547,9 +554,18 @@ fi
 CONFIG_MODEL="@config"
 
 # The catalog only orders candidates; it is never the authority on availability. A
-# failed fetch or parse leaves the list at the requested model plus @config, which
-# is still a working fallback — so neither failure is fatal.
-MODEL_CANDIDATES=("$CODEX_REVIEW_MODEL")
+# failed fetch or parse leaves the list at the pinned model, if any, plus @config,
+# which is still a working fallback — so neither failure is fatal.
+# A pinned model names its own tier; otherwise the tier is CODEX_REVIEW_TIER and the
+# newest model of it, the first `same_tier` entry below, is the requested model.
+if [[ -n "$CODEX_REVIEW_MODEL" ]]; then
+    tier="${CODEX_REVIEW_MODEL##*-}"
+    MODEL_CANDIDATES=("$CODEX_REVIEW_MODEL")
+else
+    tier="$CODEX_REVIEW_TIER"
+    MODEL_CANDIDATES=()
+fi
+REQUESTED_MODEL="$CODEX_REVIEW_MODEL"
 MODEL_SKIPPED=()
 if catalog=$(codex "${MCP_OFF[@]}" debug models 2>/dev/null) \
     && printf '%s' "$catalog" | jq -e '.models | type == "array"' >/dev/null 2>&1; then
@@ -559,7 +575,6 @@ if catalog=$(codex "${MCP_OFF[@]}" debug models 2>/dev/null) \
             | ($hit | length == 0)
               or any($hit[].supported_reasoning_levels[]?; (.effort // .) == $e)' >/dev/null 2>&1
     }
-    tier="${CODEX_REVIEW_MODEL##*-}"
     # Newest first by the slug's numeric parts, in jq: `sort -V` is missing from
     # older macOS `sort`, and `|| true` would turn that into an empty list silently.
     same_tier=$(printf '%s' "$catalog" | jq -r --arg t "-$tier" --arg want "$CODEX_REVIEW_MODEL" '
@@ -570,11 +585,12 @@ if catalog=$(codex "${MCP_OFF[@]}" debug models 2>/dev/null) \
         [.models[] | select(.slug == $want or (.slug | endswith($t)))
          | .upgrade.model? // empty]
         | unique | sort_by([scan("[0-9]+") | tonumber]) | reverse | .[]' 2>/dev/null || true)
+    if [[ -z "$REQUESTED_MODEL" ]]; then REQUESTED_MODEL="${same_tier%%$'\n'*}"; fi
     for m in $same_tier $upgrades; do
-        if [[ " ${MODEL_CANDIDATES[*]} " != *" $m "* ]]; then MODEL_CANDIDATES+=("$m"); fi
+        if [[ " ${MODEL_CANDIDATES[*]-} " != *" $m "* ]]; then MODEL_CANDIDATES+=("$m"); fi
     done
     filtered=()
-    for m in "${MODEL_CANDIDATES[@]}"; do
+    for m in ${MODEL_CANDIDATES[@]+"${MODEL_CANDIDATES[@]}"}; do
         if effort_ok "$m"; then filtered+=("$m"); else MODEL_SKIPPED+=("$m"); fi
     done
     # `${a[@]+...}`: bash before 4.4 calls an empty array unbound under `set -u`.
@@ -583,6 +599,17 @@ else
     echo "NOTE: could not read \`codex debug models\`; fallback is limited to your codex config's model."
 fi
 MODEL_CANDIDATES+=("$CONFIG_MODEL")
+
+# What was asked for, before any probe: a pinned model, the tier's newest model, or —
+# no `-<tier>` model in a readable catalog — straight to the fallback chain.
+if [[ -n "$CODEX_REVIEW_MODEL" ]]; then
+    echo "MODEL_RESOLVED: ${CODEX_REVIEW_MODEL} (pinned by CODEX_REVIEW_MODEL)"
+elif [[ -n "$REQUESTED_MODEL" ]]; then
+    echo "MODEL_RESOLVED: ${REQUESTED_MODEL} (newest '-${tier}' model in the catalog)"
+else
+    REQUESTED_MODEL="the newest '-${tier}' model"
+    echo "MODEL_RESOLVED: none — no '-${tier}' model resolved from the catalog; using the fallback chain"
+fi
 
 model_opts_for() {
     MODEL_OPTS=(-c "model_reasoning_effort=${CODEX_REVIEW_EFFORT}")
@@ -640,8 +667,8 @@ if [[ "$REVIEW_MODEL" == "$CONFIG_MODEL" ]]; then
 else
     echo "Model: ${REVIEW_MODEL}  Effort: ${CODEX_REVIEW_EFFORT}"
 fi
-if (( ${#REFUSED[@]} > 0 )) || [[ "$REVIEW_MODEL" != "$CODEX_REVIEW_MODEL" ]]; then
-    echo "MODEL_FALLBACK: requested ${CODEX_REVIEW_MODEL}, reviewing with ${REVIEW_MODEL}." \
+if (( ${#REFUSED[@]} > 0 )) || [[ "$REVIEW_MODEL" != "$REQUESTED_MODEL" ]]; then
+    echo "MODEL_FALLBACK: requested ${REQUESTED_MODEL}, reviewing with ${REVIEW_MODEL}." \
          "Report the substitution with the findings."
 fi
 

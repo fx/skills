@@ -209,7 +209,8 @@ bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh \
 
 Write the scope prompt (built as below) to a file and pass its path, or pass `-`
 to read it from stdin. The script applies the model and effort defaults below
-per invocation (`CODEX_REVIEW_MODEL` / `CODEX_REVIEW_EFFORT` override them); it
+per invocation (`CODEX_REVIEW_TIER` / `CODEX_REVIEW_EFFORT` override them, and
+`CODEX_REVIEW_MODEL` pins one model); it
 never edits the user's `~/.codex/config.toml`. `CODEX_REVIEW_OUT=<path>` also tees the review to a file;
 `CODEX_REVIEW_DRY_RUN=1` prints the resolved command without running it, which is
 the fastest way to confirm the MCP flag set is complete.
@@ -282,13 +283,19 @@ user's config (see the MCP section — same reasoning).
 The script applies these defaults itself. Override per run via env:
 
 ```bash
-CODEX_REVIEW_MODEL=gpt-6.1-terra CODEX_REVIEW_EFFORT=high \
+CODEX_REVIEW_TIER=terra CODEX_REVIEW_EFFORT=high \
   bash [SKILLS_DIR]/fx-review/scripts/run-codex-review.sh \
   [AGENT_DIR]/team/waits/codex-prompt-<key>.md
 ```
 
-**Default to `gpt-6.1-terra` at `medium`** — the newest `terra`; the tier is
-the choice, the version is not. `terra` at `medium` takes roughly a tenth of the
+`CODEX_REVIEW_MODEL=<id>` pins one model instead and wins over the tier; leave it
+unset unless a run needs that exact model.
+
+**Default to `terra` at `medium`, resolved at run time to the newest `-terra`
+model in `codex debug models`** — the tier is the choice, the version is not, so
+no model id is written down here to go stale. The script prints the model it
+resolved as `MODEL_RESOLVED: <id>`; report it with the findings. `terra` at
+`medium` takes roughly a tenth of the
 wall clock of a `sol`/`xhigh` default and is still substantive. Do not trade down to `luna` for
 the extra speed: it reported "no blocking defect" on a branch where `terra` at
 `medium` found a genuine P1, and a reviewer that finishes fast by finding nothing
@@ -300,21 +307,24 @@ convergence loop unaffordable long before the iteration bound.
 The measurements behind this choice are in the commit that made it
 (`git log -S gpt-5.6-terra`), not
 here: they are one branch on one machine at one point in time, and they date the
-moment the models change. They were taken on `gpt-5.6-terra`; `gpt-6.1-terra` is
-that tier's successor and has not been re-measured.
+moment the models change. They were taken on `gpt-5.6-terra`; the newer `terra`
+models the script now resolves to have not been re-measured.
 
 ### ⛔ A refused or missing model is a fallback, never a skipped review
 
-Model ids churn faster than this file. The default will at some point be refused
-by the API, absent from an older `codex`'s catalog, or unavailable to the user's
-account — and **none of those is grounds to skip the pass.** Keep the effort and
+Model ids churn faster than this file. The resolved model, or a pinned one, can
+still be refused by the API, absent from an older `codex`'s catalog, or
+unavailable to the user's account — and **none of those is grounds to skip the pass.** Keep the effort and
 find an equivalent model for it. The script does this itself before the review:
 it probes each candidate with a one-line read-only `codex exec` at the requested
 effort and reviews with the first one accepted, in this order:
 
-1. `CODEX_REVIEW_MODEL` (default above).
+1. `CODEX_REVIEW_MODEL`, when it pins one.
 2. Same-tier models in `codex debug models` (same last `-` segment, e.g.
-   `-terra`), newest first.
+   `-terra`), newest first — with no pinned model, the first of these is the
+   default above. Where the catalog lists no model of the tier, or cannot be
+   read, the script prints `MODEL_RESOLVED: none` and goes straight to steps 3
+   and 4 — step 4 alone when the catalog cannot be read.
 3. The catalog's own `upgrade.model` successors of those.
 4. The model in the user's codex config, with only the effort overridden.
 
