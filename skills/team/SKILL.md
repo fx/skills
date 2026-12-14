@@ -70,8 +70,11 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
 
               <the ONE job: change doc path, spec path, plan or fix list, acceptance criteria>
               - Tracking: <which items this PR completes; Status-flip instruction per STEP 3>
+              - LONG COMMANDS: never end your turn while a command you need is still running. On Claude Code run it in the foreground (Bash timeout 600000, output to a log you read), split under that cap, never run_in_background.
               - Commit locally. Do NOT open a PR; push only if told to here."
    ```
+
+   The `LONG COMMANDS` line is a MIRROR of `dev`'s Implementer standard of the same rule — the teammate it most protects is the one never woken by its own background command — so change both in one commit.
 
 2. **Every PR passes `dev` Step 4.5 before it is pushed or opened.** You run the local review (`fx-review with local`, carrying the Scope Brief — Codex or Claude, whichever is the other model family from your host) over the implementer's branch and converge it — `dev`'s Local-Convergence Stopping Condition — before the Step 4.7 push. A PR with no converged local review pass behind it does not get opened, and does not get merged.
 
