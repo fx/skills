@@ -33,7 +33,7 @@ Every orchestration skill in this catalog — `dev`, `team`, and the reviewer ad
 | Wait | Completion notification for a backgrounded `Agent` wakes the coordinator and carries its result; a finished teammate's final answer arrives in its idle notification. `TaskStop` stops one. Nothing to poll, and a live teammate survives the coordinator's turn ending. (`TaskOutput` was removed in v2.1.277.) |
 | Message | `SendMessage` to the agent's `name` or id |
 | Ask the user | `AskUserQuestion` |
-| Run long, concurrently | `Bash` with `run_in_background: true`, redirect to a log, read the log on notification |
+| Run long, concurrently | `Bash` with `run_in_background: true`, redirect to a log, read the log on notification. That is the lead session's shape; a delegate follows § A delegate's own long commands |
 | Scratch space | `.claude/team/` (`[AGENT_DIR]` = `.claude`) |
 
 Capabilities that shape orchestration here:
@@ -43,6 +43,7 @@ Capabilities that shape orchestration here:
 - **Per-spawn reasoning effort exists but is opt-in.** A subagent definition's `effort` frontmatter and the `Agent` tool's `effort` parameter (v2.1.292+) override the session level; without them a delegate inherits it (`effortLevel` setting, `--effort`, or `CLAUDE_CODE_EFFORT_LEVEL`, which overrides both). The tool reserves the parameter for an explicit request from the user or from instructions, and the size tables in `dev` and `team` request a tier only, so on Claude Code the tier selects a model and does not select how hard the delegate thinks.
 - **The `small` tier carries no smaller context ceiling** — the current models at every tier list the same 1M-token window (models overview, checked 2026-12-04), so do not count on the tier to bound a read-heavy role's context.
 - A foreground `Bash` timeout is capped below the 900 s waiter budget, which is why waiters *must* be backgrounded — except in a headless session, which runs them in the foreground on a shorter budget (§ Headless sessions).
+- **A delegate's own background command does not always wake it.** The lead session and a background subagent are woken when a `run_in_background` command of theirs finishes (documented). A teammate is not: observed on 2.1.345, a teammate backgrounded a long validation run, ended its turn waiting for the completion notification, and sat idle on finished results and uncommitted work without reporting. A foreground subagent's background commands stop when its run ends (documented). A teammate's foreground command is not moved to the background before its timeout (a 200 s command held, 2.1.345); a background subagent's can be moved after 180 s in an interactive session (documented).
 
 ### Codex
 
@@ -76,7 +77,7 @@ Every reviewer and CI waiter in this catalog runs to a 900 s budget and prints a
 | Host | Shape |
 |---|---|
 | Claude Code | `Bash` with `run_in_background: true` and a redirect to a log; the completion notification wakes you; read the log then. A foreground call is capped at 600 000 ms by default (`BASH_MAX_TIMEOUT_MS`) — below the 900 s budget — and one that reaches its timeout is moved to the background, or stopped where auto-backgrounding is disabled (older versions killed it), so the call cannot carry the wait. **Do not delegate the wait to a sub-agent: it buys nothing over the notification.** |
-| Codex | There is no completion notification and `exec_command` yields after at most 30 s, so a single call cannot span the budget. **Delegate the waiter to a teammate** — `spawn_agent` a small-tier child whose only job is to run the script and report its `STATUS=` line, then `wait_agent` on that child with a `timeout_ms` of minutes. That converts ~30 collection reads at full coordinator context into one blocking wait, and the child pays the context cost. Re-reading the `exec_command` session yourself is the fallback when delegation is unavailable, and it is the only case in this catalog where a bounded re-read is the correct behaviour rather than the forbidden one. |
+| Codex | There is no completion notification and `exec_command` yields after at most 30 s, so a single call cannot span the budget. **Delegate the waiter to a teammate** — `spawn_agent` a small-tier child whose only job is to run the script and report its `STATUS=` line, then `wait_agent` on that child with a `timeout_ms` of minutes. That converts ~30 collection reads at full coordinator context into one blocking wait, and the child pays the context cost. Re-reading the `exec_command` session yourself is the fallback when delegation is unavailable, and it is the only external wait in this catalog where a bounded re-read is the correct behaviour rather than the forbidden one; a command whose own exit you need is not an external wait (§ A delegate's own long commands). |
 
 The rule the skills state — *never spend coordinator turns on a timer* — is unchanged by either row. What changes is which mechanism satisfies it.
 
@@ -106,6 +107,19 @@ The "never block in the foreground — end your turn and let the notification wa
 |---|---|
 | Claude Code | Foreground `Bash` (no `run_in_background`) with `timeout: 600000`, and the waiter's `[TIMEOUT_SECONDS]` at `540` so its bounded diagnostic tail still lands inside the call. Spawn teammates without `run_in_background` so the `Agent` call returns their result; spawn independent ones in one message so they run together. No `ScheduleWakeup` — nothing is left alive to wake. |
 | Codex | Unchanged: the Codex row above already blocks, through a waiter child and `wait_agent`, and ending the turn already ends the run. Its consequence is the rule above — every `wait_agent` runs before you reply. |
+
+### A delegate's own long commands
+
+**A delegate never ends its turn on a command whose result it needs — a test suite, a build, a validation run — unless its host's row below says that completion wakes it.** A delegate that ends its turn is reporting or idle; where nothing wakes it, the result goes unread, the work stays uncommitted, and its coordinator waits on a report that never comes. If you cannot tell which kind of delegate you are, hold the command in your turn.
+
+This binds delegates only: the lead keeps the shapes § Long waits and § Headless sessions give it, which already say whether its own completions wake it. A delegate runs no reviewer or CI waiter (`dev` Implementer role) except the Codex waiter child in § Long waits, which already holds its script in its turn. A process you start to use and then stop — a dev server — is not a command you wait on; the `shell` skill's § Start only what you can stop governs it.
+
+| Host | Shape |
+|---|---|
+| Claude Code | Every delegate — teammate, foreground or background subagent — runs the command in the foreground: `Bash` with `timeout: 600000`, output redirected to a log it reads when the call returns, never `run_in_background`. Split a command that could outrun the cap — per package, crate or test target. The one call that may outlive your turn is one the host moved to the background early ("after running for 180s"): that marks a background subagent, whose completion wakes it, so end your turn and read the log then. A call moved at its timeout will not wake you: stop it through the host and rerun it split, or report it to your coordinator if it cannot be split. Never fill the gap with a chunked foreground poll. |
+| Codex | Nothing wakes a child when a command exits. Run it with `exec_command` and keep reading its session until it exits, in the same turn — that is how any Codex command longer than its 30 s yield completes, not a wait on an external completion. |
+
+**Coordinator side: a teammate that idles or reports "waiting on a background task" or "a completion notification" has stalled, and, on Claude Code, a foreground subagent that returns saying so has lost the command.** Check the process and its log. If it has exited and the log is complete, message the teammate to read the log and finish (commit, report). If it is still running, message the teammate to stop that command through the host and rerun it in the foreground, split under the cap — the recovery the Claude Code row gives a call moved at its timeout — or to report it to you if it cannot be split; for a foreground subagent, rerun its job. Never read it as progress (`team` § `idle` is not `completed` applies this to idle notices). On Claude Code the one delegate genuinely waiting is a background subagent whose call the host moved "after running for 180s": its completion wakes it, and its result reaches you when it finishes.
 
 ### `[AGENT_DIR]` — the in-repo agent directory
 
