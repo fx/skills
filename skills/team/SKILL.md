@@ -70,7 +70,7 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
 
               <the ONE job: change doc path, spec path, plan or fix list, acceptance criteria>
               - Tracking: <which items this PR completes; Status-flip instruction per STEP 3>
-              - LONG COMMANDS: never end your turn while a command you need is still running. On Claude Code run it in the foreground (Bash timeout 600000, output to a log you read), split under that cap, never run_in_background.
+              - LONG COMMANDS: never end your turn while a command you need is still running, unless the host itself moved it to the background "after running for 180s" — only then does its completion wake you. On Claude Code run it in the foreground (Bash timeout 600000, output to a log you read), split under that cap, never run_in_background.
               - Commit locally. Do NOT open a PR; push only if told to here."
    ```
 

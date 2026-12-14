@@ -16,7 +16,7 @@ The line is **who signals completion**: if something outside your command will t
 
 **An ordinary delegate is not one of these either, and nothing below applies to waiting on one.** An implementer, a verify agent, a reviewer sub-agent — anything whose result your host hands back to you directly — reports through its own agent result, not through a log you read. The only teammate this file governs is the **waiter** child a host's row prescribes for running a wait script and reporting its `STATUS=` line.
 
-**Nor is a delegate's own long command** — a test suite, build or validation run whose result it needs. No host guarantees that its completion reaches the delegate, so it runs inside the delegate's turn, in the shape `host-adapters.md` § A delegate's own long commands prescribes.
+**Nor is a delegate's own long command** — a test suite, build or validation run whose result it needs. No host guarantees that its completion reaches every delegate, so it runs inside the delegate's turn, in the shape `host-adapters.md` § A delegate's own long commands prescribes.
 
 **Where your host requires a blocking wait on outstanding teammates before your turn ends, that wait is mandatory and is not the polling forbidden below.** On Codex, ending the turn kills every live child, so `wait_agent` on each outstanding teammate is the host's own blocking primitive and skipping it destroys the run. `host-adapters.md` § Long waits and op 3 are canonical for which hosts require it and how; read your row there before deciding whether to wait on a delegate at all. **A headless session requires it on every host** — nothing will wake you once your turn ends, so you wait on every outstanding teammate before replying (`host-adapters.md` § Headless sessions).
 
@@ -72,4 +72,4 @@ Check the log's **mtime against the clock before assuming the tool is slow.** A 
 
 ## The rule binds delegates too
 
-A delegate left to invent its own wait writes exactly the loop above. **Any prompt you hand an agent that could wait on a long-running tool MUST carry this rule explicitly** — no `sleep` polling, and no self-matching process patterns — and, beside it, the rule that it never ends its turn on a command it still needs (`host-adapters.md` § A delegate's own long commands).
+A delegate left to invent its own wait writes exactly the loop above. **Any prompt you hand an agent that could wait on a long-running tool MUST carry this rule explicitly** — no `sleep` polling, and no self-matching process patterns — and, beside it, the rule that it never ends its turn on a command it still needs, except where `host-adapters.md` § A delegate's own long commands says its completion wakes it.
