@@ -1,6 +1,6 @@
 # PR Size
 
-Canonical guidance for judging whether a change fits one pull request, and how to split it when it does not. `requirements-analyzer` sizes the outline with it, `dev` measures the committed diff against it before local review (Step 4) and the candidate head before the push (Step 4.7), and `team` groups tasks into PRs with it. The thresholds and the split guidance live here and nowhere else.
+Canonical guidance for judging whether a change fits one pull request, and how to split it when it does not. `dev` measures the committed diff against it before local review (Step 4) and the candidate head before the push (Step 4.7). The thresholds and the split guidance live here and nowhere else.
 
 ## Why size matters
 
@@ -46,7 +46,7 @@ Counting concerns is the judgment call. Write them down, one line each; a concer
 | Trigger | Response |
 |---|---|
 | More than ~400 reviewed lines, or more than ~15 files | **Assess.** Look harder: write down the concerns and the mechanisms, and check each against the split rows below. |
-| More than ~1,000 reviewed lines, more than 3 independent concerns, or more than 2 subsystems | **Split by default.** Propose a split per § How to split; keep it as one PR only with a stated reason the pieces cannot ship apart. |
+| More than ~1,000 reviewed lines, more than 3 independent concerns, or more than 2 subsystems | **Split by default.** Propose a split per § How to split; keep it as one PR only with a stated reason the pieces cannot ship apart, recorded in the working brief. |
 | A new cross-cutting mechanism, whatever its size | **Its own PR**, unless the user or an approved contract explicitly approved keeping it in. A single-PR rationale answers the split-by-default row only, never this one. |
 
 A **new cross-cutting mechanism** is machinery other code comes to depend on and whose defects show up far from where it lives: concurrency or locking; a state machine; retry, recovery or reconciliation of lost or partial operations; caching and invalidation; a data migration; a security or permission boundary. Each of these is where review rounds go to multiply, so it gets a PR and a review of its own.
@@ -66,7 +66,7 @@ Size is measured once; these show up while the work runs, and each is a reason t
 
 **Prefer independent PRs off the base.** Each one reviews and merges on its own schedule, and none waits on another's review loop.
 
-**Where one piece genuinely needs another, ship them in sequence:** a dependent piece starts only after the piece it needs has merged; independent pieces follow `dev` § Multi-PR Tasks as written. `team` § Parallelization already runs dependents this way.
+**Where one piece genuinely needs another, ship them in sequence:** a dependent piece starts only after the piece it needs has merged.
 
 **Dependency order comes first, always: a piece that needs another — a mechanism included — follows it. Among pieces whose prerequisites are met, put the risk last:**
 
@@ -105,10 +105,10 @@ A generic example: one PR adds write operations, a per-record lock, recovery of 
 
 Narrowest option: ship 1 and 2 now; 3 and 4 follow.
 
-## When a split is in scope, and when it is a stop
+## Proposing a split
 
-One rule for every point a split can surface — the outline (`requirements-analyzer`), `team`'s PR grouping (STEP 0) and the committed-diff size checks (`dev` Steps 4 and 4.7). **Check this first, and it wins: one PR is implied wherever the request or the contract names a single PR, or where there is no contract and the request is a single ask; there, any split is the sprawl stop, and the grouping permission below does not apply** (`scope-contract.md` § The sprawl stop rule) — propose it in the shape of § The split proposal and wait. **An approved contract that lists tasks without stating PR boundaries lets `team` or `dev` group them into PRs** (`team` § Multi-PR changes): that grouping is execution and needs no approval. **A split matching PR boundaries the request itself states needs no approval either:** the user asked for those PRs. **A split that changes PR boundaries an approved change document states, or otherwise exceeds what it implies, needs the user's approval recorded as an amendment to that document before implementation** (the authority spec's REQ-007). Every other split is the sprawl stop; when in doubt, it is.
+**A split the plan did not already make is never carried out on your own authority:** report it in the shape of § The split proposal and stop. Several PRs where one was implied is the sprawl stop (`scope-contract.md` § The sprawl stop rule), which also decides who approves it.
 
-**A split is executed only as planned pieces, from the outline on:** `dev` Step 2.5 implements only the current piece, and each piece is its own change with its own review. A split found after implementation is proposed, never cut out of the implemented branch.
+**A split found after implementation is proposed, never cut out of the implemented branch on your own.**
 
 **Never split, close, or force-push an open PR to reshape its scope on your own; propose it.** Its branch, its threads and its review history belong to a PR the user is watching.

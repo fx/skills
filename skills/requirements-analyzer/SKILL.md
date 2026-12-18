@@ -216,8 +216,7 @@ Your requirements end with an outline the implementer can work from step by step
 - **Contract first.** With an approved contract document — an fx change document, or in a repo that has not adopted the fx docs layout the native design or decision document the request or issue names (`dev` Step 2.5 confirms its approval) — its task list or plan section is the plan: map every outline step onto a task in it, and add no step no task covers — new work needs an approved amendment first (`dev` Step 2.5 freezes that contract). Without one, the Scope Brief is the contract.
 - **Every step traces to the request, an approved change document, or a spec it links** — and names which. A step you cannot trace does not go in.
 - **Atomic and ordered.** Each step is one commit-sized change: the files it touches, what changes, and the tests that prove it.
-- **Flag several PRs** when the work needs them, with the reason.
-- **Size the outline** against `[SKILLS_DIR]/dev/references/pr-size.md`, estimating its measurements from the steps and applying its § Soft thresholds table by reference. Where the table calls for a split, outline it (PR boundaries, merge order, dependencies), and apply the table to every proposed PR too — splitting further any piece it still calls for splitting. Settle every split you propose, whatever prompted it, through § 1 unless its § When a split is in scope, and when it is a stop says it needs no approval: ask the user before finalizing the outline (asking mode), or return it as an Open Question (returning mode). An oversized PR is far cheaper to split in the outline than after review has stalled on it.
+- **Flag several PRs** when the work needs them, with the reason. Several PRs where one was implied is a stop-and-report (`[SKILLS_DIR]/dev/references/scope-contract.md` § The sprawl stop rule), not a plan to carry on with.
 - **Adjacent improvements go in a separate `Out of scope / follow-up` list, never in the steps.** An outline is the easiest place for scope to grow: every adjacent fix looks reasonable in a numbered list, and nobody notices the request doubled until implementation.
 - **If outlining shows the work needs materially more than the request implies,** deliver the outline for what is in scope, then state the boundary and the cheapest path forward. Never quietly outline the larger version, and never stop with no outline.
 
@@ -292,7 +291,6 @@ Contract: [approved change document path — its task list is the plan | none �
    - Tests: [what proves it]
 2. ...
 PRs: [one | several — reason]
-Size: [~reviewed lines] / [files] / [subsystems] / [concerns] / [new mechanisms — none | which] — [single-PR rationale, where the split-by-default row is crossed and kept as one]
 
 ## Out of scope / follow-up
 - [adjacent improvement noticed — not in the steps]

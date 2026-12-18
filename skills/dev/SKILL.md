@@ -271,9 +271,6 @@ Agent tool:
              Questions, each with its options and your recommended answer
            - Analyze codebase for patterns
            - Produce the Implementation Outline your skill defines; with an approved change document, map it onto that document's task list
-           - Size the outline per [SKILLS_DIR]/dev/references/pr-size.md and
-             apply its thresholds table's response; whether a split needs
-             approval is its § When a split is in scope, and when it is a stop
 
            Output: Complete requirements with acceptance criteria and the Implementation Outline"
   description: "Analyze requirements"
@@ -325,8 +322,6 @@ duvet# Implementation MUST NOT begin against a contract document whose approval 
 -->
 Confirm implementation approval from the conversation or the change's recorded workflow state; if approval is unclear, STOP and ask the user. Record the contract path and approval evidence in the working brief. The change document, its linked specs, and all mandatory project rules form the implementation contract: the implementation outline and implementer prompt MUST map work to that contract and MUST NOT infer adjacent product or architecture work. **Run the docs-layout check once, here** — `bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh` — and record its output in the working brief with the contract path; Steps 4, 5, 8.2 and 8.4 read it from there (`fx-setup` → `references/adoption.md` § Running the check). Where it reports `FX_DOCS=not-adopted`, the contract document is the native design or decision document the request or issue names, and its approval evidence is that convention's own signal (an ADR marked `Accepted`, an RFC merged or labelled approved) or the user's word. No document named: the Scope Brief alone is the contract.
 
-**Record the outline's size assessment in the working brief too** — the measurements and concerns Step 2 returned against `references/pr-size.md`, any split approved per `references/pr-size.md` § When a split is in scope, and when it is a stop, and any stated reason a change crossing the split-by-default row stays one PR. Step 4 (once its commits exist) and Step 4.7 check the diff against it, so a split nobody approved is caught before review rather than at the twelfth review pass. Where the outline or approved contract splits the work into several PRs, this lifecycle implements, reviews and opens only the current PR's piece: Step 4's implementer prompt carries that piece's steps alone, and the remaining pieces wait as later PRs (§ Multi-PR Tasks; under `team`, its grouping); every piece's PR uses `Refs #N` for the issue this run started from, none `Closes #N`, and the run that merges the last piece reports that issue as ready to close. Record that piece's requirements and acceptance criteria in the working brief, with the other pieces as planned exclusions; the Scope Brief's **Interpreted scope** and **Explicitly out of scope** and the Step 4.6.1 test plan take that piece's scope, so no review or verification flags a later piece's work as missing.
-
 The coordinator owns one in-memory finding ledger for the run; reviewer sub-agents return findings to the coordinator and MUST NOT mutate the ledger concurrently. Give every finding a stable fingerprint (`category + file + line/range + normalized claim`) and record its source, first-seen revision, classification, materiality tier, disposition, and verification evidence. Classification and materiality are independent fields — see Step 4.5 for how the tier is assigned. The tier is `n/a` for a contract blocker: filter 2 stops before the bar, so a rule violation is never ranked, and inventing a tier for one is the mistake that lets it be argued down. Classify each finding exactly once as:
 
 - **required-by-contract** — Necessary to satisfy the change document, its linked specs, or any mandatory project, security, privacy, test, or merge rule.
@@ -367,7 +362,7 @@ Agent tool:
 
            Implement this plan:
 
-           [THE STEP 2 IMPLEMENTATION OUTLINE — OR, WITH AN APPROVED CHANGE DOCUMENT, ITS TASK LIST AS THAT OUTLINE MAPS IT; WHEN THE WORK IS SPLIT (STEP 2.5), ONLY THE CURRENT PR'S OUTLINE STEPS AND MAPPED CONTRACT TASKS]
+           [THE STEP 2 IMPLEMENTATION OUTLINE — OR, WITH AN APPROVED CHANGE DOCUMENT, ITS TASK LIST AS THAT OUTLINE MAPS IT]
 
            Requirements:
            - Stay inside the Scope Brief; if implementation cannot be completed
@@ -409,7 +404,7 @@ Identify `[DOC_PATH]` before spawning: the change document or task list the requ
 grep -rl "keyword from task" docs/changes/ docs/tasks.md 2>/dev/null || true
 ```
 
-**Not adopted:** `[DOC_PATH]` is the tracker the request or issue names, else `none`. Do not grep native files for keyword matches — checking off a roadmap line by guess is a guess, not best effort. Issue-tracked work closes through `Closes #N` in the PR body (Step 5; `Refs #N` when the work is split — Step 2.5).
+**Not adopted:** `[DOC_PATH]` is the tracker the request or issue names, else `none`. Do not grep native files for keyword matches — checking off a roadmap line by guess is a guess, not best effort. Issue-tracked work closes through `Closes #N` in the PR body (Step 5).
 
 **Tracking updates belong here, not at finalization** — they ride with the implementation at step 1 of `references/head-discipline.md` § The candidate head, where step 5 later confirms none is outstanding. Nothing about them needs the PR to exist.
 
@@ -421,7 +416,7 @@ git diff main --stat
 
 **⛔ DO NOT PROCEED until commits exist on feature branch**
 
-**Then size the committed implementation before Step 4.5** — measure it per `references/pr-size.md` § Measuring and apply Step 4.7 item 5's stop now, so an unplanned split is caught before any review pass is spent on it. Step 4.7 repeats the check on the candidate head.
+**Then size the committed implementation before Step 4.5** — run Step 4.7 item 5's check now, so a split the plan did not make is caught before any review pass is spent on it. Step 4.7 repeats it on the candidate head.
 
 ---
 
@@ -626,7 +621,7 @@ Record every item's result — they are written into the PR body in Step 5, alre
 2. Step 4.6 recorded a result for every non-manual test plan item.
 3. **Whatever tracks this work is already committed** — the `[DOC_PATH]` identified in Step 4, plus any index the project keeps in step with it. **Skip this if `[DOC_PATH]` is `none`**: a repo with no change documents, task list, or index has nothing to commit here, and the gate is satisfied by that fact rather than blocked by it. Where there is one and it is missing from the diff, send the Step 4 implementer back for it **now**, before the push (the coordinator never authors it — see CRITICAL RULES); it must never become a post-gate commit.
 4. **Whatever the project generates is regenerated and committed** — lockfiles, snapshots, generated sources. Same conditional: a project that generates none of these skips this too.
-5. **The diff is a size one PR can converge at** (`references/head-discipline.md` § The candidate head, step 5). Measure it per `references/pr-size.md` § Measuring. Apply the thresholds to the current PR's own diff: the plan covers a split only where its piece boundary is the one the table calls for, so any further split the table calls for, after its documented exceptions, is unplanned. Where its § Soft thresholds table calls for a split the Step 2.5 plan did not already make, **STOP before the push** and report a split proposal in the shape its § The split proposal gives — under `team`, record the change blocked with the proposal and carry on with other work.
+5. **The diff is a size one PR can converge at.** Measure it per `references/pr-size.md` § Measuring. Where its § Soft thresholds table calls for a split the approved plan did not already make, **STOP before the push** and report a split proposal in the shape of its § The split proposal: several PRs where one was implied is the sprawl stop (`references/scope-contract.md` § The sprawl stop rule). Under `team`, it stops this change only: keep its worktree and branch as for a blocked PR, and carry on with other work.
 
 Then push and record the SHA:
 
@@ -650,7 +645,7 @@ Record the candidate head in the ledger. From here on `references/head-disciplin
 **Before `gh pr create`, confirm every item** — this is the checklist the old preparer prompt carried:
 - **The head.** The branch is already pushed at its candidate head (Step 4.7). Commit or amend nothing; the PR is created on that exact SHA.
 - **The title** follows the PR conventions block: a conventional-commit subject whose type comes from the dominant change; lowercase after the colon, imperative, no trailing period; no `#<number>` unless N is a real PR or issue on this repo that the PR references, and never a `(#N)` suffix; no wave, phase, step, or change-doc number, slug or path — even when the PR finalizes a change doc, reference the doc by path in the body only (`github` § The `#<number>` PR-Title Rule). A title taken from the task, an issue or the branch name is reformed, never passed through.
-- **The body** follows the block: why; `Closes #N` for the issue this run started from, if any (`Refs #N` when the work is split — Step 2.5); the contract and spec paths Step 2.5 recorded, as repo-relative paths; breaking changes and non-obvious decisions; and the Step 4.6 **Test plan with its recorded results** — verified items `- [x]`, failures the user accepted `- [ ] … — FAILED: <reason> (accepted by user)`, manual-only items `- [ ] … — requires manual testing`. An unaccepted failure never reaches here; Step 4.6.4 escalates it instead.
+- **The body** follows the block: why; `Closes #N` for the issue this run started from, if any; the contract and spec paths Step 2.5 recorded, as repo-relative paths; breaking changes and non-obvious decisions; and the Step 4.6 **Test plan with its recorded results** — verified items `- [x]`, failures the user accepted `- [ ] … — FAILED: <reason> (accepted by user)`, manual-only items `- [ ] … — requires manual testing`. An unaccepted failure never reaches here; Step 4.6.4 escalates it instead.
 - **No draft language** — no "draft", "WIP" or "for review" anywhere in the title or body.
 
 Write the body to a file, run the Mechanical body check against that file, then create the PR:
@@ -1171,8 +1166,6 @@ Review rules recorded:
 Awaiting your approval to merge.
 ```
 
-**When this PR is one piece of a split**, tell the user its issue closes only once every piece has merged: the PR uses `Refs #N`, not `Closes #N` (Step 2.5).
-
 List every review-rule entry this run landed (`fx-review` Step 6), and after the list append every `Proposed review rule (not written — no review-rules file in this repo)` block that step produced instead of writing.
 
 **If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
@@ -1216,7 +1209,7 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 1. STEP 0: Auth check
 2. STEP 1: Branch as `fix/issue-123-description`
 3. Fetch issue: `gh issue view [NUMBER] --json title,body,labels,comments`
-4. STEPS 2-8: Standard. The PR body carries `Closes #N` (Step 5; `Refs #N` when the work is split — Step 2.5); nothing labels or comments on the issue.
+4. STEPS 2-8: Standard. The PR body carries `Closes #N` (Step 5); nothing labels or comments on the issue.
 
 ### Quick Fix (fix:, error:, bug: prefix)
 
@@ -1232,7 +1225,7 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 3. Only after approval: Start next PR
 4. Track the remaining PRs in the working brief
 
-**In a standalone `dev` run, never start the next PR until the user has approved the previous one.** `dev` never merges, so the approved PR may well still be open when the next one starts — that is expected, unless the next one depends on it (`references/pr-size.md` § How to split). The one-at-a-time rule belongs to this attended lifecycle only: `team` replaces it and runs changes concurrently under its own rules (`team` § What `team` adds to `dev`).
+**In a standalone `dev` run, never start the next PR until the user has approved the previous one.** `dev` never merges, so the approved PR may well still be open when the next one starts — that is expected. The one-at-a-time rule belongs to this attended lifecycle only: `team` replaces it and runs changes concurrently under its own rules (`team` § What `team` adds to `dev`).
 
 ---
 
