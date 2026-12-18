@@ -416,7 +416,7 @@ git diff main --stat
 
 **⛔ DO NOT PROCEED until commits exist on feature branch**
 
-**Then size the committed implementation before Step 4.5** — run Step 4.7 item 5's check now, so a split the plan did not make is caught before any review pass is spent on it. Step 4.7 repeats it on the candidate head.
+**Then size the committed implementation before Step 4.5** — run Step 4.7 item 5's check now, so an oversized change is caught before any review pass is spent on it. Step 4.7 repeats it on the candidate head.
 
 ---
 
@@ -621,7 +621,7 @@ Record every item's result — they are written into the PR body in Step 5, alre
 2. Step 4.6 recorded a result for every non-manual test plan item.
 3. **Whatever tracks this work is already committed** — the `[DOC_PATH]` identified in Step 4, plus any index the project keeps in step with it. **Skip this if `[DOC_PATH]` is `none`**: a repo with no change documents, task list, or index has nothing to commit here, and the gate is satisfied by that fact rather than blocked by it. Where there is one and it is missing from the diff, send the Step 4 implementer back for it **now**, before the push (the coordinator never authors it — see CRITICAL RULES); it must never become a post-gate commit.
 4. **Whatever the project generates is regenerated and committed** — lockfiles, snapshots, generated sources. Same conditional: a project that generates none of these skips this too.
-5. **The diff is a size one PR can converge at.** Measure it per `references/pr-size.md` § Measuring. Where its § Soft thresholds table calls for a split the approved plan did not already make, **STOP before the push** and report a split proposal in the shape of its § The split proposal: several PRs where one was implied is the sprawl stop (`references/scope-contract.md` § The sprawl stop rule). Under `team`, it stops this change only: keep its worktree and branch as for a blocked PR, and carry on with other work.
+5. **The diff is a size one PR can converge at.** Measure it per `references/pr-size.md` § Measuring. Where its § Soft thresholds table calls for a split the approved plan did not already make, report a split proposal in the shape of its § The split proposal. Whether that split needs the user's approval first is `references/pr-size.md` § Proposing a split; where it does, **STOP before the push**. Under `team`, that stop holds this change only: keep its worktree and branch as for a blocked PR, and carry on with other work.
 
 Then push and record the SHA:
 

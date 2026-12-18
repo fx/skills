@@ -90,25 +90,23 @@ Size is measured once; these show up while the work runs, and each is a reason t
 
 Whoever proposes a split reports it in this shape, so the user can approve or amend it in one reply:
 
-1. **The measurements** — reviewed lines (and test lines separately), files, subsystems, concerns, new mechanisms.
-2. **The concerns found**, one line each.
-3. **The proposed PRs in merge order**, each with its scope in one line, its rough size, and what it depends on.
-4. **What is deferred**, and to what.
-5. **The narrowest option first** — the smallest PR that ships something useful, so the user can take only that.
+1. **The narrowest option** — the smallest set of PRs that ships something useful now, so the user can take only that.
+2. **The measurements** — reviewed lines (and test lines separately), files, subsystems, concerns, new mechanisms.
+3. **The concerns found**, one line each.
+4. **The proposed PRs in merge order**, each with its scope in one line, its rough size, and what it depends on.
+5. **What is deferred**, and to what.
 
 A generic example: one PR adds write operations, a per-record lock, recovery of lost writes and job control, at ~2,400 reviewed lines across 4 subsystems with two new mechanisms. Propose:
+
+Narrowest option: ship 1 and 2 now; 3 and 4 follow.
 
 1. Job control — independent of the rest, ~300 lines, off the base.
 2. Simple writes under the existing lock — ~600 lines, off the base.
 3. The per-record lock — ~500 lines, opened once 2 has merged.
 4. Lost-write recovery — deferred to its own design and PR after 3.
 
-Narrowest option: ship 1 and 2 now; 3 and 4 follow.
-
 ## Proposing a split
 
-**A split the plan did not already make is never carried out on your own authority:** report it in the shape of § The split proposal and stop. Several PRs where one was implied is the sprawl stop (`scope-contract.md` § The sprawl stop rule), which also decides who approves it.
-
-**A split found after implementation is proposed, never cut out of the implemented branch on your own.**
+**Whether a split needs the user's approval is the sprawl stop rule's call** (`scope-contract.md` § The sprawl stop rule). Several PRs where the request or an approved contract implied one is that stop: report the split in the shape of § The split proposal and wait. A split the approved scope already allows needs no approval; record the proposal in the working brief and carry it out.
 
 **Never split, close, or force-push an open PR to reshape its scope on your own; propose it.** Its branch, its threads and its review history belong to a PR the user is watching.
