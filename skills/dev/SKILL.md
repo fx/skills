@@ -741,6 +741,8 @@ Waiting on a manual answer never blocks **Steps 6 and 7** — post the request, 
 
 **The sub-step numbers are stable identifiers other skills reference, not a running order.** This step runs as a loop, and 6.2 is entered from a wake, never from the clock:
 
+**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing.
+
 1. **6.1** — the head, metadata and integration check costs no push and needs nobody, so it runs first. Record its findings in the ledger.
 2. **If 6.1 produced a blocking finding, fix it now** — one **6.2** pass, one push, and that SHA becomes the candidate head. Do this **before** launching anything in 6.3: a hosted review started on a head you already know must change is a full reviewer cycle spent on a diff that will not survive. Nothing is waiting yet, so this fix costs nothing but the push it was always going to need.
 3. **6.3's waiter launch**, on a head with no known blocking finding — and where 2 pushed, **6.1's material-change test** applies to that push first, because the launch is a hosted waiter starting on a moved head like any other. The hosted reviewers are the long pole, so from here on nothing waits on them that could have gone first.
@@ -1176,7 +1178,7 @@ duvet= type=implication
 duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
 -->
 
-**If `references/scope-contract.md` § Convergence's no-change signal escalated a reviewer and the user has not yet decided**, replace the last line with `Blocked on review escalation — not merge-ready:` followed by that reviewer, its rounds, the findings with their dispositions, the rules recorded, every rule held since, and every blocking finding left open and unfixed under the escalation.
+**If `references/scope-contract.md` § Convergence's no-change or non-convergence signal escalated a reviewer and the user has not yet decided**, replace the last line with `Blocked on review escalation — not merge-ready:` followed by that reviewer, its rounds, the findings with their dispositions, the rules recorded, every rule held since, and every blocking finding left open and unfixed under the escalation.
 
 If Step 2.5 recorded a layer as not adopted and a step was skipped or redirected because of it, append the matching block from `fx-setup` → `references/adoption.md` § Report — once, here, not at each step.
 
