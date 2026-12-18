@@ -66,7 +66,7 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
 
               Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then:
 
-              <STEP 0 SCOPE BRIEF, VERBATIM>
+              <STEP 0 SCOPE BRIEF FOR THIS PR, VERBATIM>
 
               <the ONE job: change doc path, spec path, plan or fix list, acceptance criteria>
               - Tracking: <which items this PR completes; Status-flip instruction per STEP 3>
@@ -138,6 +138,8 @@ Before spawning anything, write down the **Scope Brief**. It is what every teamm
 - **Size signal:** <narrow | normal | open-ended>
 - **Known-and-accepted:** <deliberate states a reviewer would otherwise flag>
 ```
+
+**When the run groups the work into several PRs, derive one brief per PR**: the verbatim request unchanged, its **Interpreted scope** set to that PR's piece and its **Explicitly out of scope** adding the other pieces as later PRs (`dev` Step 2.5). Below, "this brief" means that PR's brief.
 
 **Every implementer prompt, every verify prompt, and every reviewer invocation MUST include this brief verbatim.** A reviewer that does not know what was asked for reports the work the team deliberately did not do, and the coordinator pays for it in filtering time on every PR.
 
@@ -352,7 +354,7 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 **PR creation** → `dev` Step 5, done by you via `gh pr create`, never delegated. Only after `dev` Step 4.5 has converged on the branch and Step 4.7 has pushed its candidate head. Load `github` skill first. **⛔ The `--title` MUST be a conventional-commit subject — `type(scope): description` — matching the canonical regex `^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+` (see the github skill's "Use Conventional Formats"). Do NOT write a prose title; running `gh pr create` directly does NOT exempt you from the conventional-commit rule. Verify the title against the regex before AND after creation.** (Prose titles written without the PR conventions block in hand are exactly how non-conventional titles have slipped onto `main`.)
 
-**Review and CI steps** (Copilot review, CodeRabbit review, CI monitoring, feedback resolution) → **Own these as the coordinator: you read the output, you classify, you decide.** They are lightweight skill/command invocations, and the judgment in them is never delegated. On a host whose long waits require a waiter child (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits — Codex), that child does one mechanical thing, running the script and reporting its `STATUS=` line, and it does not classify anything; ownership stays here. **Pass the STEP 0 Scope Brief into every reviewer invocation that accepts one, and apply it when triaging every reviewer that does not** (Copilot and the CodeRabbit GitHub App accept nothing). A finding covered by the brief's out-of-scope list is recorded as deferred with the covering exclusion — never silently fixed, never silently dropped, and never a reason to widen a teammate's PR. Use each reviewer's waiter or read-only inspection first, classify and deduplicate findings under `dev` Step 2.5, then invoke feedback resolvers only for the classified disposition. Never let a resolver implement unclassified feedback or modify task trackers for deferred feedback.
+**Review and CI steps** (Copilot review, CodeRabbit review, CI monitoring, feedback resolution) → **Own these as the coordinator: you read the output, you classify, you decide.** They are lightweight skill/command invocations, and the judgment in them is never delegated. On a host whose long waits require a waiter child (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits — Codex), that child does one mechanical thing, running the script and reporting its `STATUS=` line, and it does not classify anything; ownership stays here. **Pass the PR's STEP 0 Scope Brief into every reviewer invocation that accepts one, and apply it when triaging every reviewer that does not** (Copilot and the CodeRabbit GitHub App accept nothing). A finding covered by the brief's out-of-scope list is recorded as deferred with the covering exclusion — never silently fixed, never silently dropped, and never a reason to widen a teammate's PR. Use each reviewer's waiter or read-only inspection first, classify and deduplicate findings under `dev` Step 2.5, then invoke feedback resolvers only for the classified disposition. Never let a resolver implement unclassified feedback or modify task trackers for deferred feedback.
 
 **⛔ NEVER `sleep` or poll waiting for anything.** Every wait — Copilot, CodeRabbit, CI — runs as a long-running wait script (host-adapters.md, op 6), never in a foreground call — a headless session is the one exception, below — and never as a chain of sleeps, and never as `gh pr checks --watch`. How its completion reaches you, and whether waiting on a teammate is forbidden or mandatory, is host-specific — see **Waiting and reconciliation** below before you decide to idle. This is the single largest source of wasted coordinator turns and it is non-negotiable.
 
@@ -574,7 +576,7 @@ Agent tool:
   model:     "<medium — see the size table>"  # verification is mechanical
   prompt: "Load the verify-web-change skill (Skill tool: skill='verify-web-change').
 
-           <STEP 0 SCOPE BRIEF, VERBATIM — mandatory for verify prompts too, per
+           <STEP 0 SCOPE BRIEF FOR THIS PR, VERBATIM — mandatory for verify prompts too, per
             'Build the Scope Brief' above; without it the verifier reports
             deliberately-deferred behaviour as a failure>
 
