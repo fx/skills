@@ -264,6 +264,10 @@ as ONE finding naming the class and list every other site — § Reporting a cla
 
 ## Step 5: Act on the disposition
 
+Before acting on any disposition, check the non-convergence triggers on this
+pass; where they fire, nothing below is fixed, committed or pushed
+(`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence).
+
 <!--
 duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
 duvet= type=implication
@@ -343,6 +347,7 @@ branch they review, so the rule takes effect on this same PR's next review. The
 one exception is a no-change escalation
 (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence): after the round
 that fired it, an entry is held and reported with the escalation, not pushed.
+Under the non-convergence signal it is held from the round that fired it.
 
 **Where it goes — first match wins. Never create a review-rules file from a
 review.**
@@ -455,12 +460,17 @@ which fix invalidated the rejection.
   the signal `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence
   defines, not a looser one. Escalate, and stop the PR, as that section says. It ends the loop, never toward merge: that reviewer's gate stays unmet
   until the user decides.
+- **Non-convergence — the change is too large to converge** — the signal
+  `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence defines, checked
+  on every pass before Step 5 acts. Escalate with a split proposal and stop the
+  change as that section says; never an exit toward merge.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
   root fix is itself reviewed. It ends the loop only where that cause is a design
-  choice with two defensible answers, which is an escalation to the user. A count
+  choice with two defensible answers, which is an escalation to the user. Where
+  the non-convergence signal has fired, that signal governs instead. A count
   rising across *different* categories means the review is still productive, not
-  diverging.
+  diverging — keep going, until the non-convergence signal fires.
 
 Every loop caps at the bound in § The iteration bound, which counts the initial
 pass as iteration 1 and which no skill restates or overrides. **The bound is a
@@ -481,6 +491,9 @@ State the shape, not a verdict, so the operator can see it rather than take
 
 - **The per-pass trend of blocking findings** — *"Findings per pass: 9, 4, 1, 0
   blocking."*
+- **When the non-convergence signal fired**, the passes per channel, the
+  measurements, and the split or scope-reduction proposal
+  `[SKILLS_DIR]/dev/references/pr-size.md` § The split proposal describes.
 - **What remains below the bar**, as one closing note, unnumbered and explicitly
   non-blocking. Never a numbered finding, never a reason for another pass.
 - **What was deferred**, with the exclusion covering each.
