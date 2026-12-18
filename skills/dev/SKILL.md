@@ -416,6 +416,8 @@ git diff main --stat
 
 **⛔ DO NOT PROCEED until commits exist on feature branch**
 
+**Then size the committed implementation before Step 4.5** — run Step 4.7 item 5's check now, so an oversized change is caught before any review pass is spent on it. Step 4.7 repeats it on the candidate head.
+
 ---
 
 ### STEP 4.5: Pre-PR Self-Review (local reviewer)
@@ -619,6 +621,7 @@ Record every item's result — they are written into the PR body in Step 5, alre
 2. Step 4.6 recorded a result for every non-manual test plan item.
 3. **Whatever tracks this work is already committed** — the `[DOC_PATH]` identified in Step 4, plus any index the project keeps in step with it. **Skip this if `[DOC_PATH]` is `none`**: a repo with no change documents, task list, or index has nothing to commit here, and the gate is satisfied by that fact rather than blocked by it. Where there is one and it is missing from the diff, send the Step 4 implementer back for it **now**, before the push (the coordinator never authors it — see CRITICAL RULES); it must never become a post-gate commit.
 4. **Whatever the project generates is regenerated and committed** — lockfiles, snapshots, generated sources. Same conditional: a project that generates none of these skips this too.
+5. **The diff is a size one PR can converge at.** Measure it per `references/pr-size.md` § Measuring. Where its § Soft thresholds table calls for splitting this diff, do not push it: report a split proposal in the shape of its § The split proposal, and settle it per its § Proposing a split — **STOP** where that needs the user's approval; otherwise split it before any push, and take each resulting PR's branch back through Steps 4.5–4.7 on its own once the pieces it depends on have merged (`references/pr-size.md` § How to split). Under `team`, a stop holds this change only: keep its worktree and branch as for a blocked PR, and carry on with other work.
 
 Then push and record the SHA:
 
