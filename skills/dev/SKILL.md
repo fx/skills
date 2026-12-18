@@ -741,7 +741,7 @@ Waiting on a manual answer never blocks **Steps 6 and 7** — post the request, 
 
 **The sub-step numbers are stable identifiers other skills reference, not a running order.** This step runs as a loop, and 6.2 is entered from a wake, never from the clock:
 
-**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing.
+**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing. Check its triggers on every pass right after classifying it — at each reviewer wake, before item 4 enters 6.2, and before Step 4.5's or 6.1's fix pass — and where they fire, enter no fix pass and hand the resolver `escalation: no-change (in force)`.
 
 1. **6.1** — the head, metadata and integration check costs no push and needs nobody, so it runs first. Record its findings in the ledger.
 2. **If 6.1 produced a blocking finding, fix it now** — one **6.2** pass, one push, and that SHA becomes the candidate head. Do this **before** launching anything in 6.3: a hosted review started on a head you already know must change is a full reviewer cycle spent on a diff that will not survive. Nothing is waiting yet, so this fix costs nothing but the push it was always going to need.
