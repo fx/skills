@@ -1,6 +1,6 @@
 # PR Size
 
-Canonical guidance for judging whether a change fits one pull request, and how to split it when it does not. `requirements-analyzer` sizes the outline with it, `dev` measures the candidate head against it before the push (Step 4.7), and `team` groups tasks into PRs with it. The thresholds and the split guidance live here and nowhere else.
+Canonical guidance for judging whether a change fits one pull request, and how to split it when it does not. `requirements-analyzer` sizes the outline with it, `dev` measures the committed diff against it before local review (Step 4) and the candidate head before the push (Step 4.7), and `team` groups tasks into PRs with it. The thresholds and the split guidance live here and nowhere else.
 
 ## Why size matters
 
@@ -107,7 +107,7 @@ Narrowest option: ship 1 and 2 now; 3 and 4 follow.
 
 ## When a split is in scope, and when it is a stop
 
-One rule for every point a split can surface — the outline (`requirements-analyzer`), `team`'s PR grouping (STEP 0) and the candidate-head size check (`dev` Step 4.7). **First: where the request or the contract implies or calls for one PR, any split is the sprawl stop** (`scope-contract.md` § The sprawl stop rule) — propose it in the shape of § The split proposal and wait. **Otherwise a split needs no approval only where** the approved scope already spans several PRs — an approved contract whose tasks `team` groups into PRs (`team` § Multi-PR changes), keeping every PR boundary it states — or the user approved the split. Every other split is the sprawl stop; when in doubt, it is.
+One rule for every point a split can surface — the outline (`requirements-analyzer`), `team`'s PR grouping (STEP 0) and the committed-diff size checks (`dev` Steps 4 and 4.7). **First: where the request or the contract implies or calls for one PR, any split is the sprawl stop** (`scope-contract.md` § The sprawl stop rule) — propose it in the shape of § The split proposal and wait. One PR is implied only where the request or contract names a single PR or describes the work as one change, or where there is no contract and the request is a single ask; an approved contract that lists several tasks without grouping them authorizes `team` to group them into PRs, because that grouping is execution. **Otherwise a split needs no approval only where** the approved scope already spans several PRs — an approved contract whose tasks `team` groups into PRs (`team` § Multi-PR changes), keeping every PR boundary it states — or the user approved the split. Every other split is the sprawl stop; when in doubt, it is.
 
 **A split is executed only as planned pieces, from the outline on:** `dev` Step 2.5 implements only the current piece, and each piece is its own change with its own review. A split found after implementation is proposed, never cut out of the implemented branch.
 
