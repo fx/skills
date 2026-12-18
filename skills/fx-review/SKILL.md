@@ -466,9 +466,10 @@ which fix invalidated the rejection.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
   root fix is itself reviewed. It ends the loop only where that cause is a design
-  choice with two defensible answers, which is an escalation to the user. A count
+  choice with two defensible answers, which is an escalation to the user. Where
+  the non-convergence signal has fired, that signal governs instead. A count
   rising across *different* categories means the review is still productive, not
-  diverging.
+  diverging — keep going, until the non-convergence signal fires.
 
 Every loop caps at the bound in § The iteration bound, which counts the initial
 pass as iteration 1 and which no skill restates or overrides. **The bound is a
