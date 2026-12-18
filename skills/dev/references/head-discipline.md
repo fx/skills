@@ -12,7 +12,7 @@ The **candidate head** is the commit you intend to merge. Everything that can st
 
 Per PR, in this order:
 
-1. Implement.
+1. Implement. Then measure the committed diff per `pr-size.md` § Measuring before the local review: a split the plan did not make stops here (`dev` Step 4).
 2. Run every **local** check and reviewer available — tests and `fx-review with local`, the only local reviewer.
 3. Batch every local finding, classify, and fix in **one** pass (§ Batch findings — one fix pass per push).
 4. Run the verification that does not need a PR to exist — browser and programmatic test-plan items.
