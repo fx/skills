@@ -106,11 +106,11 @@ See `[SKILLS_DIR]/dev/references/host-adapters.md` for the operations this skill
 Identify:
 - Total tasks and their dependencies
 - Which tasks can run in parallel vs. which must be sequential
-- A sensible task grouping (1 implementer can own 1-3 related tasks)
+- A sensible task grouping (1 implementer can own 1-3 related tasks). Each implementer's group is one PR: size it per `[SKILLS_DIR]/dev/references/pr-size.md`, apply the response its § Soft thresholds table gives for that group, and its § When a split is in scope for whether a split needs approval
 
 ### Do NOT pause to confirm scope on clearly-scoped requests (BLOCKING)
 
-When the user's invocation is unambiguous — e.g. `implement all pending changes fully`, `ship all of these`, `do everything in docs/changes/`, a concrete list of PR numbers, or a single spec file — **treat that as the authoritative scope and proceed immediately to Step 1**. Do NOT pause to ask "should I do all 6 now or just wave 1 first to sanity-check?" Do NOT report `failure` to the Coder dashboard asking for scope confirmation when the user already gave it. Words like "all", "fully", "every", "the whole list" are explicit scope — honor them.
+When the user's invocation is unambiguous — e.g. `implement all pending changes fully`, `ship all of these`, `do everything in docs/changes/`, a concrete list of PR numbers, or a single spec file — **treat that as the authoritative scope and proceed immediately to Step 1**. Do NOT pause to ask "should I do all 6 now or just wave 1 first to sanity-check?" Do NOT report `failure` to the Coder dashboard asking for scope confirmation when the user already gave it. Words like "all", "fully", "every", "the whole list" are explicit scope — honor them. A split that `[SKILLS_DIR]/dev/references/pr-size.md` § When a split is in scope, and when it is a stop says needs approval is still a stop, for that change only.
 
 **You can still split execution into waves internally.** Wave-based execution (Wave 1: independent tasks in parallel; Wave 2: their dependents once unblocked; etc.) is the correct way to run a multi-PR team, and you should plan it that way. The rule is about **not stopping to ask the user** whether to do waves or which wave to start with — just plan the waves and execute them.
 
@@ -145,7 +145,7 @@ Before spawning anything, write down the **Scope Brief**. It is what every teamm
 
 ### The sprawl STOP rule for autonomous runs
 
-`/team` exists to run unattended for a long time, so **duration, task count, PR count, and effort are NEVER reasons to stop**. Working through an approved backlog is the job — do not check in between waves, and do not ask permission for the next approved task.
+`/team` exists to run unattended for a long time, so **duration, task count, PR count, and effort are NEVER reasons to stop**. Working through an approved backlog is the job — do not check in between waves, and do not ask permission for the next approved task. The one exception is a split that `[SKILLS_DIR]/dev/references/pr-size.md` § When a split is in scope, and when it is a stop says needs approval: that is a stop for that change only — finish everything else.
 
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#req-007-scope-growth-needs-the-user-s-approval
@@ -253,7 +253,7 @@ from it only when your prompt says to.
 
 ### 2.5.4 Track the worktrees for cleanup
 
-Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's, which it leaves in place.
+Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's or blocked change's, which it leaves in place.
 
 ## STEP 3: Execute Tasks (Coordinator-Driven SDLC)
 
@@ -366,7 +366,7 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 - **Size every wave to your host's concurrency limit, and read the limit rather than assuming it.** Codex 0.145.0 gives four slots *including the coordinator* — three live teammates, and a fourth spawn queues silently, which is indistinguishable from a hung one. Claude Code does not publish a fixed number; treat a wave beyond a handful as its own risk.
 - Spawn multiple implementers simultaneously for independent tasks — but ONLY after giving each its own **pre-created worktree** per STEP 2.5 (`isolation: "worktree"` does not give a teammate its own worktree — STEP 2.5). Each implementer works in its own worktree on its own branch.
-- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer. If that PR is blocked instead (e.g. on human review), its dependents are blocked with it — report them alongside it, never start them on an unmerged base
+- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer. If that change is blocked instead — its PR (e.g. on human review), or the change before its push — its dependents are blocked with it — report them alongside it, never start them on an unmerged base
 - After merging, repeat for newly-unblocked tasks
 - If you skip STEP 2.5, you MUST run implementers strictly one-at-a-time (never two alive at once) — concurrent implementers without real worktrees share one working tree and clobber each other
 
@@ -640,23 +640,23 @@ If a single PR is only a partial implementation of its change doc (more PRs to c
 
 ## STEP 4: Shutdown
 
-When all tasks are complete and every PR is merged — or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, which the final summary lists:
+When all tasks are complete and every PR is merged — or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, a change stopped before its push, or a task blocked with either, which the final summary lists:
 
-**Checks 1 and 2 apply to merged work only.** A blocked PR's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
+**Checks 1 and 2 apply to merged work only.** A blocked PR's or blocked change's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
 
 1. Verify every spec task a **merged** PR completed is marked done — `dev` Step 8.2's check against each merged PR's `[DOC_PATH]`; skip where it was `none`
 2. **In an fx-adopted repo,** **verify every change whose final PR merged is `status: complete`** on `main` — check both `docs/changes/<NNNN>-*.md` front-matter AND `docs/index.yml`. If any are still `draft`, you missed the pre-merge gate; open a corrective PR right now (the goal is the gate catches it pre-merge, but if it slipped, fix it before declaring done). A change whose final PR is blocked stays `draft`: never open a corrective PR for it.
 3. Send shutdown requests to all active teammates (refer to each by `name`); each teammate approves and exits gracefully
-4. **Tear down every worktree created in STEP 2.5, except a blocked PR's.** A blocked PR's worktree and branch survive untouched — the user picks that PR up from them, and its open PR still points at that branch. For each other one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin). Confirm `git worktree list` shows only the main repo plus the blocked PRs' worktrees, and `git status` is clean, before continuing.
+4. **Tear down every worktree created in STEP 2.5, except a blocked PR's or blocked change's.** Those worktrees and branches survive untouched — the user picks the work up from them, an open PR still points at its branch, and a change blocked before its push has no other copy. For each other one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin). Confirm `git worktree list` shows only the main repo plus the blocked PRs' and changes' worktrees, and `git status` is clean, before continuing.
 
    ```bash
    rm -f <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>/node_modules
    git worktree remove --force <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>
    git worktree prune
-   git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's branch
+   git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's or change's branch
    ```
 5. **There is no teardown step.** Do not look for one, and on Claude Code do not call `TeamDelete` — it no longer exists. Session-scoped team state is cleaned up automatically on exit; a shared task list that persists locally does so by design, so resumed sessions keep their tasks. That is expected, not a leak. Your only manual cleanup is the worktrees in step 4.
-6. Report final summary to user — merged PRs, then every blocked PR with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it
+6. Report final summary to user — merged PRs, then every blocked PR or blocked change with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it
 
 ---
 
@@ -667,7 +667,7 @@ When all tasks are complete and every PR is merged — or blocked and reported u
 - **NEVER push a candidate head or open a PR before `dev` Step 4.5's local review has converged on it** (gate 7).
 - **ALWAYS pass a handle to EVERY spawn** — implementer, verify, fix, anything; `name` on Claude Code, `task_name` on Codex. The handle is what makes the teammate addressable for a correction and identifiable in its report; omitting it produces an anonymous worker you can't steer by name. No exceptions.
 - **NEVER provision or tear down a team.** On Claude Code that means never passing `team_name` (accepted-but-ignored) and never calling `TeamCreate`/`TeamDelete` (removed) — the team is implicit, session-scoped, and cleaned up on exit. On any host: there is nothing to create, so an attempt to create it is a bug.
-- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs in the lead's working directory, and the flag on the call launches a plain subagent instead of a teammate (STEP 2.5). For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's.
+- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs in the lead's working directory, and the flag on the call launches a plain subagent instead of a teammate (STEP 2.5). For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's or blocked change's.
 - **NEVER write code yourself** — all implementation goes through implementers
 - **NEVER create branches or commits** — implementers handle this
   <!--
