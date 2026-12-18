@@ -264,6 +264,10 @@ as ONE finding naming the class and list every other site — § Reporting a cla
 
 ## Step 5: Act on the disposition
 
+Before acting on any disposition, check the non-convergence triggers on this
+pass; where they fire, nothing below is fixed, committed or pushed
+(`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence).
+
 <!--
 duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
 duvet= type=implication
@@ -455,6 +459,10 @@ which fix invalidated the rejection.
   the signal `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence
   defines, not a looser one. Escalate, and stop the PR, as that section says. It ends the loop, never toward merge: that reviewer's gate stays unmet
   until the user decides.
+- **Non-convergence — the change is too large to converge** — the signal
+  `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence defines, checked
+  on every pass before Step 5 acts. Escalate with a split proposal and stop the
+  change as that section says; never an exit toward merge.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
   root fix is itself reviewed. It ends the loop only where that cause is a design
@@ -481,6 +489,9 @@ State the shape, not a verdict, so the operator can see it rather than take
 
 - **The per-pass trend of blocking findings** — *"Findings per pass: 9, 4, 1, 0
   blocking."*
+- **When the non-convergence signal fired**, the passes per channel, the
+  measurements, and the split or scope-reduction proposal
+  `[SKILLS_DIR]/dev/references/pr-size.md` § The split proposal describes.
 - **What remains below the bar**, as one closing note, unnumbered and explicitly
   non-blocking. Never a numbered finding, never a reason for another pass.
 - **What was deferred**, with the exclusion covering each.
