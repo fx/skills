@@ -347,6 +347,7 @@ branch they review, so the rule takes effect on this same PR's next review. The
 one exception is a no-change escalation
 (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence): after the round
 that fired it, an entry is held and reported with the escalation, not pushed.
+Under the non-convergence signal it is held from the round that fired it.
 
 **Where it goes — first match wins. Never create a review-rules file from a
 review.**
