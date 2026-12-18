@@ -107,6 +107,6 @@ Narrowest option: ship 1 and 2 now; 3 and 4 follow.
 
 ## Proposing a split
 
-**Whether a split needs the user's approval is the sprawl stop rule's call** (`scope-contract.md` § The sprawl stop rule). Several PRs where the request or an approved contract implied one is that stop: report the split in the shape of § The split proposal and wait. A split the approved scope already allows needs no approval: record the proposal in the working brief and carry it out before any push, each piece its own PR that goes back through `dev` Steps 4.5–4.7 on its own.
+**Whether a split needs the user's approval is the sprawl stop rule's call** (`scope-contract.md` § The sprawl stop rule). Several PRs where the request or an approved contract implied one is that stop: report the split in the shape of § The split proposal and wait. A split the approved scope already allows needs no approval: record the proposal in the working brief and split it before any push, each piece its own PR that goes back through `dev` Steps 4.5–4.7 on its own once the pieces it depends on have merged (§ How to split).
 
 **Never split, close, or force-push an open PR to reshape its scope on your own; propose it.** Its branch, its threads and its review history belong to a PR the user is watching.
