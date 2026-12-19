@@ -215,7 +215,7 @@ An agent MUST NOT report a docs, tracking, instruction, or review-rules write th
 
 ### Where the Rules Live
 
-The write rule — writes stay inside the repository and never pass through a symlink, and a refused path is reported rather than written — is defined once, in `skills/fx-setup/references/adoption.md` § Who gates on what, and every writer of a docs, tracking, instruction, or review-rules file names it. duvet traces only the `SKILL.md` files, so REQ-028 and REQ-034 are cited where a skill's `SKILL.md` states the rule or a named part of it. `project-management` names the rule's inside-the-repository part but leaves the rest, the reporting clause included, to the reference.
+The write rule — writes stay inside the repository and never pass through a symlink, and a refused path is reported rather than written — is defined once, in `skills/fx-setup/references/adoption.md` § Who gates on what, and every writer of a docs, tracking, instruction, or review-rules file names it. duvet traces each skill's `SKILL.md` plus the `references/` files of `dev` and `team`, so REQ-028 and REQ-034 are cited where one of those files states the rule or a named part of it. `project-management` names the rule's inside-the-repository part but leaves the rest, the reporting clause included, to the reference.
 
 ### Completing an Adopted Layout Is Not Adoption
 

@@ -97,7 +97,7 @@ A blocking review finding MUST be discharged by a change to the reviewed artifac
 
 ### Where the Rules Live
 
-`skills/dev/references/scope-contract.md` holds the definitions — the Scope Brief, the materiality bar, the three filters, what blocking means — and `fx-review` holds the procedure every reviewer follows. duvet traces only the `SKILL.md` files, so each requirement above is cited where a skill's `SKILL.md` states it: `fx-review` for all four, `dev` and `team` where they restate the rule for their finding ledger, and `resolve-pr-feedback` where it settles a blocking thread.
+`skills/dev/references/scope-contract.md` holds the definitions — the Scope Brief, the materiality bar, the three filters, what blocking means — and `fx-review` holds the procedure every reviewer follows. duvet traces each skill's `SKILL.md` plus the `references/` files of `dev` and `team`, so each requirement above is cited where one of those files states it: `fx-review` for all four, `dev` (in `references/local-review.md` and `references/review-loop.md`) and `team` where they restate the rule for their finding ledger, and `resolve-pr-feedback` where it settles a blocking thread.
 
 ### Reviewers That Cannot Receive the Brief
 
@@ -126,7 +126,8 @@ None recorded. The rules above are stated in `fx-review` and applied, without di
 - [Agent Authority](../fx-dev-authority/index.md) — who may widen the work a run delivers
 - [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) — requirement level keywords
 - `skills/fx-review/SKILL.md` — the canonical review procedure
-- `skills/dev/SKILL.md` — the finding ledger and how the lifecycle applies the triage
+- `skills/dev/SKILL.md` — how the lifecycle applies the triage
+- `skills/dev/references/finding-ledger.md` — the finding ledger
 - `skills/team/SKILL.md` — the coordinator's reviewer policy
 - `skills/resolve-pr-feedback/SKILL.md` — the one-round thread resolver
 - `skills/dev/references/scope-contract.md` — the definitions the triage applies
