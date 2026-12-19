@@ -35,7 +35,7 @@ If a wake arrives while nothing else is outstanding and its channel is the only 
 
 Where the diff changed **materially** since Step 4.5 converged — a fix push that touched new files or new behaviour, not a one-line correction — re-enter **Step 4.5's local review pass on the delta** before any hosted waiter starts, and count that invocation against `references/scope-contract.md` § The iteration bound. The trigger is a material change to the diff, **not** a head move: a head that moved without changing what the reviewed code does needs no re-run, and there is no other local reviewer to reach for. A delta that only appends review-rules entries (`fx-review` Step 6) changes no reviewed behaviour, so it is never material.
 
-**"On the delta" is carried by the prompt, never by a flag.** `codex review` rejects a scope flag passed together with a prompt, and the Scope Brief prompt is mandatory, so the prompt-only form is the only correct invocation — which reviews the whole branch against its base every time (`fx-review` → `references/codex.md` § Scope flags and a custom prompt are mutually exclusive). The Claude script likewise always names the whole `<base>...HEAD` range (`references/claude.md`). There is no flag that narrows either, and the reviewer re-reading the whole branch is expected rather than a defect. Scope the re-run in the prompt, with two things:
+**"On the delta" is carried by the prompt, never by a flag.** `codex review` rejects a scope flag passed together with a prompt, and the Scope Brief prompt is mandatory, so the prompt-only form is the only correct invocation — which reviews the whole branch against its base every time (`fx-review` → `references/codex.md` § Scope flags and a custom prompt are mutually exclusive). The Claude script likewise always names the whole `<base>...HEAD` range (`fx-review` → `references/claude.md`). There is no flag that narrows either, and the reviewer re-reading the whole branch is expected rather than a defect. Scope the re-run in the prompt, with two things:
 
 1. **The boundary** — the revision Step 4.5 recorded when it ran ("record the revision it reviewed"), named in the prompt as the last reviewed SHA, so the reviewer can tell which commits are new. Where an earlier re-run already fired, the boundary is the revision *it* recorded, not the original Step 4.5 one.
 2. **The convergence prefix** — `fx-review` § The external-reviewer block, **Part 1**, which lists every prior finding with its disposition and the classes swept closed since the last pass. That is the mechanism that keeps the pass delta-scoped: it is what stops the re-run re-reporting ground the previous pass already settled. A re-run sent without it is a second broad pass wearing a delta's name, whatever the boundary says.
@@ -85,7 +85,7 @@ Agent tool:
   description: "Fix review issues"
 ```
 
-The `WRITE TARGETS` line is Step 4's MIRROR — a review-rule entry or a tracking fix in the batch writes through it. **Do not hold the batch open for a channel that has not reported** (`references/head-discipline.md` § Batch findings) — late findings are the next batch, against the new head. After the push, record the new SHA as the candidate head and apply § Evidence is SHA-scoped to every wait still bound to the previous one.
+The `WRITE TARGETS` line is Step 4's MIRROR — a review-rule entry or a tracking fix in the batch writes through it. **Do not hold the batch open for a channel that has not reported** (`references/head-discipline.md` § Batch findings) — late findings are the next batch, against the new head. After the push, record the new SHA as the candidate head and apply `references/head-discipline.md` § Evidence is SHA-scoped to every wait still bound to the previous one.
 
 Then invoke `resolve-pr-feedback` scoped to each reviewer's source to settle its threads, passing its blocking entries annotated `already fixed in <sha>` (`references/scope-contract.md` § Resolver dispositions), and each thread whose review-rule entry this push landed annotated `review rule in <sha>`, plus `escalation: no-change (fired)` on the round that fires that escalation and `escalation: no-change (in force)` on every later round until the user decides — under either, a blocking entry goes un-annotated, unfixed, and its thread stays open (`resolve-pr-feedback` § Arguments). It settles one round and returns — never waiting, nudging or re-requesting (its § One round); the re-covers its report names are yours, in 6.3 per-reviewer step 4. Under a coordinator it never fixes or pushes itself (its Step 3); a second fix path would race this one on the same branch and buy two CI cycles for one round of feedback.
 
@@ -118,7 +118,7 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
 
 ```bash
 # Claude Code spelling: both in ONE message, both run_in_background: true.
-# On another host, same two waiters, that host's shape (§ Long waits).
+# On another host, same two waiters, that host's shape (references/host-adapters.md § Long waits).
 # Headless session: foreground, per host-adapters.md § Headless sessions.
 mkdir -p [AGENT_DIR]/team/waits && \
 bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh [PR_NUMBER] \
@@ -152,7 +152,7 @@ bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh [PR_NUMBER] \
    - **Apply 6.1's material-change test to the delta first — including its blocking-finding consequence, which fixes and pushes before any relaunch below.** Where it fires, its delta-scoped local-review re-entry runs *before* the relaunches, so a materially changed diff never reaches Copilot or CodeRabbit with no local pass behind it. Most pushes fall straight through.
    - **Relaunch the waiter of every reviewer whose evidence the delta invalidated**, and only those. Do not restart a reviewer the delta did not touch merely because `HEAD` changed. **Copilot does not re-review a push on its own** — its waiter must be relaunched, or the fix you just pushed ships unreviewed by it; CodeRabbit re-reviews by itself and its waiter is relaunched only to observe that. While a no-change escalation is in force for this PR, relaunch none of them (`references/scope-contract.md` § Convergence).
    - On the next wake, inspect only feedback added or changed since that reviewer's previously reviewed SHA, and classify and deduplicate it in the shared ledger.
-   - **Any CI wait outstanding for the prior SHA is superseded** (`references/head-discipline.md` § Evidence is SHA-scoped) — stop it and reclaim its slot for the relaunches above (§ Waiter scheduling order).
+   - **Any CI wait outstanding for the prior SHA is superseded** (`references/head-discipline.md` § Evidence is SHA-scoped) — stop it and reclaim its slot for the relaunches above (`references/head-discipline.md` § Waiter scheduling order).
 5. Stop when the channel has **converged** per `references/scope-contract.md` § Convergence — no blocking finding left unresolved, ledger-wide — confirmed by one latest-delta pass, and every required reviewer thread is settled.
 
 Never let a reviewer's findings reach an implementer before you have classified them.

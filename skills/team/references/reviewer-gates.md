@@ -10,7 +10,7 @@ duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a p
 
 > Implementers do not run the local reviewer (`dev` Step 4.5): their role launches no reviewer. **Not `codex review --base main`** — that CLI rejects `--base` together with a prompt, so the promptless form cannot carry the brief and reports the work the change deliberately did not do. **Nor a hand-rolled `claude -p`** — the bundled script is what makes that run read-only and MCP-free. Prefer it **converged** (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence — no blocking finding left unresolved, not zero output). **There is no local CodeRabbit pass; the `cr` CLI is not used.** Gate 2b is the PR-level CodeRabbit review, which applies only when the GitHub App is configured — its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. If CodeRabbit rate-limits, resolve findings already received, record `skipped (rate-limited)`, and continue; never wait for its cooldown.
 
-**Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so launching Copilot, CodeRabbit, and CI together consumes every slot and leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **§ Waiter scheduling order** here: reviewer waiters first, one slot kept free, the CI waiter launched last and only on a head with no unresolved blocking review finding. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (§ Reviewer availability is cached for the run).
+**Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so launching Copilot, CodeRabbit, and CI together consumes every slot and leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **`[SKILLS_DIR]/dev/references/head-discipline.md` § Waiter scheduling order** here: reviewer waiters first, one slot kept free, the CI waiter launched last and only on a head with no unresolved blocking review finding. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (`[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run).
 
 ```
 # Claude Code spelling: reviewers in one message, every one run_in_background: true.
@@ -36,7 +36,7 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 # branch on its STATUS= line, classify its findings in the ledger, then combine
 # every channel's outstanding blocking findings and review-rule entries
 # (fx-review Step 6, which `dev` 6.3 per-reviewer step 2 records) into ONE set,
-# hand that whole set to a SINGLE fix teammate, and push once (§ Batch findings)
+# hand that whole set to a SINGLE fix teammate, and push once (head-discipline.md § Batch findings)
 # — one teammate for all channels, never one per channel. You never commit: the
 # fix teammate lands the rules. Only AFTER that push do you invoke
 # `resolve-pr-feedback` for each reviewer's source, with its blocking threads
@@ -57,9 +57,9 @@ duvet= type=implication
 duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
 -->
 
-**On every wake**, record the result against the SHA it observed and apply § Evidence is SHA-scoped — including stopping any CI waiter whose SHA the head has moved past, which also returns its slot to the wave.
+**On every wake**, record the result against the SHA it observed and apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Evidence is SHA-scoped — including stopping any CI waiter whose SHA the head has moved past, which also returns its slot to the wave.
 
-**Before spawning a fix teammate**, apply § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push.
+**Before spawning a fix teammate**, apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push.
 
 **Run every waiter in the shape your host's row prescribes** (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits) and under the discipline in `[SKILLS_DIR]/dev/references/background-waits.md`.
 
