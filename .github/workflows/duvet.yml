@@ -45,3 +45,29 @@ jobs:
       # failing if annotations and .duvet/snapshot.txt disagree.
       - name: Verify requirement coverage snapshot
         run: duvet report --ci
+
+  skill-size:
+    name: SKILL.md size budget
+    # Some hosts refuse to load a skill larger than 64 KiB, and an oversized
+    # skill then silently never loads. 60,000 bytes leaves margin below that
+    # limit; detail belongs in the skill's references/ (AGENTS.md § Writing
+    # style).
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check every SKILL.md is at most 60000 bytes
+        run: |
+          limit=60000
+          status=0
+          for f in skills/*/SKILL.md; do
+            size=$(wc -c < "$f")
+            if [ "$size" -gt "$limit" ]; then
+              echo "::error file=$f::$f is $size bytes, over the $limit-byte budget"
+              status=1
+            fi
+          done
+          exit "$status"
