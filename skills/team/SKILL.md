@@ -76,7 +76,7 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
 
    The `LONG COMMANDS` line is a MIRROR of `dev`'s Implementer standard of the same rule — the teammate it most protects is the Claude Code one, which is not woken by its own background command — so change both in one commit.
 
-2. **Every PR passes `dev` Step 4.5 before it is pushed or opened.** You run the local review (`fx-review with local`, carrying the Scope Brief — Codex or Claude, whichever is the other model family from your host) over the implementer's branch and converge it — `dev`'s Local-Convergence Stopping Condition — before the Step 4.7 push. A PR with no converged local review pass behind it does not get opened, and does not get merged.
+2. **Every PR passes `dev` Step 4.5 before it is pushed or opened.** You run the local review (`fx-review with local`, carrying the Scope Brief — Codex or Claude, whichever is the other model family from your host) over the implementer's branch and converge it — `dev`'s Local-Convergence Stopping Condition (`[SKILLS_DIR]/dev/references/local-review.md`) — before the Step 4.7 push. A PR with no converged local review pass behind it does not get opened, and does not get merged.
 
 ## ⛔ Critical Architecture Rule: Coordinator Owns the SDLC
 
