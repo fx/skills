@@ -62,7 +62,7 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
    Agent tool:
      name:  "<handle>"                  # e.g. impl-0105A — REQUIRED
      model: "<large — see the size table>"
-     prompt: "<STEP 2.5.3 WORKTREE PREAMBLE, when the implementer runs concurrently>
+     prompt: "<STEP 2.5.3 WORKTREE PREAMBLE (references/worktrees.md), when the implementer runs concurrently>
 
               Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then:
 
@@ -178,10 +178,7 @@ This rule and the "do NOT pause to confirm scope" rule above are the same rule s
 
 Treat any urge to "set up the team" first as a bug in your plan. If your host has a provisioning call, you still do not need it here; if it does not, nothing is missing.
 
-**Host notes** — check these against `[SKILLS_DIR]/dev/references/host-adapters.md` for your host before assuming a failure is yours:
-
-- **Claude Code:** the team is implicit and session-scoped, forming on the first `Agent` spawn with the main session permanently the lead. `TeamCreate`/`TeamDelete` no longer exist — calling one, or waiting on it, is a bug, and `team_name` is accepted-but-ignored. Teams are gated behind `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` (in `settings.json` `env` or the environment); if teammates never appear when you spawn them, that is almost certainly unset — report it rather than retrying. Config and the shared task list live at `~/.claude/teams/session-<first 8 chars of session id>/` and `~/.claude/tasks/<same>/`, written automatically — never edit or pre-author them.
-- **Codex:** delegates form a tree rather than a flat roster, and concurrency is bounded per session — four slots *including you* on 0.145.0, so three live teammates. A spawn past the limit queues silently and looks exactly like one that hung. Three further facts decide whether a team forms at all, all detailed in the adapter file: spawn with `fork_turns: "none"` or you cannot set a teammate's tier; **`wait_agent` before your turn ends or the run terminates and takes every live teammate with it**; and delegation only happens because a skill explicitly asked for it — the session-level `<multi_agent_mode>` instruction suppresses sub-agents otherwise, which is why this skill says "spawn sub-agents" in those words and why a teammate that should fan out must be told to in its `message`.
+**Host notes** — Claude Code's team gate and Codex's slots, `fork_turns` and `wait_agent` — are in `references/host-notes.md`. Read it before your first spawn, and check it against `[SKILLS_DIR]/dev/references/host-adapters.md` for your host before assuming a failure is yours.
 
 ## STEP 2: Create and Organize Tasks
 
@@ -200,60 +197,7 @@ Use `TaskCreate` for every task identified in Step 0. Set up dependencies with `
 
 **Skip this step only if you will run implementers strictly one-at-a-time** (fully sequential, never two implementers alive at once). In that single-writer case the shared tree is safe. The moment you want parallelism, this step is required.
 
-### 2.5.1 Create one worktree per concurrent implementer
-
-Worktrees **MUST** live under the repo's own `[AGENT_DIR]/worktrees/` directory — that is Claude Code's native worktree convention and the same shape works on any host, it keeps them inside the (writable) repo, and it survives a read-only parent filesystem. **NEVER** put them in `/tmp`, `$HOME`, or a sibling path outside the repo.
-
-```bash
-cd <REPO_ROOT>
-git fetch origin --quiet
-mkdir -p [AGENT_DIR]/worktrees
-# one per implementer — name the worktree after the task/change, branch off origin/main
-git worktree add [AGENT_DIR]/worktrees/<slug> -b <branch> origin/main
-# e.g. git worktree add [AGENT_DIR]/worktrees/0004 -b refactor/0004-unified-config-service origin/main
-```
-
-**Ensure `[AGENT_DIR]/worktrees/` is ignored** before creating any (most projects already ignore their agent directory, but verify — this one may not). A nested worktree dir otherwise shows up as untracked in the main repo and can get swept into an implementer's `git add`. Use the repo-local, **untracked** `.git/info/exclude` so this scaffolding never dirties the coordinator's working tree or risks landing in a feature PR — do NOT append to the tracked `.gitignore`:
-
-```bash
-git check-ignore [AGENT_DIR]/worktrees/x >/dev/null 2>&1 || \
-  printf '\n# team scaffolding (local only)\n[AGENT_DIR]/worktrees/\n[AGENT_DIR]/team/\n' >> .git/info/exclude
-mkdir -p [AGENT_DIR]/team/waits
-```
-
-`.git/info/exclude` is never committed, so there is nothing to clean up later and `git status` stays clean.
-
-**Symlink `node_modules`** (and any other gitignored, install-only dir the toolchain needs) into each worktree so `vitest`/`biome`/`tsc` resolve — a fresh worktree has no `node_modules`:
-
-```bash
-ln -s <REPO_ROOT>/node_modules <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>/node_modules
-```
-
-### 2.5.2 Smoke-test isolation BEFORE spawning real implementers
-
-Spawn ONE cheap probe teammate (size **small** — see the size table in STEP 3) pinned to a worktree. Have it write a marker file in the worktree and confirm (a) the marker is **absent** in the main repo, (b) `pwd`/branch/toplevel are the worktree's, then clean up. Only proceed once it reports isolation OK. This catches a broken setup before any real code is written. (If the probe lands in the main repo, the workaround failed — stop and re-check paths.)
-
-A confirmed gotcha: **the teammate's shell cwd RESETS to the main repo root after EVERY bash command** ("Shell cwd was reset to …"). That is exactly why the preamble below forces an absolute `cd` on every command — relative paths silently resolve against the MAIN repo, not the worktree. The host behaviour itself is the `shell` skill's § Host notes.
-
-### 2.5.3 Pin each implementer to its worktree (prompt preamble)
-
-Every implementer/verify/fix teammate that must operate in a worktree **MUST** have its spawn `prompt` START with this preamble (substitute the absolute path):
-
-```
-CRITICAL — WORKTREE ISOLATION. Your working directory is <ABS_WORKTREE_PATH>.
-The shell cwd resets to the main repo after every command, so:
-- Prefix EVERY bash command with `cd <ABS_WORKTREE_PATH> && `.
-- Use ABSOLUTE paths (under <ABS_WORKTREE_PATH>/) for ALL file reads, writes, and edits.
-- Pass `path: <ABS_WORKTREE_PATH>` to EVERY Glob and Grep call.
-- Relative paths resolve to the MAIN repo, NOT your worktree — never rely on them.
-Your branch <branch> is already created and checked out in this worktree; do NOT
-create a new branch or run `git checkout`. Commit from inside the worktree, and push
-from it only when your prompt says to.
-```
-
-### 2.5.4 Track the worktrees for cleanup
-
-Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's, which it leaves in place.
+**Read `references/worktrees.md` before creating any worktree or spawning a concurrent implementer.** It holds 2.5.1–2.5.4: creating the worktrees under `[AGENT_DIR]/worktrees/`, the isolation probe, the mandatory worktree preamble every concurrent implementer, verify and fix prompt starts with (2.5.3), and tracking them for STEP 4.
 
 ## STEP 3: Execute Tasks (Coordinator-Driven SDLC)
 
@@ -281,18 +225,7 @@ Agent tool:
 
 It carries no `mode` and no `isolation`: a teammate inherits the lead's permission mode (`mode` is deprecated and ignored), and `isolation` on the call would launch a plain subagent instead of a teammate (STEP 2.5).
 
-That block is Claude Code syntax, shown as an example of the delegate operation (host-adapters.md, op 1). The same spawn on Codex:
-
-```
-spawn_agent:
-  task_name:        "<short-descriptive-handle>"   # ← the handle; becomes /root/<task_name>
-  fork_turns:       "none"                         # ← REQUIRED to set model/effort at all — see below
-  model:            "<per the size table below>"
-  reasoning_effort: "<raise it for judgment-heavy roles>"
-  message:          "..."                          # the ONLY context the child gets under "none"
-```
-
-**On Codex, `fork_turns` is not optional bookkeeping.** Omitting it (or passing `"all"`) makes the child a full-history fork that inherits the coordinator's entire context *and* its model and effort, and the host then **rejects** a `model`/`reasoning_effort` override outright — so the size table below becomes unreachable and every teammate silently runs at the coordinator's tier. Pass `"none"` and put the whole job, including the Scope Brief verbatim, in `message`.
+That block is Claude Code syntax, shown as an example of the delegate operation (host-adapters.md, op 1). The same spawn on Codex, and why it MUST pass `fork_turns: "none"`, is in `references/host-notes.md` § The spawn on Codex.
 
 The handle should be specific and human-readable so it's useful in logs and when messaging a teammate (e.g., `impl-0105A`, `verify-pr-371`, `fix-0106-types`). One-shot generic names like `agent1` are bad. **Codex accepts only lowercase letters, digits, and underscores in `task_name`** and rejects the spawn outright otherwise, so spell those handles `impl_0105a`, `verify_pr_371`, `fix_0106_types` there.
 
@@ -383,53 +316,9 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 A coordinator that reads the Claude Code line on Codex spawns one teammate, declines to "block", ends its turn, and takes the teammate down with it — which looks exactly like a team that never formed. A headless coordinator that reads it anywhere does the same.
 
-#### ⛔ `idle` is not `completed` — silence is never progress
-
-**A teammate whose status reads `idle` has STOPPED, and it will not resume on its own.** It has ended its turn — parked awaiting input, or reporting progress mid-task — and it sits there indefinitely until a message nudges it (op 4). A *completed* teammate is a different state, and only that one settles the wait you are holding.
-
-Reading an idle teammate as "still working, it will tell me when it lands" produces a **mutual stall**: you go quiet waiting for a completion that will never fire, while the teammate waits for a message you will never send. Neither side is blocked, nothing errors, nothing is logged, and the run simply stops. Observed: a 49-minute stall in which the delegated work had finished within the first minute.
-
-- **Suspect a stall whenever a teammate reports progress rather than a result** — check the artifact it says it is waiting on (log mtime, process, PR) yourself. This holds on every host, because it relies on nothing the host does for you. An idle notice saying it is waiting on its own background task or a completion notification is the commonest case — on Claude Code a teammate's own background command does not wake it (`[SKILLS_DIR]/dev/references/host-adapters.md` § A delegate's own long commands): if the process has exited and its log is complete, message it to read the log and finish (commit, report); if it is still running, message it to stop that command through the host and rerun it in the foreground, split under the cap, or to report it to you if it cannot be split.
-- **On unexplained silence, call your host's agent-status listing before waiting any longer** — `TaskList` on Claude Code, `list_agents` on Codex (`[SKILLS_DIR]/dev/references/host-adapters.md` op 3). A teammate showing `idle` that you believe is still working needs a message, not more patience.
-- **On Claude Code specifically, never file an `idle_notification` and go idle yourself.** That host notifies you for both idle and completion and the two read alike at a glance, but only completion ends your wait — so read it, then nudge or accept completion. On Codex nothing notifies you at all (see the Codex line above), so the same stall arrives as pure silence, which is why the check above is a standing habit rather than a reaction to a notification.
+**Read `references/waiting.md` before your first wait.** It holds § `idle` is not `completed` (a teammate reading `idle` has stopped and needs a message), the ledger, reconcile on wake, the silence backstop, and re-launching a `PENDING` waiter.
 
 **The no-polling rule binds every teammate you spawn, not just you** (`[SKILLS_DIR]/dev/references/background-waits.md` § The rule binds delegates too). Carry it into every implementer prompt that could wait on a long-running tool.
-
-#### The ledger
-
-Keep `[AGENT_DIR]/team/waits/ledger.json` — one row per tracked teammate and per tracked PR, recording its last known state and what you are waiting on for it. It exists so a wake is a cheap diff instead of a re-derivation of the whole run.
-
-Each PR row also carries **the candidate head SHA** and, per channel, **the SHA that channel's last result observed** — the pair § Evidence is SHA-scoped is applied against. Keep one run-level row too, recording each reviewer's availability for § Reviewer availability is cached for the run.
-
-#### Reconcile on wake, never on a timer
-
-When **any** wake arrives — a notification where the host sends one, or a `wait_agent` returning where it does not — do **one batched pass**:
-
-1. Read the ledger.
-2. Read every log whose waiter has completed since the last pass.
-3. Update every row that changed, in one go.
-4. Dispatch whatever is now unblocked.
-5. Go idle again — or, in a headless session, block on the next outstanding wait.
-
-**Batch the inspection.** One pass over all open PRs, not one `gh` call per PR per wake. While anything is in flight you get free wakes, so stall detection costs you no dedicated turns at all.
-
-#### The silence backstop
-
-The only case reconcile-on-wake misses is *everything* going quiet at once. Guard it with a single long-interval `ScheduleWakeup` (~30 minutes) — **not** a `sleep`, which holds a turn open. This applies only where the host both schedules wakeups and keeps teammates alive across an idle coordinator; on a host where ending the turn ends the run (Codex), there is no idle to guard — the `wait_agent` you are already inside *is* the backstop, so give it a generous `timeout_ms` instead. Nor does it apply in a headless session on any host: nothing outlives your turn to be woken, so you are always blocked on some wait instead.
-
-Every waiter has its own 900 s budget and always exits, so its wake — a notification, or the `wait_agent` on its waiter child — arrives well inside that window. The backstop should essentially never fire. **Do not shorten it**: a short interval is polling at full coordinator context wearing a different hat.
-
-#### Re-launching a `PENDING` waiter
-
-<!--
-duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
-duvet= type=implication
-duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
--->
-
-`STATUS=PENDING` means the reviewer or check is still running — not a verdict, not a failure. Relaunch it if you still need that gate — never on a PR under a no-change escalation (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence) — in the same shape as the first launch (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): backgrounded on Claude Code, a fresh waiter child on Codex, in the foreground in a headless session (§ Headless sessions).
-
-**Prefer to have other work in flight while it runs.** If you have other PRs to advance, do that and pick the relaunched waiter up on its wake; that is strictly cheapest. Only when you have nothing else to do is it worth relaunching immediately and waiting on it alone. On a host where waiter children occupy concurrency slots, count the relaunch against the limit below before starting it.
 
 ---
 
@@ -469,68 +358,9 @@ duvet# A timeout, a pending result, a failed or partial read, or the absence of 
 
 > **The local reviewer runs first — and it is the ONLY local reviewer.** You run it as `dev` Step 4.5, via `fx-review with local` over the implementer's branch (`codex` when you run on Claude Code or another non-Codex host, `claude` when you run on Codex — `fx-review` § Picking the local reviewer), passing the Scope Brief, and converge it before the Step 4.7 push (gate 7).
 
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
-duvet= type=implication
-duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a pull request, or launch or wait on reviewers or CI.
--->
-
-> Implementers do not run it: their role launches no reviewer. **Not `codex review --base main`** — that CLI rejects `--base` together with a prompt, so the promptless form cannot carry the brief and reports the work the change deliberately did not do. **Nor a hand-rolled `claude -p`** — the bundled script is what makes that run read-only and MCP-free. Prefer it **converged** (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence — no blocking finding left unresolved, not zero output). **There is no local CodeRabbit pass; the `cr` CLI is not used.** Gate 2b is the PR-level CodeRabbit review, which applies only when the GitHub App is configured — its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. If CodeRabbit rate-limits, resolve findings already received, record `skipped (rate-limited)`, and continue; never wait for its cooldown.
-
 **As coordinator, YOU own reviewer waits, and you never spend turns polling them.** Launch the Copilot and CodeRabbit waiters — the only two that exist — concurrently, in the shape your host's row prescribes (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): on Claude Code, one message with every call backgrounded to its own log, woken by a completion notification per reviewer, and no sub-agent involved; on Codex, one small-tier waiter child per reviewer that you `wait_agent` on; in a headless session, in the foreground per § Headless sessions. There is no execution mode to pick — read your host's row and follow it.
 
-**Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so launching Copilot, CodeRabbit, and CI together consumes every slot and leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **§ Waiter scheduling order** here: reviewer waiters first, one slot kept free, the CI waiter launched last and only on a head with no unresolved blocking review finding. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (§ Reviewer availability is cached for the run).
-
-```
-# Claude Code spelling: reviewers in one message, every one run_in_background: true.
-# On another host, same waiters, that host's shape (host-adapters.md § Long waits) —
-# on Codex, one small-tier waiter child per script that you wait_agent on.
-# Each command creates the log dir itself: if it does not exist the REDIRECT fails
-# before the waiter ever starts, so you get no STATUS line at all — the one failure
-# the whole protocol exists to prevent. `mkdir -p` is idempotent; never rely on an
-# earlier step having created it.
-Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh <PR_NUMBER> \
-        > [AGENT_DIR]/team/waits/copilot-<PR_NUMBER>.log 2>&1
-Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh <PR_NUMBER> \
-        > [AGENT_DIR]/team/waits/rabbit-<PR_NUMBER>.log 2>&1
-
-# LATER — once the reviewers above have converged on this head:
-Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-ci-checks.sh <PR_NUMBER> \
-        > [AGENT_DIR]/team/waits/ci-<PR_NUMBER>.log 2>&1
-# On its terminal verdict — TERMINAL_PASS and NOT_CONFIGURED too; PENDING twice and
-# ERROR are hand-backs to the user — `dev` Step 7.2: `resolve-pr-feedback`
-# with `sources: ci,codecov`. It is the only Codecov pass in the lifecycle.
-
-# On each wake — a notification, or the wait_agent that returns: read the log,
-# branch on its STATUS= line, classify its findings in the ledger, then combine
-# every channel's outstanding blocking findings and review-rule entries
-# (fx-review Step 6, which `dev` 6.3 per-reviewer step 2 records) into ONE set,
-# hand that whole set to a SINGLE fix teammate, and push once (§ Batch findings)
-# — one teammate for all channels, never one per channel. You never commit: the
-# fix teammate lands the rules. Only AFTER that push do you invoke
-# `resolve-pr-feedback` for each reviewer's source, with its blocking threads
-# annotated `already fixed in <sha>` (scope-contract.md § Resolver dispositions)
-# and threads whose rule that push landed annotated `review rule in <sha>`,
-# plus `escalation: no-change (fired)` on the round where scope-contract.md
-# § Convergence's no-change signal fires and `escalation: no-change (in force)`
-# on every later round until the user decides — handed an UN-fixed blocking
-# disposition, it returns it to you unfixed and leaves its thread open. Under
-# either value the ONE set holds no blocking finding: (fired) pushes only that
-# round's rules, and nothing when it has none; (in force) spawns no fix teammate, pushes nothing, and holds
-# them for the report.
-```
-
-<!--
-duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
-duvet= type=implication
-duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
--->
-
-**On every wake**, record the result against the SHA it observed and apply § Evidence is SHA-scoped — including stopping any CI waiter whose SHA the head has moved past, which also returns its slot to the wave.
-
-**Before spawning a fix teammate**, apply § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push.
-
-**Run every waiter in the shape your host's row prescribes** (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits) and under the discipline in `[SKILLS_DIR]/dev/references/background-waits.md`.
+**Read `references/reviewer-gates.md` before launching any reviewer waiter.** It holds the waiter commands, the per-wake batching into one fix teammate and one push, the slot arithmetic, and the CodeRabbit rate-limit and `NOT_CONFIGURED` handling.
 
 Waiters exist for Copilot and CodeRabbit only, and those are the only two this workflow requests. Should an automated reviewer outside `resolve-pr-feedback`'s § Supported Reviewers table post threads anyway, they still gate the merge and you settle them by hand (`[SKILLS_DIR]/dev/references/scope-contract.md` § Injecting the brief into reviews) — a clean `resolve-pr-feedback` report does not cover them.
 
@@ -547,43 +377,12 @@ duvet# A blocking review finding MUST be discharged by a change to the reviewed 
 -->
 
 Apply `dev` Steps 2.5 and 6.3 as the canonical reviewer policy: maintain the coordinator-owned finding ledger, fix every **blocking** finding and only those (`[SKILLS_DIR]/dev/references/scope-contract.md` § Blocking — the class name does not decide it; a reviewer-originated Material or Substantive entry blocks whatever its class), and rerun only reviewer state invalidated by the latest delta. Do not restart every reviewer after each push or seek zero suggestions. Settle all required threads within the bounded remediation rounds.
-<!--
-duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
-duvet= type=implication
-duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
--->
-**If CodeRabbit reports a rate/quota limit or cooldown at any point, stop its loop immediately, report once, record `skipped (rate-limited)`, and continue without waiting or escalating — after fixing the blocking findings it already delivered and settling every thread it already posted.** The degradation waives only the passes that never ran (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited), never work already on the PR. Copilot must still satisfy its mandatory review gate.
-
-<!--
-duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
-duvet= type=implication
-duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
--->
-
-If CodeRabbit is not configured (its waiter reports `STATUS=NOT_CONFIGURED`, exit 3), report once and proceed — that status is terminal, so never retry or wait it out — after settling any CodeRabbit thread already on the PR (`fx-review` → `references/coderabbit.md`'s `NOT_CONFIGURED` row). Do not silently skip ordinary failures; the optional exception is specifically for CodeRabbit throttling.
 
 ### Browser Verification Gate (Gate 6)
 
 **Run it before the candidate head is pushed, not at the gate** — step 4 of § The candidate head. `verify-web-change` works from the branch diff against `main`, so it never needed a PR. At merge time this gate then checks a recorded result rather than starting the work.
 
-For tasks with UI changes, spawn a dedicated verify agent as soon as the implementer reports implementation complete:
-
-```
-Agent tool:
-  name: "verify-<slug>"                 # REQUIRED — addressable handle
-  model:     "<medium — see the size table>"  # verification is mechanical
-  prompt: "Load the verify-web-change skill (Skill tool: skill='verify-web-change').
-
-           <STEP 0 SCOPE BRIEF, VERBATIM — mandatory for verify prompts too, per
-            'Build the Scope Brief' above; without it the verifier reports
-            deliberately-deferred behaviour as a failure>
-
-           Verify branch <branch-name> in <ABS_WORKTREE_PATH> (no PR exists yet —
-           work from the branch diff against main).
-           Start the dev server and confirm the app loads without errors.
-           Report back whether verification passed or failed, with details of any errors."
-  description: "Verify <branch-name> in browser"
-```
+For tasks with UI changes, spawn a dedicated verify agent as soon as the implementer reports implementation complete, with the spawn template in `references/browser-verification.md`.
 
 Fold any failure into the same batch as the local review findings, fix once, then push. If a UI change lands after the PR is open, re-verify only the delta and let that result ride with the next batched push.
 
@@ -608,35 +407,7 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 1. **Change doc body** — `docs/changes/<NNNN>-<slug>.md` — flip the front-matter line `**Status:** draft` → `**Status:** complete`.
 2. **Index** — `docs/index.yml` — flip `status: draft` → `status: complete` on that change's entry. Sync `docs/index.md` if the project keeps both.
 
-### Whose job is it?
-
-**The implementer is responsible for the flip** when they are shipping the final piece of a change: they MUST include the Status flip in the same commit series as the code. The PR body — which you write — notes "this completes 0094".
-
-**Verify the flip is in the PR's diff as early as you can** — at PR inspection, not at the merge gate. A flip added after the gates have run is a new head, and it invalidates the CI and review evidence those gates just collected (`[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head). Fold it into the same batch as the reviewer findings if any are still open.
-
-If the flip is missing when you reach the gates anyway:
-
-1. **Do NOT merge.**
-2. **Spawn a focused fix agent** to flip both files, its prompt carrying the `WRITE TARGETS` line verbatim. Never commit it yourself — Coordinator Rules below: the coordinator writes no code and creates no commits. Commit message: `docs(changes): mark <NNNN> complete`.
-3. Record the resulting SHA as the new candidate head and **re-enter at step 7 of `[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head**, exactly as any other post-candidate push does: re-cover the delta with the hosted reviewers first — Copilot does not re-review a push on its own — then the CI wait, then the gates. Going straight to CI merges a commit no required reviewer has read. While a no-change escalation is in force for the PR (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence), do neither step 2 nor this one: the PR is blocked on that escalation until the user decides.
-   <!--
-   duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
-   duvet= type=implication
-   duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
-   -->
-4. Then merge.
-
-This MUST NOT become a follow-up PR. Doing it post-merge means main spent some window in a wrong state, and the user sees a stale `draft` for every change you ship.
-
-### Multi-PR changes
-
-When a change decomposes into multiple PRs (e.g., 0090 split into 0090A and 0090B): only the LAST implementing PR flips Status. Earlier sub-PRs MUST leave Status as `draft`. The coordinator decides which PR is "last" — typically the final task in the change doc's task list. Tell THAT implementer explicitly in their spawn prompt to include the Status flip; tell every other implementer to leave Status alone (multi-PR rebases against a flipped Status field create spurious conflicts).
-
-If you mis-identified which PR was last and you've already merged a sub-PR with `Status: complete` flipped early, the doc is wrong on main until the remaining PRs land — open a tiny corrective PR flipping it back to `draft` until the real final PR lands.
-
-### Partial implementations
-
-If a single PR is only a partial implementation of its change doc (more PRs to come), the PR MUST leave Status as `draft`. The Status flip rides only with the final piece.
+**Read `references/status-flip.md` before spawning a change's final implementer, and whenever the flip is missing at the gates** — whose job it is, the missing-flip recovery (do not merge; a fix agent flips it; re-enter hosted review and CI), multi-PR and partial changes.
 
 ## STEP 4: Shutdown
 
@@ -677,7 +448,7 @@ When all tasks are complete and every PR is merged — or blocked and reported u
   -->
 - **NEVER delegate the full SDLC to a single agent** (`dev`'s Lifecycle role) — it inlines everything and skips the later steps. True on every host: the failure is prompt scope, not whether delegates can nest
 - **NEVER delegate PR creation or a PR metadata edit** — load `github` and run `gh pr create` / `gh pr edit` yourself (`dev` Step 5). A spawned agent inherits your prompt, not your skills, so the PR conventions would not reach it.
-- **NEVER read a teammate idling "waiting on a background task" as progress** — on Claude Code its own completion never wakes it; check the process and log, then recover it as § `idle` is not `completed` says.
+- **NEVER read a teammate idling "waiting on a background task" as progress** — on Claude Code its own completion never wakes it; check the process and log, then recover it as `references/waiting.md` § `idle` is not `completed` says.
 - **NEVER skip PR inspection** — read every teammate's branch diff against its task before you open its PR (PRs open ready for review, `dev` Step 5, so there is no later "mark ready" step to inspect at)
 - **NEVER merge without completing the MERGE GATE CHECKLIST** — every gate must pass, every time, for every PR
 - **NEVER merge without Copilot review** — always invoke `fx-review with copilot` yourself. No exceptions.
