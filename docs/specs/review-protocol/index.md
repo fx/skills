@@ -97,7 +97,7 @@ A blocking review finding MUST be discharged by a change to the reviewed artifac
 
 ### Where the Rules Live
 
-`skills/dev/references/scope-contract.md` holds the definitions — the Scope Brief, the materiality bar, the three filters, what blocking means — and `fx-review` holds the procedure every reviewer follows. duvet traces only the `SKILL.md` files, so each requirement above is cited where a skill's `SKILL.md` states it: `fx-review` for all four, `dev` and `team` where they restate the rule for their finding ledger, and `resolve-pr-feedback` where it settles a blocking thread.
+`skills/dev/references/scope-contract.md` holds the definitions — the Scope Brief, the materiality bar, the three filters, what blocking means — and `fx-review` holds the procedure every reviewer follows. duvet traces each skill's `SKILL.md` plus the `references/` files of `dev` and `team`, so each requirement above is cited where one of those files states it: `fx-review` for all four, `dev` (in `references/local-review.md` and `references/review-loop.md`) and `team` where they restate the rule for their finding ledger, and `resolve-pr-feedback` where it settles a blocking thread.
 
 ### Reviewers That Cannot Receive the Brief
 
