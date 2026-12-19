@@ -184,7 +184,7 @@ Treat any urge to "set up the team" first as a bug in your plan. If your host ha
 
 Use `TaskCreate` for every task identified in Step 0. Set up dependencies with `TaskUpdate` (`addBlockedBy`/`addBlocks`) so work proceeds in the correct order.
 
-**Where the host has no shared task list** (Codex has none), keep the same information in the ledger under `[AGENT_DIR]/team/` (`references/waiting.md` § The ledger) — one row per task, with its dependencies and state. Do not skip the step and do not invent a tool: the dependency order is what decides which teammates may run in the same wave.
+**Where the host has no shared task list** (Codex has none), read `references/waiting.md` § The ledger first, then keep the same information in that ledger under `[AGENT_DIR]/team/` — one row per task, with its dependencies and state. Do not skip the step and do not invent a tool: the dependency order is what decides which teammates may run in the same wave.
 
 **Task descriptions MUST include:**
 - Exactly what to implement (files, components, endpoints)
