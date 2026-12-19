@@ -759,10 +759,10 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 
 ## Sub-Agent Quick Reference
 
-The step-by-step table of sub-agents and the skill each loads: `references/quick-reference.md` § Sub-Agent Quick Reference.
+Read `references/quick-reference.md` § Sub-Agent Quick Reference when choosing which skill a sub-agent loads: the step-by-step table of sub-agents and the skill each loads.
 
 ---
 
 ## Success Criteria
 
-The checklist of when this lifecycle is complete: `references/quick-reference.md` § Success Criteria.
+Read `references/quick-reference.md` § Success Criteria before declaring the lifecycle complete: the checklist of when it is complete.

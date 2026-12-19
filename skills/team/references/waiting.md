@@ -1,6 +1,6 @@
 # Waiting and reconciliation: stalls, the ledger and wakes
 
-Part of `team`: the detail of STEP 3 § Waiting and reconciliation. Read it before your first wait.
+Part of `team`: the detail of STEP 3 § Waiting and reconciliation. Read it before STEP 2's first ledger row or your first wait, whichever comes first.
 
 ## ⛔ `idle` is not `completed` — silence is never progress
 
@@ -16,7 +16,7 @@ Reading an idle teammate as "still working, it will tell me when it lands" produ
 
 Keep `[AGENT_DIR]/team/waits/ledger.json` — one row per tracked teammate and per tracked PR, recording its last known state and what you are waiting on for it. It exists so a wake is a cheap diff instead of a re-derivation of the whole run.
 
-Each PR row also carries **the candidate head SHA** and, per channel, **the SHA that channel's last result observed** — the pair § Evidence is SHA-scoped is applied against. Keep one run-level row too, recording each reviewer's availability for § Reviewer availability is cached for the run.
+Each PR row also carries **the candidate head SHA** and, per channel, **the SHA that channel's last result observed** — the pair `[SKILLS_DIR]/dev/references/head-discipline.md` § Evidence is SHA-scoped is applied against. Keep one run-level row too, recording each reviewer's availability for `[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run.
 
 ## Reconcile on wake, never on a timer
 
@@ -44,6 +44,6 @@ duvet= type=implication
 duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
 -->
 
-`STATUS=PENDING` means the reviewer or check is still running — not a verdict, not a failure. Relaunch it if you still need that gate — never on a PR under a no-change escalation (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence) — in the same shape as the first launch (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): backgrounded on Claude Code, a fresh waiter child on Codex, in the foreground in a headless session (§ Headless sessions).
+`STATUS=PENDING` means the reviewer or check is still running — not a verdict, not a failure. Relaunch it if you still need that gate — never on a PR under a no-change escalation (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence) — in the same shape as the first launch (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits): backgrounded on Claude Code, a fresh waiter child on Codex, in the foreground in a headless session (`[SKILLS_DIR]/dev/references/host-adapters.md` § Headless sessions).
 
 **Prefer to have other work in flight while it runs.** If you have other PRs to advance, do that and pick the relaunched waiter up on its wake; that is strictly cheapest. Only when you have nothing else to do is it worth relaunching immediately and waiting on it alone. On a host where waiter children occupy concurrency slots, count the relaunch against the slot limit in `references/reviewer-gates.md` before starting it.

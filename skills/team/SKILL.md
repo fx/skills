@@ -184,7 +184,7 @@ Treat any urge to "set up the team" first as a bug in your plan. If your host ha
 
 Use `TaskCreate` for every task identified in Step 0. Set up dependencies with `TaskUpdate` (`addBlockedBy`/`addBlocks`) so work proceeds in the correct order.
 
-**Where the host has no shared task list** (Codex has none), keep the same information in the ledger under `[AGENT_DIR]/team/` — one row per task, with its dependencies and state. Do not skip the step and do not invent a tool: the dependency order is what decides which teammates may run in the same wave.
+**Where the host has no shared task list** (Codex has none), keep the same information in the ledger under `[AGENT_DIR]/team/` (`references/waiting.md` § The ledger) — one row per task, with its dependencies and state. Do not skip the step and do not invent a tool: the dependency order is what decides which teammates may run in the same wave.
 
 **Task descriptions MUST include:**
 - Exactly what to implement (files, components, endpoints)
@@ -271,7 +271,7 @@ duvet# An agent MUST NOT report a docs, tracking, instruction, or review-rules w
 
 **A tracking-only commit later in the lifecycle is a defect, not an alternative.** It is not impossible — the recovery path below exists for exactly that — but it costs what this ordering was written to avoid: the push moves the head, so it re-enters at step 7 of § The candidate head and re-spends the hosted-review and CI cycles it invalidated. Treat one as an implementer prompt that was missing this instruction, and fix the prompt for the next PR.
 
-**In an fx-adopted repo** (`dev` Step 2.5 recorded `FX_DOCS=adopted`), when you spawn the implementer for the FINAL piece of a change, your prompt MUST include: "This is the final implementing PR for <change>. In the same commit, flip `**Status:** draft` → `**Status:** complete` in `docs/changes/<NNNN>-*.md` AND flip `status: draft` → `status: complete` for that change's entry in `docs/index.yml`. Sync `docs/index.md` if present." For every NON-final implementer on the same change, your prompt MUST include: "Leave the change-doc `**Status:**` field and `docs/index.yml` entry untouched — the final PR flips them." This split prevents rebase-conflict storms across multi-PR changes and ensures the final PR carries the Status flip atomically. For a native contract document, flip its own status field only if it has one and its convention sets it on implementation, under the same final-PR-only rule; otherwise there is nothing to flip.
+**In an fx-adopted repo** (`dev` Step 2.5 recorded `FX_DOCS=adopted`), when you spawn the implementer for the FINAL piece of a change, your prompt MUST include: "This is the final implementing PR for <change>. In the same commit, flip `**Status:** draft` → `**Status:** complete` in `docs/changes/<NNNN>-*.md` AND flip `status: draft` → `status: complete` for that change's entry in `docs/index.yml`. Sync `docs/index.md` if present." For every NON-final implementer on the same change, your prompt MUST include: "Leave the change-doc `**Status:**` field and `docs/index.yml` entry untouched — the final PR flips them." This split prevents rebase-conflict storms across multi-PR changes and ensures the final PR carries the Status flip atomically. Read `references/status-flip.md` before the first such spawn. For a native contract document, flip its own status field only if it has one and its convention sets it on implementation, under the same final-PR-only rule; otherwise there is nothing to flip.
 
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#req-004-implementer-delegates-do-not-drive-the-pull-request
@@ -316,7 +316,7 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 A coordinator that reads the Claude Code line on Codex spawns one teammate, declines to "block", ends its turn, and takes the teammate down with it — which looks exactly like a team that never formed. A headless coordinator that reads it anywhere does the same.
 
-**Read `references/waiting.md` before your first wait.** It holds § `idle` is not `completed` (a teammate reading `idle` has stopped and needs a message), the ledger, reconcile on wake, the silence backstop, and re-launching a `PENDING` waiter.
+**Read `references/waiting.md` before STEP 2's first ledger row or your first wait, whichever comes first.** It holds § `idle` is not `completed` (a teammate reading `idle` has stopped and needs a message), the ledger, reconcile on wake, the silence backstop, and re-launching a `PENDING` waiter.
 
 **The no-polling rule binds every teammate you spawn, not just you** (`[SKILLS_DIR]/dev/references/background-waits.md` § The rule binds delegates too). Carry it into every implementer prompt that could wait on a long-running tool.
 
@@ -407,7 +407,7 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 1. **Change doc body** — `docs/changes/<NNNN>-<slug>.md` — flip the front-matter line `**Status:** draft` → `**Status:** complete`.
 2. **Index** — `docs/index.yml` — flip `status: draft` → `status: complete` on that change's entry. Sync `docs/index.md` if the project keeps both.
 
-**Read `references/status-flip.md` before spawning a change's final implementer, and whenever the flip is missing at the gates** — whose job it is, the missing-flip recovery (do not merge; a fix agent flips it; re-enter hosted review and CI), multi-PR and partial changes.
+**Read `references/status-flip.md` before spawning any implementer for a change in an fx-adopted repo (final or not), at PR inspection, and whenever the flip is missing or was made early at the gates** — whose job it is, the missing-flip recovery (do not merge; a fix agent flips it; re-enter hosted review and CI), multi-PR and partial changes.
 
 ## STEP 4: Shutdown
 

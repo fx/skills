@@ -1,6 +1,6 @@
 # Change-doc Status flip: who flips it, and when
 
-Part of `team`: the detail of § PRE-MERGE: Change-Doc Status Flip. Read it before spawning the final implementer of a change, and whenever the flip is missing at the gates.
+Part of `team`: the detail of § PRE-MERGE: Change-Doc Status Flip. Read it before spawning any implementer for a change in an fx-adopted repo (final or not), at PR inspection, and whenever the flip is missing or was made early at the gates.
 
 ## Whose job is it?
 
