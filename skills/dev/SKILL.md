@@ -322,13 +322,7 @@ duvet# Implementation MUST NOT begin against a contract document whose approval 
 -->
 Confirm implementation approval from the conversation or the change's recorded workflow state; if approval is unclear, STOP and ask the user. Record the contract path and approval evidence in the working brief. The change document, its linked specs, and all mandatory project rules form the implementation contract: the implementation outline and implementer prompt MUST map work to that contract and MUST NOT infer adjacent product or architecture work. **Run the docs-layout check once, here** — `bash [SKILLS_DIR]/fx-setup/scripts/check-docs-layout.sh` — and record its output in the working brief with the contract path; Steps 4, 5, 8.2 and 8.4 read it from there (`fx-setup` → `references/adoption.md` § Running the check). Where it reports `FX_DOCS=not-adopted`, the contract document is the native design or decision document the request or issue names, and its approval evidence is that convention's own signal (an ADR marked `Accepted`, an RFC merged or labelled approved) or the user's word. No document named: the Scope Brief alone is the contract.
 
-The coordinator owns one in-memory finding ledger for the run; reviewer sub-agents return findings to the coordinator and MUST NOT mutate the ledger concurrently. Give every finding a stable fingerprint (`category + file + line/range + normalized claim`) and record its source, first-seen revision, classification, materiality tier, disposition, and verification evidence. Classification and materiality are independent fields — see Step 4.5 for how the tier is assigned. The tier is `n/a` for a contract blocker: filter 2 stops before the bar, so a rule violation is never ranked, and inventing a tier for one is the mistake that lets it be argued down. Classify each finding exactly once as:
-
-- **required-by-contract** — Necessary to satisfy the change document, its linked specs, or any mandatory project, security, privacy, test, or merge rule.
-- **regression-caused-by-change** — A demonstrable correctness, security, privacy, or data-loss regression caused by this branch anywhere within its behavioral impact, including downstream consumers or integrations.
-- **follow-up/out-of-scope** — A pre-existing issue, hardening, cleanup, product addition, architecture expansion, or improvement not required by either category above.
-
-Fix the first two classes, and any entry that is blocking by tier — a reviewer-originated Material or Substantive finding blocks even where no written rule names it (`references/scope-contract.md` § Blocking). Deduplicate repeated or reworded findings by fingerprint and update the existing ledger entry. Record every **non-blocking** entry for the PR or later tracking without implementing it — `follow-up/out-of-scope` at tier `n/a` or `immaterial`. An entry of that class that blocks by tier is fixed like any other blocker; the class name never decides remediation. When reviewer resolvers are invoked by `/dev`, their deferred-feedback paths MUST return follow-ups to the coordinator instead of modifying task trackers in the implementation PR. To implement out-of-scope product or architecture work, first amend the change document and obtain user approval.
+**The coordinator owns one in-memory finding ledger for the run.** Read `references/finding-ledger.md` before recording, classifying or fixing any finding: it defines each entry's fingerprint and fields, the three classifications (`required-by-contract`, `regression-caused-by-change`, `follow-up/out-of-scope`), and which entries are fixed and which are only recorded.
 
 ---
 
@@ -396,7 +390,7 @@ Agent tool:
   description: "Implement changes"
 ```
 
-> **The `WRITE TARGETS` line is a MIRROR** of `fx-setup` → `references/adoption.md` § Who gates on what's write rule — it crosses into a spawned agent, which cannot follow the link. Keep it a faithful restatement, and update it here, in Step 6.2's prompt and in `team`'s copy in the same commit that changes the canonical rule.
+> **The `WRITE TARGETS` line is a MIRROR** of `fx-setup` → `references/adoption.md` § Who gates on what's write rule — it crosses into a spawned agent, which cannot follow the link. Keep it a faithful restatement, and update it here, in Step 6.2's prompt (`references/review-loop.md` § 6.2) and in `team`'s copy in the same commit that changes the canonical rule.
 
 Identify `[DOC_PATH]` before spawning: the change document or task list the request names, or — **only when Step 2.5 recorded `FX_DOCS=adopted`** — the result of:
 
@@ -448,61 +442,9 @@ duvet# While running the `dev` lifecycle or an `fx-review` review, an agent MUST
 -->
 NEVER run `codex login` or `claude login`.
 
-#### Remediation and Delta Verification
+**Read `references/local-review.md` before classifying or fixing any Step 4.5 finding, and before deciding Step 4.5 has converged.** Its § Remediation and Delta Verification covers fixing blocking entries, delta reruns, the materiality bar and rule violations; its § Local-Convergence Stopping Condition is the gate to Step 4.6, and reaching the iteration bound there is a STOP for the user, never a way on to Step 5.
 
-**Record each finding's class, not just its location** (`references/scope-contract.md` § Fix the class, not the instance). A reviewer reports the instance it read; the ledger entry names the defect pattern and every site in the change's surface that exhibits it, so a fix closes the class rather than buying the next cycle its input. A ledger entry is not resolved while a sibling of its class is open, and a reviewer MUST NOT be re-run with a class half-closed.
-
-Fix every **blocking** ledger entry (`references/scope-contract.md` § Blocking): everything classified `required-by-contract` or `regression-caused-by-change`, plus any entry blocking by tier — a reviewer-originated Material or Substantive finding blocks even where no written rule names it. After a fix commit:
-
-1. Rerun the reviewer or check that originated the blocking finding.
-2. Rerun tests affected by the delta.
-
-A local finding settled with no change gets the review-rule entry `fx-review` Step 6 requires, where that step applies, in this same pre-push batch — the Step 4.7 push carries it, so the hosted reviewers meet the rule on their first pass.
-
-Do not rerun the local reviewer merely because `HEAD` changed. Deduplicate repeated or reworded findings against the ledger; they do not start a new cycle. When `/dev` invokes reviewer subskills, this contract classification and bounded stopping policy takes precedence over generic instructions to resolve every actionable finding or rerun until clean.
-
-**The materiality bar applies to judgment-originated findings only** — things a reviewer raised on its own reading, rather than violations of a rule the project wrote down (`references/scope-contract.md`). One of those must clear the bar before it can be treated as blocking. Materiality is a **separate ledger field**, not a fourth classification — every entry still carries exactly one of the three classifications above, plus a materiality tier. An observation that would change nothing if it shipped uncorrected is recorded as `follow-up/out-of-scope` with materiality `immaterial`, and never triggers a rerun.
-
-<!--
-duvet= docs/specs/review-protocol/index.md#req-016-a-written-rule-violation-blocks-whatever-its-size
-duvet= type=implication
-duvet# A review finding within the change's scope that violates a rule the project wrote down — a project rule, a security or privacy invariant, or another mandatory requirement it recorded, including a change document or a spec it links — MUST be treated as blocking, whatever its direct behavioural impact and whatever severity label its reviewer gave it.
--->
-
-**Rule violations are blocking regardless of materiality.** Anything Step 2.5 defines as `required-by-contract` — project, security, privacy, test and merge rules the project wrote down — is blocking by virtue of being a rule, whatever its direct behavioural impact.
-<!--
-duvet= docs/specs/review-protocol/index.md#req-017-findings-are-judged-by-scope-then-contract-then-materiality
-duvet= type=implication
-duvet# A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
--->
-The contract filter runs before the bar, exactly as `references/scope-contract.md` § Three filters specifies, so the coordinator can never demote a violation the reviewer correctly marked blocking. Two shapes in particular are non-findings and MUST NOT enter the ledger **at all**, at any tier — not as blocking, and not as an immaterial entry either: a missing entry in a list the artifact does not present as exhaustive, whether it says "for example" or declares the list illustrative, and a decision the artifact records with its rationale **where the disagreement is about preference**. Recording them as immaterial keeps the churn and merely renames it. The second, raised again in the very next pass, is an escalation to the user rather than a third cycle (`references/scope-contract.md` § Convergence defines that trigger) — but a recorded rationale never makes a decision safe. The full carve-out is in `references/scope-contract.md` § Three things that are not findings and is not narrowed here: if the decision itself leaks a credential or private identifier, loses data, violates a security or privacy invariant, **or contradicts a contract the project mandates**, it is `required-by-contract` and stays blocking.
-
-#### Local-Convergence Stopping Condition
-
-Proceed to Step 4.6 when all of the following are true:
-
-1. Every **blocking** ledger entry is resolved with evidence. Blocking is defined once, in `references/scope-contract.md` § Blocking; this gate does not restate it.
-
-   **A finding excluded at filter 1 can never carry a Material or Substantive tier.** The two fields are assigned by different filters and cannot disagree, so that one pair is illegal. Note the rule is about the *filter*, not the class name: `follow-up/out-of-scope` holds entries of two different origins, and all three tiers can be legal for it — a finding excluded at filter 1 never reaches the bar, so its tier is `n/a`; an in-scope observation that reached filter 3 and failed it is tier `immaterial`. A finding that reaches the bar at all is one no written rule covers — a written-rule violation stops at filter 2, unranked, as a contract blocker with tier `n/a` and class `required-by-contract`, and never reaches filter 3. So a finding ranked Material or Substantive is in scope by construction, is a defect in work this change actually did, and is *not* `required-by-contract`: it is `regression-caused-by-change` where the branch caused a regression, and otherwise — a two-way ambiguity in something this change wrote, say — it stays in this class and **still blocks, by tier**. The classification answers what obliges the fix; the tier answers whether it blocks, exactly as the stopping condition below states. What is illegal is that tier pair on a finding excluded at filter 1, which never reached the bar. **The filter outcome decides the resolver disposition — not the class name, and not the tier** (§ Resolver dispositions). Tier `n/a` is carried by two unrelated outcomes and so cannot pick one: a contract blocker is `n/a` because filter 2 stopped before the bar, and it is **blocking** — fixed and pushed; a finding excluded at filter 1 is `n/a` because it never reached the bar, and it is **deferred**, replied to with the exclusion. Tier `immaterial` settles as `immaterial`, replying with the materiality reasoning. Read the outcome, never the tier alone. Citing an exclusion for an in-scope observation invents one that does not exist. If you are about to record that pair, one of the two filters was misapplied — re-run them rather than writing an entry the gate can neither clear nor waive.
-   <!--
-   duvet= docs/specs/review-protocol/index.md#req-017-findings-are-judged-by-scope-then-contract-then-materiality
-   duvet= type=implication
-   duvet# A review finding MUST be judged first against the change's scope, then against the rules and documents the project wrote down, and only then against the materiality bar.
-   -->
-   Materiality never promotes an out-of-scope finding back into scope (`references/scope-contract.md` § Three filters); this rule is that principle applied to the ledger.
-2. Contract-required tests and tests affected by the latest delta pass.
-3. The local review pass completed its initial pass, or its unavailability is documented as a permitted degradation.
-4. The review has **converged** as `references/scope-contract.md` § Convergence defines it — no blocking finding left unresolved, ledger-wide, not merely none new in the latest pass. As an additional gate, that state is confirmed by one verification pass over the latest affected delta.
-
-`follow-up/out-of-scope` entries with tier `n/a` — the class and the tier together, which is what identifies a filter-1 exclusion — and immaterial observations, do not block PR creation. Tier `n/a` alone does not qualify: a `required-by-contract` entry carries it too, and blocks. Nothing else is waivable here: a reviewer-originated Material or Substantive finding blocks even though no written requirement names it, exactly as item 1 above and `references/scope-contract.md` § Blocking say. Each review channel caps at the single bound defined in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no skill restates or overrides — count reviewer invocations in total, not remediation rounds on top of the first pass. **Convergence is the goal, and the bound is a runaway backstop, not a target.** Reaching it means the loop failed to converge; report it that way.
-<!--
-duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
-duvet= type=implication
-duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
--->
-Reaching the bound is a failure to converge and does not authorize Step 5. STOP, report the per-pass trend and everything still open, and let the user decide whether to create the PR — including when every remaining entry is `follow-up/out-of-scope` with tier `n/a`. A blocking entry at the bound is always an escalation; the bound never waives one. A contract amendment may change product scope, but it cannot waive mandatory correctness, security, privacy, testing, or merge rules.
-
-**Do not spend the headroom.** The bound is far above what a healthy channel needs; the signals that should actually end a loop — converged, the same disagreement in successive passes, and non-convergence (`references/scope-contract.md` § Convergence) — fire in single digits, as does a rising blocking count of one class, which is a cause to fix rather than an exit: address the cause and continue, and escalate only where the cause is a design choice with two defensible answers (`references/scope-contract.md` § The iteration bound) — unless `references/scope-contract.md` § Convergence's non-convergence signal has fired, which is checked first and stops the loop. A round that resolves only immaterial items is churn at any iteration number, and the convergence rule already forbids it.
+**⛔ DO NOT PROCEED to Step 4.6 until that stopping condition holds**
 
 ---
 
@@ -512,102 +454,7 @@ Reaching the bound is a failure to converge and does not authorize Step 5. STOP,
 
 This step is MANDATORY for every change, not only web/UI ones. Backend changes, platform integrations, CLI tools, and infrastructure changes all have test plans.
 
-#### 4.6.1 Construct and classify the test plan
-
-Write the test plan now — it becomes the `## Test plan` section of the PR body in Step 5. Derive it from the Step 2 implementation outline and the branch diff (`git diff main --stat`): each item is one verification target.
-
-**Classify each item:**
-
-| Category | Description | Action |
-|----------|-------------|--------|
-| **Browser-verifiable** | Testable via Playwright MCP (UI routes, visual changes, interactions) | Step 4.6.2 |
-| **Programmatically verifiable** | Testable via CLI, API calls, log inspection, or automated scripts | Step 4.6.3 |
-| **Manual-only** | Requires external systems, user accounts, or physical interaction (e.g. "send a Discord message", "check email") | Deferred to Step 5.5 — annotate, never silently drop |
-
-#### 4.6.2 Browser Verification (for browser-verifiable items)
-
-**Skip this sub-step if no test plan items are browser-verifiable.**
-
-Detect if browser verification is possible:
-
-```bash
-WEB_FILES=$(git diff main --name-only | grep -E '\.(tsx|jsx|vue|svelte|html|css|scss|less)$' || true)
-
-HAS_WEB_STACK=false
-for cfg in vite.config.ts vite.config.js next.config.js next.config.ts next.config.mjs nuxt.config.ts svelte.config.js angular.json astro.config.mjs; do
-    if [[ -f "$cfg" ]]; then
-        HAS_WEB_STACK=true
-        break
-    fi
-done
-
-if [[ -n "$WEB_FILES" && "$HAS_WEB_STACK" == true ]]; then
-    echo "Browser verification is possible — launch the verifier below."
-else
-    echo "No web changes or no web stack — skip 4.6.2."
-fi
-```
-
-Both conditions must hold: changed web files with no web stack means nothing to serve, and a web stack with no changed web files means nothing this change put on screen. If they do hold and browser-verifiable items are present, launch the verify-web-change sub-agent. It works from the branch diff against `main`, so it needs no PR:
-
-```
-Agent tool:
-  prompt: "Load the verify-web-change skill (Skill tool: skill='verify-web-change'), then:
-
-           [PASTE THE STEP 2.5 SCOPE BRIEF VERBATIM HERE — without it the verifier
-            reports deliberately-deferred behaviour as a failure, and each one of
-            those costs a fix/review cycle]
-
-           Verify the following Test Plan items on the current branch [BRANCH]
-           (no PR exists yet — work from the branch diff against main):
-
-           [BROWSER-VERIFIABLE TEST PLAN ITEMS]
-
-           For each item:
-           1. Navigate to the relevant page/route
-           2. Use Playwright MCP snapshots to verify the element/behavior exists
-           3. Test any interactions described in the test plan item
-           4. Check for console errors
-           5. Report PASS/FAIL per item with evidence (what you observed)
-
-           Output: A list of each test plan item with its result (PASS/FAIL/SKIPPED) and evidence."
-  description: "Verify web changes in browser"
-```
-
-#### 4.6.3 Programmatic Verification (for programmatically verifiable items)
-
-**Skip this sub-step if no test plan items are programmatically verifiable.**
-
-Run the verification directly:
-
-- Check test output: `bun --bun run test` — confirm relevant tests pass
-- Inspect logs: check dev server output for expected behavior
-- Call APIs: use `curl` or similar to verify endpoint behavior
-- Check database state: verify schema/data changes applied correctly
-
-Record PASS/FAIL per item with evidence.
-
-#### 4.6.4 Handle Failures
-
-If any item failed, fold its failures into the Step 4.5 ledger and fix them **with the rest of the current batch** — one fix agent, one commit series, not one push per failure:
-
-```
-Agent tool:
-  prompt: "Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then:
-
-           [PASTE THE STEP 2.5 SCOPE BRIEF VERBATIM HERE]
-
-           Fix these verification failures:
-           [FAILURE DETAILS]
-           Commit locally. Do NOT push — the branch is not yet at its candidate head."
-  description: "Fix verification failures"
-```
-
-Re-run only the verification whose evidence the fix invalidated, plus the Step 4.5 local review pass and the tests the delta invalidated — Step 4.5's remediation rules apply here unchanged, and a fix nothing reviewed is not converged.
-
-**Maximum 2 fix iterations, and the bound is an escalation, not a bypass.** If a non-manual item still fails after 2 attempts, **STOP and report it to the user** with what fails, what the two attempts changed, and the cheapest path forward. Do not open the PR on the strength of having hit the bound: a failed browser or programmatic item is a known defect, and no later step accepts one — the Step 8.1 merge gates require every test plan item verified, user-confirmed, or manual-only, and "failed twice" is none of those. The user may accept the failure explicitly, in which case record it in the ledger as accepted-by-user with their reason and carry it into the PR body annotated `— FAILED: <reason> (accepted by user)`. Only that recorded acceptance lets the item past the gate.
-
-Record every item's result — they are written into the PR body in Step 5, already checked off.
+**Read `references/test-plan.md` § Step 4.6 before writing the test plan.** It holds 4.6.1 (construct the plan and classify each item as browser-verifiable, programmatically verifiable, or manual-only), 4.6.2 (browser verification through `verify-web-change`), 4.6.3 (programmatic verification) and 4.6.4 (handle failures: at most 2 fix iterations, then STOP and report to the user).
 
 **⛔ DO NOT PROCEED until every browser-verifiable and programmatically verifiable item has a recorded result**
 
@@ -667,61 +514,7 @@ After creating: re-check the title against every TITLE rule, run the Mechanical 
 
 Step 4.6 already verified everything verifiable without a PR, and Step 5 wrote those results into the PR body. This step handles only what a PR is actually needed for, and it must not produce a push.
 
-#### 5.5.1 Confirm the body matches the recorded results
-
-```bash
-gh pr view [PR_NUMBER] --json body --jq '.body'
-```
-
-Every browser-verifiable and programmatically verifiable item must already carry its Step 4.6 result. If the section is missing or does not match, fix it with `gh pr edit` — a PR-body edit does not change the head, so it costs nothing.
-
-#### 5.5.2 Manual-only items
-
-**⛔ NEVER silently skip manual-only test plan items.**
-
-For items requiring external services, physical devices, or user accounts, you MUST:
-
-1. **Tell the user** which items require their manual verification
-2. **Explain what to test** — be specific about the steps
-3. **Ask them to confirm** each item passes or fails
-4. **Collect their response before the Step 8.1 merge gates** — see below; do not idle on it, but do not reach the gates without it either
-
-Example:
-```
-The following test plan items require manual verification:
-- [ ] Send a message to the Discord bot and verify the typing indicator appears immediately
-- [ ] Confirm the typing indicator stays active for responses > 10 seconds
-
-Please test these and let me know the results.
-```
-
-**Post the request, then keep working.** Launch Step 6.3's reviewer waiters and continue; collect the user's answer on a wake rather than idling for it, so their reply and the reviewers' latency overlap instead of stacking. Items still unanswered are annotated `— requires manual testing`, and the user's confirmation is collected before the Step 8.1 merge gates.
-
-**Headless, there is no one to answer mid-run** (`references/host-adapters.md` § Headless sessions). Do not stop the run for it: leave those items `— requires manual testing`, carry on through Step 7, and list them in the Step 8.4 report as what the user must verify before merging. They still block the merge gates.
-
-#### 5.5.3 Update the PR body
-
-```bash
-BODY=$(gh pr view [PR_NUMBER] --json body --jq '.body')
-```
-
-Per item:
-- **Verified (pass)**: `- [x]`
-- **Verified (fail)**: leave `- [ ]` and append `— FAILED: [reason]`. A failure the user has not explicitly accepted **blocks the merge gates** — it is not an annotation you may ship past them (Step 4.6.4)
-- **Verified (fail), accepted by user**: leave `- [ ]` and append `— FAILED: [reason] (accepted by user)`
-- **Manual — confirmed by user**: `- [x]` and append `(manually verified)`
-- **Manual — not yet verified**: leave `- [ ]` and append `— requires manual testing`. This is a *pending* state, not a settled one: it is fine to proceed through Steps 6 and 7 while the user tests, and it **blocks the Step 8.1 merge gates** until they answer or explicitly accept it unverified
-- **Manual — user accepted it unverified**: leave `- [ ]` and append `— not verified (accepted by user)`
-
-```bash
-gh pr edit [PR_NUMBER] --body "$UPDATED_BODY"
-```
-
-#### 5.5.4 Handle failures
-
-A failure here is a defect that escaped Step 4.6, so treat it as one more input to the current batch rather than its own cycle: record it in the ledger and let it ride with the Step 6.2 fix push (`references/head-discipline.md` § Batch findings). Only a failure that blocks every other channel justifies a push of its own. **Maximum 2 fix iterations**, counted together with Step 4.6's — and as there, reaching the bound is an escalation: STOP, report the failing item to the user, and let them decide. An item they explicitly accept is annotated `— FAILED: <reason> (accepted by user)`; an unaccepted failure blocks the merge gates.
-
-Re-verify only the item that failed, on the new head.
+**Read `references/test-plan.md` § Step 5.5 before running this step.** It holds 5.5.1 (confirm the body matches the recorded results), 5.5.2 (manual-only items, never silently skipped), 5.5.3 (update the PR body) and 5.5.4 (handle failures).
 
 <!--
 duvet= docs/specs/merge-gates/index.md#req-012-the-test-plan-gates-the-merge
@@ -739,185 +532,19 @@ Waiting on a manual answer never blocks **Steps 6 and 7** — post the request, 
 
 **MANDATORY: Execute ALL sub-steps.**
 
-**The sub-step numbers are stable identifiers other skills reference, not a running order.** This step runs as a loop, and 6.2 is entered from a wake, never from the clock:
-
-**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing. Check its triggers on every pass right after classifying it — at each reviewer wake, before item 4 enters 6.2, and before Step 4.5's or 6.1's fix pass — and where they fire, enter no fix pass and hand the resolver `escalation: no-change (in force)`.
-
-1. **6.1** — the head, metadata and integration check costs no push and needs nobody, so it runs first. Record its findings in the ledger.
-2. **If 6.1 produced a blocking finding, fix it now** — one **6.2** pass, one push, and that SHA becomes the candidate head. Do this **before** launching anything in 6.3: a hosted review started on a head you already know must change is a full reviewer cycle spent on a diff that will not survive. Nothing is waiting yet, so this fix costs nothing but the push it was always going to need.
-3. **6.3's waiter launch**, on a head with no known blocking finding — and where 2 pushed, **6.1's material-change test** applies to that push first, because the launch is a hosted waiter starting on a moved head like any other. The hosted reviewers are the long pole, so from here on nothing waits on them that could have gone first.
-4. **On each reviewer wake** — read that log and classify its threads (6.3, per-reviewer steps 1–2). **If the table now holds any blocking entry or review-rule entry**, re-enter **6.2 once** for everything currently on it across every channel, and push once. If it holds neither, there is nothing to fix and nothing to push — go straight to 5. While a no-change escalation is in force for this PR, the push that landed the firing round's rules — none, where that round had no rule entry, or under the non-convergence signal — is the last until the user decides: no blocking entry is fixed, and a later round's rules are held for the report (`references/scope-contract.md` § Convergence).
-5. **Settle threads on every wake, push or no push** — invoke `resolve-pr-feedback` scoped to the woken reviewer's source (`sources: copilot` or `sources: coderabbit`), never by hand (6.3, per-reviewer step 3). A wake that produced only `immaterial` and `deferred` findings still has threads to settle, and leaving them for a later push that may never come is what stalls the 6.3 convergence gate. The only ordering constraint is that a `blocking` entry is fixed in 4 before its thread is dispatched, so it arrives annotated `already fixed in <sha>` (`references/scope-contract.md` § Resolver dispositions) rather than coming back to you unfixed — and a review-rule entry, likewise, lands in 4 before its thread is dispatched, annotated `review rule in <sha>`. Under a no-change escalation a blocking entry is never fixed in 4: it is dispatched un-annotated and its thread stays open; under `(in force)` a review-rule entry is held, not landed, so its thread goes without `review rule in <sha>` (6.3, per-reviewer step 3).
-6. **If 4 pushed, that created a new head, so re-cover it** — apply **6.1's material-change test** to that push, then 6.3, per-reviewer step 4, applying `references/head-discipline.md` § Evidence is SHA-scoped — before repeating from 4 on the next wake. A wake that pushed nothing invalidates no evidence and needs no relaunch — except Copilot: a wake whose newest head review was not clean (opened threads, was Changes recommended, or had an unrecognised headline not judged clean per its Step 2b) re-requests it (`fx-review` → `references/copilot.md` Step 5). Once `references/scope-contract.md` § Convergence's no-change signal fires, its escalation governs instead: nothing is relaunched or re-requested on this PR until the user decides.
-
-If a wake arrives while nothing else is outstanding and its channel is the only one with findings, 6.2 still runs once for that channel — a batch of one is not a violation — except on a round past a no-change escalation's firing round — `(in force)` — when it does not run (6.3, per-reviewer step 3). What is forbidden is fixing channel A, pushing, and then fixing channel B (`references/head-discipline.md` § Batch findings).
-
-> **The 6.1/6.2/6.3 numbering here deliberately diverges from the upstream `fx-cc` catalog this one derives from**, which renumbered its automated-reviewer wait to 6.1 after deleting its own 6.1 and 6.2. These numbers are the stable identifiers the paragraph above describes, and other skills in this catalog reference them by number. A later upstream sync must not "correct" them.
+**Step 6 runs as a loop, not in numbered order. Read `references/review-loop.md` before entering it:** § The Step 6 loop gives the order (6.1, then any blocking 6.1 fix through 6.2, then 6.3's waiters, then one 6.2 batch per wake) and how an escalation stops it. The numbers below are stable identifiers other skills cite; that file keeps the same sections.
 
 #### 6.1 Head, metadata, and integration check
 
-**The branch was already reviewed at Step 4.5. Do not restart a generic code-quality review here.** The local reviewer read this same code with the same Scope Brief at Step 4.5; a second broad pass rediscovers the same ground, costs a full cycle, and its findings are indistinguishable from new ones.
-
-**This is a coordinator-run check with no delegate.** It verifies only the three things that Step 4.5 could not:
-
-1. **The pushed diff matches the reviewed SHA** — the candidate head from Step 4.7 is what the PR actually contains:
-   ```bash
-   git rev-parse HEAD
-   gh pr view [NUMBER] --json headRefOid --jq '.headRefOid'   # must equal the candidate head
-   ```
-2. **PR metadata is accurate** — title, body, linked spec/change docs, and the test plan describe what the diff does.
-3. **No integration-only issue appeared** — conflicts with `main` merged since the branch started, cross-PR interactions in a multi-PR change, or anything only visible with the change in its target context.
-
-Where the diff changed **materially** since Step 4.5 converged — a fix push that touched new files or new behaviour, not a one-line correction — re-enter **Step 4.5's local review pass on the delta** before any hosted waiter starts, and count that invocation against `references/scope-contract.md` § The iteration bound. The trigger is a material change to the diff, **not** a head move: a head that moved without changing what the reviewed code does needs no re-run, and there is no other local reviewer to reach for. A delta that only appends review-rules entries (`fx-review` Step 6) changes no reviewed behaviour, so it is never material.
-
-**"On the delta" is carried by the prompt, never by a flag.** `codex review` rejects a scope flag passed together with a prompt, and the Scope Brief prompt is mandatory, so the prompt-only form is the only correct invocation — which reviews the whole branch against its base every time (`fx-review` → `references/codex.md` § Scope flags and a custom prompt are mutually exclusive). The Claude script likewise always names the whole `<base>...HEAD` range (`references/claude.md`). There is no flag that narrows either, and the reviewer re-reading the whole branch is expected rather than a defect. Scope the re-run in the prompt, with two things:
-
-1. **The boundary** — the revision Step 4.5 recorded when it ran ("record the revision it reviewed"), named in the prompt as the last reviewed SHA, so the reviewer can tell which commits are new. Where an earlier re-run already fired, the boundary is the revision *it* recorded, not the original Step 4.5 one.
-2. **The convergence prefix** — `fx-review` § The external-reviewer block, **Part 1**, which lists every prior finding with its disposition and the classes swept closed since the last pass. That is the mechanism that keeps the pass delta-scoped: it is what stops the re-run re-reporting ground the previous pass already settled. A re-run sent without it is a second broad pass wearing a delta's name, whatever the boundary says.
-
-Record the revision each re-run reviewed, the same way Step 4.5 does, so the next one has a boundary.
-
-**This is the material-change test, and it is universal: any push that moves the candidate head applies it before any hosted waiter is launched or relaunched** — 6.3's first launch included, not only the re-covers. **Never restate it as a list of push sites.** An enumeration goes stale the moment a site is added, and the omission is silent: the missed path hands the hosted reviewers a materially changed head with no local pass behind it. Stated universally, a push site added later inherits the rule for free. It is stated here and only here; those sites reference it. Applying it costs nothing at the common case, because the wording above already lets a push that did not change what the reviewed code does fall straight through.
-
-**Where the delta-scoped pass this test triggers reports a blocking finding, that finding goes through one 6.2 pass and its push before any hosted waiter is launched or relaunched, and the resulting push re-applies this test to its own delta.** A blocking finding in hand is a head you already know must change, and `references/head-discipline.md` § Waiter scheduling order **rule 0** forbids starting a hosted reviewer on one — the reviewer would spend a full cycle on a diff that will not survive. This consequence travels with the test: it holds at every site that applies it, it is stated here with the test and nowhere else, and a site added later inherits it for the same reason the test itself is stated universally.
-
-The coordinator MUST classify and deduplicate these findings — the integration findings above, and anything a delta-scoped local re-run reported — in the Step 2.5 ledger before invoking an implementer. Pass every **blocking** entry to implementation and nothing else (`references/scope-contract.md` § Blocking) — which includes a `follow-up/out-of-scope` entry blocking by tier, and excludes an entry that is not blocking. Select on blocking, never on the tier: `n/a` marks a contract blocker (filter 2 stopped before the bar) just as it marks a filter-1 exclusion, so dropping every `n/a` entry drops every mandatory rule violation.
+A coordinator-run check, with no delegate: the PR head is the candidate head, the metadata is accurate, and no integration-only issue appeared. It also states **the material-change test** every push that moves the candidate head applies before any hosted waiter is launched or relaunched. Procedure: `references/review-loop.md` § 6.1.
 
 #### 6.2 Batched Fix Pass
 
-**Run this once per head, after draining every channel that has already reported** — 6.1, each hosted reviewer whose waiter has woken, Step 5.5 verification failures, and any CI failure already known for this head. Classify and deduplicate the whole set, sweep each finding's class, then spawn **one** fix agent for the entire blocking set and every review-rule entry on the ledger (`fx-review` Step 6) — a batch of review-rule entries alone still runs this pass once. While a no-change escalation is in force for this PR, it runs only for the push that lands the firing round's rules, with `none` for the blocking set, and not at all when that round has none or under the non-convergence signal; a blocking entry stays unfixed and a later round's rules are held (`references/scope-contract.md` § Convergence):
-
-```
-Agent tool:
-  prompt: "Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then:
-
-           [PASTE THE STEP 2.5 SCOPE BRIEF VERBATIM HERE]
-
-           Fix only these blocking issues in PR #[NUMBER], in one commit series:
-           [EVERY BLOCKING LEDGER ENTRY FROM EVERY CHANNEL THAT HAS REPORTED —
-            REQUIRED-BY-CONTRACT, REGRESSION-CAUSED-BY-CHANGE, AND ANY ENTRY
-            BLOCKING BY TIER — OR 'none']
-
-           Append these review rules exactly as given, in the same commit
-           series — text to append, not findings to implement — target
-           path, section, rule text:
-           [EVERY REVIEW-RULE LEDGER ENTRY — OR 'none']
-
-           Do not implement ledger entries that are not blocking. Judge that by
-           the blocking flag, not the tier: a required-by-contract entry also
-           carries tier n/a, and it MUST be fixed.
-           WRITE TARGETS: before writing or creating any tracking, docs or
-           review-rules file, check its path from the repository root down —
-           relative, no `..` component, no component a symlink (ancestors
-           included) — and if any check fails, write nothing to it and report
-           the path. Then act on exactly the path you checked, from that same
-           root: resolve it with `git rev-parse --show-toplevel`, write nothing
-           if that prints nothing, and either run the check and the write in
-           one subshell that has entered the root or write `<root>/<path>` with
-           a file tool — never a path relative to the working directory. Any
-           test that decides a write runs from that root too.
-           Push once, at the end."
-  description: "Fix review issues"
-```
-
-The `WRITE TARGETS` line is Step 4's MIRROR — a review-rule entry or a tracking fix in the batch writes through it. **Do not hold the batch open for a channel that has not reported** (`references/head-discipline.md` § Batch findings) — late findings are the next batch, against the new head. After the push, record the new SHA as the candidate head and apply § Evidence is SHA-scoped to every wait still bound to the previous one.
-
-Then invoke `resolve-pr-feedback` scoped to each reviewer's source to settle its threads, passing its blocking entries annotated `already fixed in <sha>` (`references/scope-contract.md` § Resolver dispositions), and each thread whose review-rule entry this push landed annotated `review rule in <sha>`, plus `escalation: no-change (fired)` on the round that fires that escalation and `escalation: no-change (in force)` on every later round until the user decides — under either, a blocking entry goes un-annotated, unfixed, and its thread stays open (`resolve-pr-feedback` § Arguments). It settles one round and returns — never waiting, nudging or re-requesting (its § One round); the re-covers its report names are yours, in 6.3 per-reviewer step 4. Under a coordinator it never fixes or pushes itself (its Step 3); a second fix path would race this one on the same branch and buy two CI cycles for one round of feedback.
-
-<!--
-duvet= docs/specs/fx-dev-authority/index.md#req-005-a-resolver-under-a-coordinator-leaves-the-branch-alone
-duvet= type=implication
-duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NOT edit files, commit, or push.
--->
+One fix agent per head for every blocking and review-rule entry from every channel that has reported, one push, then `resolve-pr-feedback` per source to settle threads. The prompt, carrying Step 4's `WRITE TARGETS` MIRROR: `references/review-loop.md` § 6.2.
 
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
-**MANDATORY: Wait for and resolve EVERY automated reviewer configured on the repo.** **Copilot and CodeRabbit are the only two this step *requests*** — that roster is closed (`references/scope-contract.md` § Injecting the brief into reviews), so do not add a pass for another reviewer — in particular no in-session pass (`/code-review`, `/simplify`, a reviewing sub-agent), and no second run of the local CLI reviewer, which belongs to Step 4.5 and 6.1's delta re-entry only. But *requesting* and *settling* are different obligations: if the repo has some other automated reviewer configured and it posts threads anyway, those threads are triaged and settled like any others, because no thread from a configured automated reviewer may be left open under a merge (Step 8.1's checklist, and the spec behind it). **A reviewer outside `resolve-pr-feedback`'s § Supported Reviewers table has no waiter and no resolver, so settle it by hand** — triage against the brief, reply with the disposition, land any `fx-review` Step 6 entry through the 6.2 batch, resolve via `resolveReviewThread` (`github`), except a blocking thread whose fix is not on the branch, and under a no-change escalation a blocking thread at all, which gets no reply and stays open, reported with the escalation (`references/scope-contract.md` § Injecting the brief into reviews) — and do not read a clean `resolve-pr-feedback` report as covering it; that skill categorises by author login and covers only the three in its own § Supported Reviewers table — Copilot, CodeRabbit, Codecov (`references/scope-contract.md` § Injecting the brief into reviews). Reviewers are **independent feedback channels** with different latencies (Copilot 85 s to 12 m 42 s observed — do not budget for it being quick; CodeRabbit 2–10+ min and re-runs after every push).
-
-> **CodeRabbit is PR-level only.** There is no local CodeRabbit pass — Step 4.5 runs the local reviewer alone. CodeRabbit applies here when the repo's GitHub App auto-reviews PRs, and its waiter reports `STATUS=NOT_CONFIGURED` when it does not, which is the common case and is terminal. Prefer a passing check and resolve received feedback; if CodeRabbit rate-limits, resolve what it already delivered — blocking findings fixed, every posted thread settled — then record `skipped (rate-limited)` and continue without blocking.
-
-##### Reviewer by reviewer
-
-| Reviewer | Invocation | Notes |
-|----------|-------|-------|
-| GitHub Copilot | `fx-review with copilot` | Auto-reviews; we explicitly request via API as a defensive belt. Does NOT re-review on push by default. |
-| CodeRabbit | `fx-review with coderabbit` | PR-level only — there is no local pass. Applies when the GitHub App auto-reviews PRs: re-reviews after pushes and exposes state via the `CodeRabbit` check. Classify new feedback in the shared ledger and settle its threads within the bounds below. `STATUS=NOT_CONFIGURED` means the App is absent — report once and skip. |
-
-##### Run every waiter concurrently
-
-**⛔ Launch the Copilot and CodeRabbit wait scripts — the only two that exist — concurrently, each redirecting to its own log file** (`references/background-waits.md` holds the wait discipline in full, including why a hand-rolled poll is never the answer). Take the shape of the wait from `references/host-adapters.md` § Long waits. **Where the row makes each waiter a child, those children spend the host's concurrency slots** — Codex has three for teammates, so two reviewer waiters already take two of them. That is the other reason the CI wait is Step 7 rather than a third child launched here: it would leave no slot for the fix work its own result might require. Launch at most three waiters at a time and reconcile between batches; a spawn past the limit queues, and a queued waiter looks exactly like a hung one.
-
-**Reviewer waiters go first; the CI waiter is Step 7 and waits its turn** (`references/head-discipline.md` § Waiter scheduling order).
-
-**Skip a reviewer whose absence this run already established** (`references/head-discipline.md` § Reviewer availability is cached for the run). It matters most under `team`, which runs many PRs against one repository.
-
-```bash
-# Claude Code spelling: both in ONE message, both run_in_background: true.
-# On another host, same two waiters, that host's shape (§ Long waits).
-# Headless session: foreground, per host-adapters.md § Headless sessions.
-mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh [PR_NUMBER] \
-     > [AGENT_DIR]/team/waits/copilot-[PR_NUMBER].log 2>&1
-
-mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh [PR_NUMBER] \
-     > [AGENT_DIR]/team/waits/rabbit-[PR_NUMBER].log 2>&1
-```
-
-###### Then, per reviewer, on its wake
-
-1. Read the log and branch on its `STATUS=` line (each tool's `fx-review` reference documents its own table; the five states are shared):
-   - `TERMINAL_PASS` / `TERMINAL_FAIL` — settled. Do **not** re-run for a better answer.
-   - `PENDING` — not a verdict and not a failure. Re-run once if you still need it — never while a no-change escalation is in force for this PR (`references/scope-contract.md` § Convergence); `PENDING` again is a hand-back to the user. **Never** record it as "no findings" or "CI passed".
-     <!--
-     duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
-     duvet= type=implication
-     duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
-     -->
-   - `NOT_CONFIGURED` — that reviewer does not apply to this repo. Terminal: report once, proceed without it, never retry. A CodeRabbit thread already on the PR still goes through step 2 and `resolve-pr-feedback` (`fx-review` → `references/coderabbit.md`'s `NOT_CONFIGURED` row).
-     <!--
-     duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
-     duvet= type=implication
-     duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
-     -->
-   - `ERROR` — the wait never started. Report it — a hand-back to the user, never step 2.
-2. Read its unresolved threads and classify them in the shared ledger **before** invoking `resolve-pr-feedback`. A CodeRabbit `TERMINAL_FAIL` with no unresolved CodeRabbit thread goes through `fx-review` → `references/coderabbit.md` Step 1c instead: its review-body findings enter the ledger like threads, and its hand-back is that reviewer's outcome for this head — reported, and an unmet 8.1 gate for the user, never a re-wait. Neither Copilot nor the CodeRabbit GitHub App accepts a scope prompt, so the brief cannot reach them — you apply it at triage. Record the SHA each result observed; a result with no SHA is not evidence (`references/head-discipline.md` § Evidence is SHA-scoped). **For each finding settled with no change — a false premise, `immaterial` or `deferred` — decide whether `fx-review` Step 6 applies**, and where it does, record a review-rule entry in the ledger: the target that step resolves, read from the docs-layout output Step 2.5 recorded, and the exact rule text. Where it resolves no target, record the `Proposed review rule` block for the Step 8.4 report instead.
-3. **Fix before you dispatch.** Take every blocking entry and review-rule entry this wake produced, together with every other channel's outstanding ones, through **one** Step 6.2 pass, and push once. Under `references/scope-contract.md` § Convergence's no-change escalation the paths split: on the round that fires it — `(fired)` — the 6.2 pass carries only that round's review-rule entries, with `none` for the blocking set, and pushes once, or, where that round has none, does not run and nothing pushes (`references/scope-contract.md` § Convergence); on every later round — `(in force)` — skip 6.2, push nothing, and record that round's review-rule entries as held for the Step 8.4 report. Then invoke `resolve-pr-feedback` scoped to that reviewer's source (`sources: copilot` or `sources: coderabbit`), passing a disposition for every thread that carries a finding — `blocking` annotated `already fixed in <sha>`, `immaterial`, or `deferred` (`references/scope-contract.md` § Resolver dispositions) — and `review rule in <sha>` on every thread whose review-rule entry that push landed, plus `escalation: no-change (fired)` on the round where `references/scope-contract.md` § Convergence's no-change signal fires and `escalation: no-change (in force)` on every later round until the user decides (`resolve-pr-feedback` § Arguments). Under either, the Step 6.2 pass fixes no blocking entry: pass it as `blocking` without `already fixed in <sha>`, and its thread stays open, reported with the escalation in Step 8.4; under `(in force)` no thread carries `review rule in <sha>` for a rule that round held. A thread whose premise you verified and rejected is listed as undisposed with the reason, not forced into one of the three. An un-fixed `blocking` disposition only comes back to you unfixed: fixing is always Step 6.2's one batched pass. **Settle the threads of every reviewer in `resolve-pr-feedback`'s § Supported Reviewers through it, never with hand-run GraphQL:** its premise handling and the `fx-review` Step 6 entry live there, and a thread closed by hand skips both.
-4. **After the Step 6.2 push** — that push — `resolve-pr-feedback` never pushes under a coordinator — is what moves the head under this ordering — record the new SHA as the candidate head and re-cover it:
-   - **Apply 6.1's material-change test to the delta first — including its blocking-finding consequence, which fixes and pushes before any relaunch below.** Where it fires, its delta-scoped local-review re-entry runs *before* the relaunches, so a materially changed diff never reaches Copilot or CodeRabbit with no local pass behind it. Most pushes fall straight through.
-   - **Relaunch the waiter of every reviewer whose evidence the delta invalidated**, and only those. Do not restart a reviewer the delta did not touch merely because `HEAD` changed. **Copilot does not re-review a push on its own** — its waiter must be relaunched, or the fix you just pushed ships unreviewed by it; CodeRabbit re-reviews by itself and its waiter is relaunched only to observe that. While a no-change escalation is in force for this PR, relaunch none of them (`references/scope-contract.md` § Convergence).
-   - On the next wake, inspect only feedback added or changed since that reviewer's previously reviewed SHA, and classify and deduplicate it in the shared ledger.
-   - **Any CI wait outstanding for the prior SHA is superseded** (`references/head-discipline.md` § Evidence is SHA-scoped) — stop it and reclaim its slot for the relaunches above (§ Waiter scheduling order).
-5. Stop when the channel has **converged** per `references/scope-contract.md` § Convergence — no blocking finding left unresolved, ledger-wide — confirmed by one latest-delta pass, and every required reviewer thread is settled.
-
-Never let a reviewer's findings reach an implementer before you have classified them.
-
-##### Bounded delta review
-
-<!--
-duvet= docs/specs/review-protocol/index.md#req-018-a-blocking-finding-is-discharged-only-by-changing-the-artifact
-duvet= type=implication
-duvet# A blocking review finding MUST be discharged by a change to the reviewed artifact; a reply explaining it, or resolving its thread, does not discharge it.
--->
-
-Fix every **blocking** finding and only those (`references/scope-contract.md` § Blocking), whatever its ledger class — under a no-change escalation, none until the user decides (step 3 above). Record the non-blocking remainder without implementing it, and settle its thread with the disposition that actually fits (`references/scope-contract.md` § Resolver dispositions): `deferred` — citing the exclusion — for a finding excluded by scope, and `immaterial` — replying with the materiality reasoning — for an in-scope observation that fails the bar. Both are no-edit — the review-rule entry `fx-review` Step 6 requires is not an edit for the finding — and they are not interchangeable: citing a scope exclusion for an in-scope observation invents an exclusion that does not exist. Each reviewer channel caps at the canonical bound in `references/scope-contract.md` § The iteration bound, which counts the initial pass as iteration 1 and which no local instruction restates or overrides. Convergence, not the bound, is what should end it: the early signals (converged, the same disagreement in successive passes, non-convergence, and — for a reviewer whose gate needs a clean review — repeated no-change rounds, all per `references/scope-contract.md` § Convergence) fire in single digits, as does a rising blocking count of one class — which is a cause to fix and continue, not an exit, and an escalation only where that cause is a design choice — unless `references/scope-contract.md` § Convergence's non-convergence signal has fired, which is checked first and stops the loop.
-<!--
-duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
-duvet= type=implication
-duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
--->
-Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to the user. Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
-
-##### Skip rules
-
-- If a reviewer is **not configured** for the repo (its waiter reports `STATUS=NOT_CONFIGURED` — e.g. no `CodeRabbit` check ever appears), report this once and proceed without that reviewer. That status is terminal: never retry or wait it out.
-- If **CodeRabbit reports a rate/quota limit or cooldown**, report it once, mark CodeRabbit `skipped (rate-limited)`, and proceed immediately. Do not raise timeouts, sleep, poll, or retry for CodeRabbit throttling. **The degradation waives only the review passes that never ran** (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited): anything CodeRabbit already delivered still counts — fix its blocking findings and settle every thread it already posted before recording the skip, or the PR carries an open thread past a gate that requires none.
-  <!--
-  duvet= docs/specs/merge-gates/index.md#req-013-a-degraded-reviewer-s-delivered-feedback-still-gates
-  duvet= type=implication
-  duvet# Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
-  -->
-- Do not apply this exception to Copilot or other reviewers. A merely slow CodeRabbit check with no rate-limit signal still follows the normal timeout behavior.
+Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Their waiters run concurrently, and each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
 
 **⛔ DO NOT PROCEED until every required reviewer has settled. CodeRabbit is satisfied by a passing result, or by an explicit `skipped (rate-limited)` degradation once everything it already delivered is resolved.**
 
@@ -931,85 +558,19 @@ Because Step 5 opens the PR ready for review (NOT draft), CI workflows that
 trigger on `pull_request` start immediately. There is no draft → ready
 transition to manage in this workflow.
 
+**Read `references/ci-loop.md` before entering this step.** It holds each sub-step's procedure.
+
 #### 7.0 Enter this step only on a converged head
 
-**Do not start the CI wait until Step 6.3 has converged on the current head** — no unresolved blocking review finding anywhere in the ledger (`references/head-discipline.md` § Waiter scheduling order). CI has been running since the push regardless; what this step schedules is the coordinator's attention.
-
-The one exception: when there is genuinely nothing else to advance — no other PR, no other work in flight — start the CI wait early. An idle coordinator loses nothing by watching.
-
-Record the SHA you are waiting on:
-
-```bash
-CANDIDATE_HEAD=$(gh pr view [PR_NUMBER] --json headRefOid --jq '.headRefOid')
-```
-
-**If the head changes while this wait is outstanding, the wait is superseded** (`references/head-discipline.md` § Evidence is SHA-scoped): stop it, discard its verdict, and re-enter 7.0 on the new head. Do not count a superseded run's failures against the iteration budget below.
+Start the CI wait only once Step 6.3 has converged on the current head, recorded as `CANDIDATE_HEAD`: `references/ci-loop.md` § 7.0.
 
 #### 7.1 Wait for CI Checks to Start and Complete
 
-**⛔ Run the bundled CI check script as a long wait** — `references/host-adapters.md` § Long waits for the shape, `references/background-waits.md` for the rule — redirecting to a log file and reading that log on the wake. On Claude Code that is `run_in_background: true` plus the completion notification; in a headless session it is a foreground run instead (`references/host-adapters.md` § Headless sessions):
-
-```bash
-mkdir -p [AGENT_DIR]/team/waits && \
-bash [SKILLS_DIR]/dev/scripts/wait-for-ci-checks.sh [PR_NUMBER] \
-     > [AGENT_DIR]/team/waits/ci-[PR_NUMBER].log 2>&1
-```
-
-Script behavior:
-- Phase 1 (discovery): waits up to 90 s for any check to appear.
-- Phase 2: polls every 30 s until all checks settle, against a shared 900 s wall-clock budget.
-
-**Check the SHA before the STATUS, on every verdict.** `TERMINAL_PASS`, `TERMINAL_FAIL`, and `NOT_CONFIGURED` are each evidence about the commit named on the `PR_HEAD_SHA=` line, and **only** that commit — including the last, since "this PR has no CI" is a terminal claim about a specific head. `PENDING` and `ERROR` are not verdicts and carry no SHA line.
-
-- `PR_HEAD_SHA=` equals `CANDIDATE_HEAD` → read the STATUS below.
-- Anything else — a different SHA, or `unknown` — → **the verdict is superseded or unattributable. Discard it, do not act on it, and relaunch the wait against `CANDIDATE_HEAD`.** `unknown` is not "probably fine": the script emits it precisely because it could not tie the result to one commit, and re-reading the head yourself afterwards cannot retroactively attribute a `gh pr checks` response taken earlier. A failure on a superseded SHA is not this head's failure either — never send one to Step 7.2.
-
-Then branch on the trailing `STATUS=` line:
-
-<!--
-duvet= docs/specs/merge-gates/index.md#req-010-gates-fail-closed
-duvet= type=implication
-duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
--->
-
-| STATUS | Exit | What to do |
-|---|---|---|
-| `TERMINAL_PASS` | 0 | Every check completed, none failed → **proceed to Step 7.2** for the Codecov assessment; Step 8 once it returns nothing to fix |
-| `TERMINAL_FAIL` | 1 | Every check completed, at least one failed, was cancelled, or settled in an unrecognised bucket → **proceed to Step 7.2** |
-| `PENDING` | 2 | Still running at budget expiry. Not a verdict. Re-run once to keep waiting; `PENDING` again on that re-run → report the wait as unfinished and STOP — a hand-back to the user, never Step 7.2. **Never** record it as "CI passed". |
-| `NOT_CONFIGURED` | 3 | No checks appeared within the discovery grace — this PR has no CI configured. **This is NOT a pass**: a merge gate requiring green CI is not satisfied by the absence of CI. **Proceed to Step 7.2** all the same: its CI reference runs § Conflict check — a conflicting PR shows exactly this status — and reports "no CI ran on head" otherwise, and its Codecov reference classifies a configured Codecov that therefore never reported. Then report it and confirm against branch protection. |
-| `ERROR` | 4 | Bad arguments, `gh` unauthenticated, or the checks API could not be read → report and STOP — a hand-back to the user, never Step 7.2. A failed read is not "no checks". |
+Run the bundled CI check script as a long wait; check `PR_HEAD_SHA=` against `CANDIDATE_HEAD` before `STATUS=`: `references/ci-loop.md` § 7.1.
 
 #### 7.2 Handle CI Failures and Coverage (LOOP — max 3 iterations)
 
-**On every terminal verdict Step 7.1 reports for `CANDIDATE_HEAD` — `TERMINAL_PASS`, `TERMINAL_FAIL` and `NOT_CONFIGURED` alike** (`PENDING` twice and `ERROR` are hand-backs to the user and never come here):
-
-```
-Skill tool: skill="resolve-pr-feedback", args="[PR_NUMBER] — [STEP 2.5 SCOPE BRIEF VERBATIM] — sources: ci,codecov"
-```
-
-**A passing run comes here too, because this is the lifecycle's only Codecov pass.** Step 6.3's calls are scoped to `copilot` and `coderabbit`, and a passing `codecov/patch` can sit beside missing lines in the Codecov comment, which is what decides (`resolve-pr-feedback`'s `references/codecov.md` § Assess). It runs on CI's terminal verdict, never earlier, because Codecov reports only once CI has uploaded coverage.
-
-Both sources are requested, so both references load whatever detection finds (`resolve-pr-feedback` Step 1, which references load), and each reference's § Configured check settles a source with no report on this head: Codecov `not configured` is not a failure and gates nothing; Codecov `configured, no report on head <sha>` is never a pass. `resolve-pr-feedback` runs one round and waits for nothing (its § One round), so the one re-wait is yours: on the first such report after `TERMINAL_PASS` or `TERMINAL_FAIL`, re-run Step 7.1's wait once for `<sha>` and invoke this step again; reported a second time, it is Codecov's "did not report on head" hand-back, and Step 8.1's Codecov gate stays unmet and goes to the user. **After `NOT_CONFIGURED` there is no re-wait** — there is no CI for Codecov to wait on — so a configured Codecov is that hand-back at once. It then reads the failing checks' logs, assesses coverage, and **returns the diagnosed blocking set**: CI failures by category, coverage gaps as uncovered lines. It fixes and pushes nothing (its Step 3). Flaky and infrastructure failures come back reported, not fixed — they are the user's call, never a blind re-run. If the set is empty, there is nothing to fix: on `TERMINAL_PASS` proceed to Step 8 — and on a `TERMINAL_FAIL` whose only failure is the excepted rate-limited `CodeRabbit` check below, likewise. **On `TERMINAL_FAIL`, route every failing check by its owner before concluding anything** — the CI reference excludes the checks other sources own, so an empty set does not mean every failure was transient:
-
-- a failing **`CodeRabbit` check** is CodeRabbit's, never a CI fix and never flaky. **If Step 6.3 already recorded CodeRabbit `skipped (rate-limited)` with everything it delivered settled, AND the check's own result on `CANDIDATE_HEAD` names the rate limit as its only failure — confirmed exactly as Step 8.1's exception requires — that failure is Step 8.1's named exception:** it does not loop, does not count against the 3-iteration budget below, and on its own does not stop you proceeding to Step 8 — otherwise the exception could never be reached. Any other failing `CodeRabbit` check — including one whose failure reason you cannot read on this head — returns to Step 6.3's CodeRabbit path (`fx-review with coderabbit`, its rate-limit degradation included);
-- a failing **`codecov/*` status** is Codecov's: act on the `codecov` result this call returned — a coverage gap is in the blocking set; a status failing with no patch gap is reported as Codecov's for the user's decision (`resolve-pr-feedback`'s `references/codecov.md` § Assess);
-- **On `NOT_CONFIGURED`**, nothing is fixable and nothing loops: the CI result is a base-branch conflict — the blocking finding § Error Handling → Git conflict stops on — or the "no CI ran on head" hand-back; the Codecov result is `not configured` (gates nothing) or the "did not report on head" hand-back. STOP and report both; Step 8.1's CI gate cannot pass on a head with no CI;
-- only a failure **no source owns**, categorised flaky or infrastructure by the CI reference, is the STOP: report it with the evidence. Coverage gets one fix iteration of the three below (`references/codecov.md` § Hand-off); gaps still open after it are reported to the user, not looped on.
-
-**While a no-change escalation is in force for this PR, fix nothing here:** report the returned set to the user with the escalation, and push or relaunch nothing until they decide (`references/scope-contract.md` § Convergence). Otherwise, **fix the returned set through Step 6.2** — one fix agent, one commit series, one push — **batched with anything else outstanding for this head** (`references/head-discipline.md` § Batch findings): a still-open reviewer thread or a still-failing verification item goes into the same commit series.
-
-**After that push, record the new SHA as `CANDIDATE_HEAD`, apply 6.1's material-change test to the delta, and re-enter Step 6.3 before Step 7.0.** Where that test fires, its delta-scoped local-review re-entry runs first, and 6.1's blocking-finding consequence governs whatever that re-entry reports; a CI fix that only corrected a line falls straight through it. A CI fix is a push like any other (`references/head-discipline.md` § The candidate head — every push after step 6 re-enters at step 7): the new head carries commits no reviewer has read, and Copilot does not re-review a push on its own, so its waiter is relaunched for the delta first. Only once 6.3 has converged on the new head does the CI wait restart against it — otherwise Step 8.1 finds a reviewed SHA that is not the head and needs a fix at exactly the point where nothing may push. Under a no-change escalation in force for this PR there is no such push, so nothing here is relaunched or re-covered until the user decides (`references/scope-contract.md` § Convergence). This creates a loop:
-
-```
-Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, sources: ci,codecov) → blocking set
-                       → Step 6.2 (batched fix, one push)
-                       → 6.1 material-change test → Step 6.3 (re-cover the new head)
-                       → Step 7.0 → Step 7.1 (wait) → ...
-                       (none of it while a no-change escalation is in force — scope-contract.md § Convergence)
-```
-
-**⚠️ Maximum 3 iterations.** Track the current iteration count. If checks still fail after 3 fix attempts, STOP and report the persistent failures to the user with full details.
+On every terminal verdict for `CANDIDATE_HEAD`, run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2, and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
 
 **⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
 
@@ -1041,53 +602,7 @@ duvet= type=implication
 duvet# A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
 -->
 
-```bash
-# 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
-#    named rate-limit exception in the checklist below
-gh pr checks [NUMBER]
-
-# 2. Automated reviewers — MUST be settled and resolved (if not already done in Step 6.3)
-# Reuse Step 6.3 evidence when it covers the current head SHA. Invoke fx-review
-# with a tool only when its check, threads, or reviewed SHA changed; do not restart
-# a settled review loop solely because finalization was reached.
-# Use fx-review with copilot / with coderabbit — NEVER raw gh api commands. That ban
-# is about reviewers fx-review HAS a reference for (Copilot, CodeRabbit): reaching
-# past one loses its head-SHA scoping. A reviewer with no adapter is the documented exception —
-# settle it by hand per references/scope-contract.md § Injecting the brief into
-# reviews, which is the only route available and is not a bypass.
-```
-```
-Skill tool: skill="fx-review", args="with copilot — [NUMBER] — [STEP 2.5 SCOPE BRIEF VERBATIM]"
-Skill tool: skill="fx-review", args="with coderabbit — [NUMBER] — [STEP 2.5 SCOPE BRIEF VERBATIM]"
-```
-```bash
-# 3. Unresolved review threads — MUST be 0 (across ALL reviewers, human included)
-# `gh pr view` cannot return review threads (`--json reviewThreads` is rejected as an
-# unknown field). First run `github` → references/graphql-patterns.md § Pagination
-# Pattern for this PR — its whole sequence, not an excerpt: the
-# `gh api graphql --paginate --slurp` read into PAGES, then every fail-closed check
-# it makes (gh's exit status; `.errors` in any page; the reviewThreads connection
-# present in every page; the accumulated node count equal to totalCount). That
-# sequence is what assigns the set this gate counts:
-#
-#   ALL_THREADS=$(jq '[.[].data.repository.pullRequest.reviewThreads.nodes[]]' <<< "$PAGES")
-#
-# If ANY step of it fails, the gate is UNMET and goes to the user as a failed read —
-# never a count, never 0, never a one-page fallback. An empty or unset ALL_THREADS
-# is not "no threads". Only after every check passed:
-jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
-# Classify each unresolved thread by its first comment's author. One with no
-# readable author cannot be shown to be automated, so treat it as a person's.
-# An unresolved thread opened by a person is a STOP, not a thread to settle — see the
-# checklist below.
-
-# 4. Codecov — Step 7.2's codecov result for MERGE_HEAD: `not configured`, or clean
-#    per resolve-pr-feedback's references/codecov.md — 0 missing lines in the comment
-#    AND codecov/* statuses passing. A green codecov/patch alone is not the gate, and
-#    `configured, no report on head` is UNMET: report it to the user, never merge.
-#    Reuse that result when it names MERGE_HEAD; it is evidence about one SHA.
-```
-
+**Read `references/merge-gate-checks.md` before verifying any gate.** It holds the commands that verify each one against `MERGE_HEAD`: the CI checks, the automated reviewers through `fx-review`, the unresolved-thread count read fail-closed, and Codecov.
 **Merge gate checklist (every item must pass):**
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
@@ -1244,44 +759,10 @@ After this handoff, a later user message such as "merge it" is a standalone mech
 
 ## Sub-Agent Quick Reference
 
-All sub-agents are launched via the Agent tool. Each loads its skill via the Skill tool inside the sub-agent.
-
-| Step | Skill to Load | Skill Name |
-|------|---------------|------------|
-| 2 | Requirements Analyzer | `requirements-analyzer` |
-| 4,4.6.4,6.2 | Implementer | `dev`, in its **Implementer** role (Step 4 also writes the task-tracking update; Step 6.2 is ONE batched fix pass, not one per finding) |
-| 4.5 | Pre-PR Self-Review | `fx-review with local` (`codex` or `claude` by host, the ONLY local reviewer) — initial pass complete, then one batched fix; blocking findings resolved, latest affected delta verified |
-| 4.6.2 | Browser Verification | `verify-web-change` (pre-PR, against the branch) |
-| 6.3 | Copilot Review | `fx-review with copilot` (waiter backgrounded, concurrent with CodeRabbit) |
-| 6.3 | CodeRabbit Review | `fx-review with coderabbit` (PR-level only, waiter backgrounded, concurrent with Copilot; classify/deduplicate feedback and verify only affected deltas within bounds) |
-| 6.3, 7.2 | PR Feedback Resolver | `resolve-pr-feedback` (coordinator session; scoped by `sources:` — `fx-review`'s Copilot and CodeRabbit references call it for their own source, Step 7.2 for `ci,codecov`; one round — it returns each source's next wait or re-request for you to run) |
-
-**Pattern for every sub-agent call:**
-```
-Agent tool:
-  prompt: "Load the [skill-name] skill (Skill tool: skill='[full-skill-name]'), then: [task]"
-  description: "[summary]"
-```
-
-An implementation spawn names the role as well: `Load the dev skill (Skill tool: skill='dev') and act in its Implementer role, then: [task]`.
+The step-by-step table of sub-agents and the skill each loads: `references/quick-reference.md` § Sub-Agent Quick Reference.
 
 ---
 
 ## Success Criteria
 
-Workflow complete when ALL true:
-- ✅ Feature branch created from main
-- ✅ Requirements documented
-- ✅ Implementation outline produced (or the approved change document's task list adopted as the plan)
-- ✅ Code implemented by an Implementer sub-agent (`dev`, Implementer role) with atomic commits, task tracking included
-- ✅ Pre-PR local review completed (or permitted degradation documented), findings classified in the shared ledger, blocking findings resolved, and the latest affected delta verified within the stopping bounds
-- ✅ Browser and programmatic test-plan verification done BEFORE the PR was opened
-- ✅ Candidate head frozen and recorded before hosted review and CI (Step 4.7)
-- ✅ PR created with description (including links to related specs/changes and the verified test plan)
-- ✅ ALL test plan items settled: browser-verified, programmatically verified, user-confirmed manual verification, or explicitly accepted by the user as a known failure or as knowingly unverified (NEVER silently skipped, and never shipped past the gates merely annotated)
-- ✅ PR test plan items checked off or annotated with verification results in the PR description
-- ✅ Head, metadata and integration check done (Step 6.1), findings batched into the same fix push as the hosted reviewers'
-- ✅ Automated review feedback classified and settled; blocking findings resolved and the latest affected delta verified without unrelated review restarts
-- ✅ CI waited on only after review converged, and green on the exact merge SHA (Step 8.1's rate-limited `CodeRabbit` exception aside)
-- ✅ Task tracking docs verified present in the diff — not committed after the merge gates ran
-- ✅ User notified, awaiting merge approval
+The checklist of when this lifecycle is complete: `references/quick-reference.md` § Success Criteria.

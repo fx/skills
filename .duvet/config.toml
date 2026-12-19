@@ -83,6 +83,20 @@ pattern = "skills/**/SKILL.md"
 type = "implication"
 comment-style = { meta = "duvet=", content = "duvet#" }
 
+# `dev` and `team` keep part of their procedure in `references/` so that each
+# SKILL.md stays under the size some hosts will load. Annotations move with the
+# sentences they cite, so those files are sources too. A pattern that matches no
+# file is harmless.
+[[source]]
+pattern = "skills/dev/references/*.md"
+type = "implication"
+comment-style = { meta = "duvet=", content = "duvet#" }
+
+[[source]]
+pattern = "skills/team/references/*.md"
+type = "implication"
+comment-style = { meta = "duvet=", content = "duvet#" }
+
 [report.snapshot]
 enabled = true
 path = ".duvet/snapshot.txt"

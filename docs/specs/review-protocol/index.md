@@ -126,7 +126,8 @@ None recorded. The rules above are stated in `fx-review` and applied, without di
 - [Agent Authority](../fx-dev-authority/index.md) — who may widen the work a run delivers
 - [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) — requirement level keywords
 - `skills/fx-review/SKILL.md` — the canonical review procedure
-- `skills/dev/SKILL.md` — the finding ledger and how the lifecycle applies the triage
+- `skills/dev/SKILL.md` — how the lifecycle applies the triage
+- `skills/dev/references/finding-ledger.md` — the finding ledger
 - `skills/team/SKILL.md` — the coordinator's reviewer policy
 - `skills/resolve-pr-feedback/SKILL.md` — the one-round thread resolver
 - `skills/dev/references/scope-contract.md` — the definitions the triage applies
