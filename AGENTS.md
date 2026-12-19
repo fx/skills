@@ -23,7 +23,7 @@ skills/<name>/
 
 Flat only. The [`skills`](https://github.com/vercel-labs/skills) CLI supports category subdirectories, but they do not namespace anything — the installed name is still the leaf directory name — so they would add nesting without buying separation.
 
-`docs/specs/` holds the specs that constrain skill behavior; `.duvet/config.toml` links spec requirements to the `SKILL.md` sentences that carry them.
+`docs/specs/` holds the specs that constrain skill behavior; `.duvet/config.toml` links spec requirements to the sentences that carry them, in each `SKILL.md` and in the `references/` of `dev` and `team`.
 
 ## Naming
 
@@ -127,6 +127,7 @@ This applies to skill bodies, references, scripts, test fixtures, and commit mes
 - **Explain non-obvious rules.** A rule whose reason is missing gets relaxed by the next editor who cannot see the failure it prevents.
 - **One source of truth.** Shared review procedure lives in `fx-review`; its per-tool references (and `resolve-pr-feedback`'s per-source references) describe only their own tool's mechanics. A copied rule is a rule that will drift, and the stale copy is reliably the narrower one.
 - **Prefer `references/`** over inflating `SKILL.md`. The body is always in context; references are read on demand.
+- **Keep every `SKILL.md` at or under 60,000 bytes** (`wc -c`). Some hosts refuse to load a skill larger than 64 KiB, so an oversized skill silently never loads; the margin below that limit leaves room for edits. Move detail into the skill's `references/`, with a pointer in `SKILL.md` saying when to read it. CI enforces the budget (`.github/workflows/duvet.yml`).
 
 ## Specs and duvet
 

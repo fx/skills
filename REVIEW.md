@@ -27,6 +27,10 @@ reference another file.
 - Names are bare by default; `fx-` only on a name a host agent reserves. Flag a prefix on a name no host reserves, and a reserved name left unprefixed. `fx-review` and `fx-upgrade` are the current cases; `fx-setup` keeps its prefix because it predates this rule — do not suggest renaming or shortening any of the three.
 - A renamed skill must have every cross-reference updated. Flag a rename whose old name still appears anywhere under `skills/` or `docs/`.
 
+### Skill Size
+
+- Flag any `SKILL.md` over 60,000 bytes (`wc -c`): some hosts refuse to load a skill larger than 64 KiB. Detail belongs in that skill's `references/`, with a pointer in `SKILL.md` saying when to read it.
+
 ### Host Portability
 
 - Flag a host limitation stated as a universal. "Teammates cannot spawn teammates" is Claude Code's constraint, not Codex's — it belongs in a host-notes block, not an architectural rule. A rule holding on every host must say so, and why.
