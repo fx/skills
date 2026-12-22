@@ -50,7 +50,7 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
 
   SECTION: [REQ-008: A Person's Review Thread Gates the Merge](#req-008-a-person-s-review-thread-gates-the-merge)
     TEXT[!MUST,implication]: A pull request MUST NOT be merged over an unresolved review thread opened by a person.
-    TEXT[!MUST,implication]: An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands that pull request back to the user, except a `team` run settling a thread on a pull request it opened.
+    TEXT[!MUST,implication]: An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands a pull request with an unresolved one back to the user, except a `team` run settling a thread on a pull request it opened.
     TEXT[!MUST,implication]: A `team` run MUST NOT dismiss a person's request for changes, or merge a pull request while one stands or a required approval is missing.
 
   SECTION: [REQ-009: Gate Evidence Covers the Commit Being Merged](#req-009-gate-evidence-covers-the-commit-being-merged)

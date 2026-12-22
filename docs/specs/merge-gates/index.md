@@ -81,7 +81,7 @@ A thread a person opened is a conversation between the user and their reviewer. 
 
 A pull request MUST NOT be merged over an unresolved review thread opened by a person.
 
-An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands that pull request back to the user, except a `team` run settling a thread on a pull request it opened.
+An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands a pull request with an unresolved one back to the user, except a `team` run settling a thread on a pull request it opened.
 
 A `team` run MUST NOT dismiss a person's request for changes, or merge a pull request while one stands or a required approval is missing.
 

@@ -44,9 +44,8 @@ Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-
 # and threads whose rule that push landed annotated `review rule in <sha>`
 # — handed an UN-fixed blocking disposition, it returns it to you unfixed and
 # leaves its thread open. Where a scope-contract.md § Convergence signal fires,
-# settle it before any of this (references/review-decisions.md). Only a change
-# you replace gets `escalation: no-change (in force)`: it spawns no fix teammate,
-# pushes nothing, and its blocking findings and rules go to the replacement.
+# settle it before any of this (references/review-decisions.md): a change you
+# replace or record as blocked gets no fix teammate, push or resolver call.
 ```
 
 <!--

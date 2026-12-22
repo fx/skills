@@ -637,7 +637,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
   <!--
   duvet= docs/specs/merge-gates/index.md#req-008-a-person-s-review-thread-gates-the-merge
   duvet= type=implication
-  duvet# An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands that pull request back to the user, except a `team` run settling a thread on a pull request it opened.
+  duvet# An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands a pull request with an unresolved one back to the user, except a `team` run settling a thread on a pull request it opened.
   -->
   **An unresolved thread opened by a person is a STOP that hands the PR back to the user, never a thread you settle:** do not reply to it and do not resolve it — that conversation is between the user and their reviewer, and `fx-review` and `resolve-pr-feedback` never touch human threads either. Leave this gate unmet, finish everything else, and report the PR in Step 8.4 as blocked on human review — except under `team`, which settles it on a PR its run opened (`team` → `references/review-decisions.md`)
 
@@ -700,7 +700,7 @@ duvet# A pull request MUST NOT be merged over an unresolved review thread opened
 <!--
 duvet= docs/specs/merge-gates/index.md#req-008-a-person-s-review-thread-gates-the-merge
 duvet= type=implication
-duvet# An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands that pull request back to the user, except a `team` run settling a thread on a pull request it opened.
+duvet# An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands a pull request with an unresolved one back to the user, except a `team` run settling a thread on a pull request it opened.
 -->
 
 **If `references/scope-contract.md` § Convergence's no-change or non-convergence signal escalated a reviewer and the user has not yet decided**, replace the last line with `Blocked on review escalation — not merge-ready:` followed by that reviewer, its rounds, the findings with their dispositions, the rules recorded, every rule held since, and every blocking finding left open and unfixed under the escalation.
