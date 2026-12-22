@@ -51,7 +51,7 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
 -->
 
 **NEVER leave comments directly on GitHub PRs.** This is strictly forbidden:
@@ -59,12 +59,12 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 - ❌ `gh pr review --comment` - FORBIDDEN
 - ❌ `gh pr comment` - FORBIDDEN
 - ❌ `gh api` mutations that create new reviews or PR-level comments - FORBIDDEN
-- ❌ Responding to human review comments - FORBIDDEN
+- ❌ Responding to human review comments - FORBIDDEN, with the one `team` exception below
 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
 -->
 
 **The ONLY permitted interaction with review threads:**
@@ -73,7 +73,7 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 
 **The line is automated versus human, not Copilot versus everything else.** Copilot and CodeRabbit are the two `resolve-pr-feedback` has thread references for, and the merge gates below require CodeRabbit's delivered threads to be resolved — so a Copilot-only reading of this rule contradicts them. Any other bot a repo has configured is settled the same way, by hand, since no skill adapts it (`[SKILLS_DIR]/dev/references/scope-contract.md` § Injecting the brief into reviews).
 
-**Never respond to or interact with human reviewer comments.** Human threads are out of scope and must never be touched, replied to, or resolved — only automated feedback is addressed.
+**Never respond to or interact with human reviewer comments.** Human threads are out of scope and must never be touched, replied to, or resolved — only automated feedback is addressed. **One exception:** a `team` coordinator replies to and resolves a person's thread on a pull request its own run opened, as `team` → `references/review-decisions.md` says. No other agent, skill or pull request qualifies.
 
 ## ⛔ PR Merge Requirements (CRITICAL — BLOCKING)
 
@@ -102,7 +102,7 @@ duvet# Feedback an automated reviewer already delivered MUST be settled before m
 | CI checks green | `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
 | Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate. One that never arrives is a hand-back to the user, below | ⛔ YES |
 | Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
-| Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — human threads are out of scope and must never be touched | ⛔ YES |
+| Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — a human thread is never part of this gate | ⛔ YES |
 | CodeRabbit review attempted (if GitHub App configured) | Prefer a received review; explicit `skipped (rate-limited)` is acceptable | Optional when rate-limited |
 | CodeRabbit comments resolved (if received) | Resolve **every** thread CodeRabbit already posted, rate limit or not. Throttling waives the review passes that never ran, never a thread already on the PR | ⛔ YES for delivered threads |
 | Codecov clean (if configured) | 0 missing lines in the Codecov comment for the head **and** `codecov/*` statuses pass — a passing `codecov/patch` alone is not enough, and a configured Codecov with no report on the head is unmet (`resolve-pr-feedback`'s `references/codecov.md` § Assess and § Configured; `dev` Step 7.2 assesses it) | ⛔ YES |
@@ -530,12 +530,12 @@ See `references/known-issues.md` for failed approaches and why they don't work.
 
 ### Resolve Copilot Review Threads
 
-**ONLY resolve threads created by an automated reviewer** (see the PR Comments Prohibition above). Never interact with human review threads.
+**ONLY resolve threads created by an automated reviewer** (see the PR Comments Prohibition above). Never interact with human review threads, outside that section's one `team` exception.
 
 Use GraphQL mutations to resolve an automated reviewer's threads:
 
 ```bash
-# Get thread ID (must be an automated reviewer's thread, never a human's)
+# Get thread ID (an automated reviewer's thread, or one under the `team` exception)
 THREAD_ID="<thread-node-id>"   # starts with RT_
 
 # Resolve it

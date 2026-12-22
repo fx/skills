@@ -48,8 +48,10 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
   SECTION: [Merge Gates Apply Regardless of Change Size](#merge-gates-apply-regardless-of-change-size)
     TEXT[!MUST,implication]: The size, triviality, or follow-up status of a pull request MUST NOT be treated as grounds for waiving any merge gate.
 
-  SECTION: [REQ-008: An Open Human Review Thread Hands the Pull Request Back](#req-008-an-open-human-review-thread-hands-the-pull-request-back)
-    TEXT[!MUST,implication]: An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+  SECTION: [REQ-008: A Person's Review Thread Gates the Merge](#req-008-a-person-s-review-thread-gates-the-merge)
+    TEXT[!MUST,implication]: A pull request MUST NOT be merged over an unresolved review thread opened by a person.
+    TEXT[!MUST,implication]: An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands that pull request back to the user, except a `team` run settling a thread on a pull request it opened.
+    TEXT[!MUST,implication]: A `team` run MUST NOT dismiss a person's request for changes, or merge a pull request while one stands or a required approval is missing.
 
   SECTION: [REQ-009: Gate Evidence Covers the Commit Being Merged](#req-009-gate-evidence-covers-the-commit-being-merged)
     TEXT[!MUST,implication]: A pull request MUST be merged only on evidence about the exact commit being merged: its check results taken on that commit, and review that covers every change that commit contains.
@@ -67,11 +69,11 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
     TEXT[!MUST,implication]: Feedback an automated reviewer already delivered MUST be settled before merge even when that reviewer is later rate-limited or reported as not configured.
 
   SECTION: [REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged](#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged)
-    TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+    TEXT[!MUST,implication]: A review loop that reaches its bound MUST be escalated to the user, or in a `team` run to its coordinator, who replaces the change or leaves it blocked, and MUST NOT be treated as grounds to carry the pull request on toward merge.
 
 SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
   SECTION: [REQ-019: No New Pull Request Comments or Reviews](#req-019-no-new-pull-request-comments-or-reviews)
-    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
 
   SECTION: [REQ-020: An Issue Without a Tracker Needs the User's Confirmation](#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation)
     TEXT[!MUST,implication]: Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.

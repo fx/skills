@@ -12,7 +12,7 @@ If the flip is missing when you reach the gates anyway:
 
 1. **Do NOT merge.**
 2. **Spawn a focused fix agent** to flip both files, its prompt carrying the `WRITE TARGETS` line verbatim. Never commit it yourself — SKILL.md § Coordinator Rules: the coordinator writes no code and creates no commits. Commit message: `docs(changes): mark <NNNN> complete`.
-3. Record the resulting SHA as the new candidate head and **re-enter at step 7 of `[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head**, exactly as any other post-candidate push does: re-cover the delta with the hosted reviewers first — Copilot does not re-review a push on its own — then the CI wait, then the gates. Going straight to CI merges a commit no required reviewer has read. While a no-change escalation is in force for the PR (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence), do neither step 2 nor this one: the PR is blocked on that escalation until the user decides.
+3. Record the resulting SHA as the new candidate head and **re-enter at step 7 of `[SKILLS_DIR]/dev/references/head-discipline.md` § The candidate head**, exactly as any other post-candidate push does: re-cover the delta with the hosted reviewers first — Copilot does not re-review a push on its own — then the CI wait, then the gates. Going straight to CI merges a commit no required reviewer has read. While a no-change escalation is in force for the PR (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence), do neither step 2 nor this one: the change is being replaced or is blocked, and a replacement carries the flip.
    <!--
    duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
    duvet= type=implication

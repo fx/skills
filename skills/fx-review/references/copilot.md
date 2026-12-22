@@ -340,9 +340,9 @@ threads are `references/coderabbit.md`'s.
 
 After resolve-pr-feedback completes, verify zero unresolved **Copilot** threads
 remain. The filter on the Copilot login is required, not cosmetic: this gate is
-scoped to Copilot, and `github` forbids touching human review threads at all
-— so counting every unresolved thread makes one open human comment permanently
-unsatisfiable, and this step would re-invoke `resolve-pr-feedback` forever:
+scoped to Copilot, and a person's thread is never settled here — so counting
+every unresolved thread makes one open human comment permanently unsatisfiable,
+and this step would re-invoke `resolve-pr-feedback` forever:
 
 ```bash
 OWNER="${REPO_NWO%%/*}"

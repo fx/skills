@@ -4,7 +4,7 @@
 
 Some of what an agent does under these skills leaves the user's workspace: a comment on a pull request, an issue on a tracker, a fork or a pull request on someone else's project, text published to a public repository, a login. Once taken, those actions are visible to other people and often cannot be withdrawn. This spec states which of them an agent takes on its own, which wait for the user's confirmation, and which it never takes.
 
-Several outward actions are owned elsewhere. Merging is [Agent Authority](../fx-dev-authority/index.md) (who decides) and [Merge Gates](../merge-gates/index.md) (when). A release pull request is never an agent's to merge ([Agent Authority](../fx-dev-authority/index.md), REQ-002). A person's review thread is never replied to or resolved ([Merge Gates](../merge-gates/index.md), REQ-008). An implementer delegate never opens or edits a pull request ([Agent Authority](../fx-dev-authority/index.md), REQ-004).
+Several outward actions are owned elsewhere. Merging is [Agent Authority](../fx-dev-authority/index.md) (who decides) and [Merge Gates](../merge-gates/index.md) (when). A release pull request is never an agent's to merge ([Agent Authority](../fx-dev-authority/index.md), REQ-002). A person's review thread is replied to or resolved only by a `team` run, on a pull request it opened ([Merge Gates](../merge-gates/index.md), REQ-008). An implementer delegate never opens or edits a pull request ([Agent Authority](../fx-dev-authority/index.md), REQ-004).
 
 ## Background
 
@@ -21,9 +21,9 @@ Scope boundaries:
 
 ### REQ-019: No New Pull Request Comments or Reviews
 
-A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly one kind of comment: a reply on a thread an automated reviewer already opened, recording how its finding was disposed of. Everything else the run has to say goes to the user or its coordinator.
+A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly one kind of comment: a reply on an existing review thread, recording how its finding was disposed of. The thread is an automated reviewer's, or, where an unattended `team` run answers for the user, a person's on that run's own pull request. Everything else the run has to say goes to the user or its coordinator.
 
-An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
 
 #### Scenario: A review round is settled
 
@@ -36,6 +36,12 @@ An agent following the `github` or `fx-review` skill MUST NOT create a new pull 
 - **GIVEN** an open thread from an automated reviewer whose finding the approved scope excludes
 - **WHEN** the thread is settled
 - **THEN** the agent replies on that thread with the deferral and resolves it, and adds no comment anywhere else on the pull request
+
+#### Scenario: A team run answers a person
+
+- **GIVEN** a `team` run and a person's review thread on a pull request it opened
+- **WHEN** the run settles the thread
+- **THEN** it replies on that thread only, and posts no pull request comment or review
 
 ### REQ-020: An Issue Without a Tracker Needs the User's Confirmation
 
@@ -133,7 +139,7 @@ While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT ru
 
 REQ-019 is stated by `github` and `fx-review`. `dev` loads `github` for its pull request operations and `fx-review` for each review, and `resolve-pr-feedback` loads `fx-review` first, so the rule binds those workflows through them.
 
-REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply ([Merge Gates](../merge-gates/index.md), REQ-008).
+REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply, except in a `team` run on a pull request it opened ([Merge Gates](../merge-gates/index.md), REQ-008).
 
 ### The Upstream Contribution as One Outward Path
 
@@ -171,3 +177,4 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 | Date | Change | Document |
 |------|--------|----------|
 | 2026-12-04 | Spec created from the skills as they stand: REQ-019 through REQ-024 — no new pull request comments or reviews, confirmation before an issue where no tracker exists, `upstream-contrib`'s confirmed target and fork, consumer confidentiality, its stop at the upstream pull request, and no interactive authentication | — |
+| 2026-12-22 | REQ-019 also allows a `team` run to reply on a person's review thread on a pull request that run opened | — |

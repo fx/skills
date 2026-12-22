@@ -48,8 +48,8 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
   duvet= type=implication
   duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
   -->
-- **Decides non-convergence itself.** Where a review loop's non-convergence signal fires, `dev` stops and asks the user; `team` divides the change into smaller PRs, carries each one to merge, and keeps going. **Read `references/non-convergence.md` as soon as the signal fires**, before any fix or push.
-- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule or `references/non-convergence.md` — then shuts down (STEP 4).
+- **Settles every review escalation itself.** Where `dev` stops a review loop and asks the user, `team` decides, acts and keeps going. **Read before any fix or push:** `references/non-convergence.md` as soon as that signal fires, and `references/review-decisions.md` on any other escalation or a person's review thread, request for changes or missing approval.
+- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule, `references/non-convergence.md` or `references/review-decisions.md` — then shuts down (STEP 4).
 
 Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the four points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.
 
@@ -160,16 +160,10 @@ Stop and inform the user **only** when a task requires something the approved co
 - An architectural decision no approved document has made
 - A migration, dependency, or breaking change the contract never mentioned
 - A destructive or irreversible action not implied by the request
-- An unresolved review thread opened by a person on one of your PRs.
-  <!--
-  duvet= docs/specs/merge-gates/index.md#req-008-an-open-human-review-thread-hands-the-pull-request-back
-  duvet= type=implication
-  duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
-  -->
-  That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
-- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user — other than its non-convergence signal, which you settle yourself (`references/non-convergence.md`). Its gate stays unmet and the PR stops as that section says until the user decides, so push nothing further to it and never merge over it: record the PR as `blocked on review escalation — reported, not merged`, with every blocking finding left open and unfixed under it, and carry on with every other PR
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
+
+**A review escalation, or a person's review thread, is not a stop:** settle it yourself (`references/review-decisions.md`, `references/non-convergence.md`).
 
 This rule and the "do NOT pause to confirm scope" rule above are the same rule seen from two sides: **the user's scope is authoritative — execute all of it without asking, and none of what lies outside it without asking.**
 
@@ -339,13 +333,19 @@ duvet= type=implication
 duvet# A timeout, a pending result, a failed or partial read, or the absence of CI MUST NOT be treated as a passing merge gate.
 -->
 
+<!--
+duvet= docs/specs/merge-gates/index.md#req-008-a-person-s-review-thread-gates-the-merge
+duvet= type=implication
+duvet# A pull request MUST NOT be merged over an unresolved review thread opened by a person.
+-->
+
 | # | Gate | How to verify | Blocking? |
 |---|------|--------------|-----------|
 | 1 | **CI checks green** | `gh pr checks <NUMBER>` — every check must pass, the `CodeRabbit` check included, with the one exception `dev` Step 8.1 names: a `CodeRabbit` check whose own result on the merge head names the rate limit as its only failure — confirmed on that SHA as Step 8.1 prescribes, never inferred from gate 2b's record alone — once gate 2b recorded `skipped (rate-limited)`. One failing for any other reason, or whose reason cannot be read, blocks | YES |
 | 1b | **Codecov clean (if configured)** | `dev` Step 7.2's `codecov` result for the head: `not configured`, or 0 missing lines in the Codecov comment with `codecov/*` statuses passing — a green `codecov/patch` alone does not pass, and `configured, no report on head` is unmet and goes to the user | YES |
 | 2 | **Copilot review RECEIVED and feedback RESOLVED** | Invoke `fx-review with copilot` — confirm 0 unresolved Copilot threads and a clean newest head review (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b) | YES |
 | 2b | **CodeRabbit reviewed or correctly degraded** | Invoke `fx-review with coderabbit`: prefer a passing check with received feedback resolved; if CodeRabbit rate-limits, report once, resolve what it already delivered (blocking findings fixed, every posted thread settled), and record `skipped (rate-limited)` without blocking. That record does not by itself excuse a red `CodeRabbit` check: gate 1's exception still requires the check's own result on the merge head to name the rate limit and nothing else | NO when rate-limited |
-| 2c | **No unresolved human review thread** | Read every thread per `github` → `references/graphql-patterns.md` § Pagination Pattern, as `dev` Step 8.1's thread gate runs it (`gh pr view` cannot return threads). A failed or short read leaves this gate unmet — never "no threads". A thread whose opening comment has no readable author counts as a person's. An unresolved thread opened by a person is a STOP for this PR, not a thread to settle: do not reply, do not resolve, do not merge — record it `blocked on human review — reported, not merged` and carry on with every other PR (sprawl STOP rule) | YES |
+| 2c | **No unresolved human review thread, request for changes or missing approval** | Read every thread per `github` → `references/graphql-patterns.md` § Pagination Pattern, as `dev` Step 8.1's thread gate runs it (`gh pr view` cannot return threads). A failed or short read leaves this gate unmet — never "no threads". A thread whose opening comment has no readable author counts as a person's. Settle a person's thread per `references/review-decisions.md`, never merge over one, and read requests for changes and the required approval as that file says. What only the person can lift leaves the PR `blocked on human review — reported, not merged`; carry on with every other PR | YES |
 | 3 | **Implementation matches spec/task** | Read the diff and verify against requirements | YES |
 | 4 | **Spec task marked complete** | Per `dev` Step 8.2 — the `[DOC_PATH]` diff check; N/A when `[DOC_PATH]` is `none` | YES |
 | 5 | **PR description is clear** | Read PR body | YES |
@@ -412,7 +412,7 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 
 ## STEP 4: Shutdown
 
-When every task's change is merged — or divided into pieces that are each merged or blocked, or blocked and reported, with or without a PR (sprawl STOP rule, `references/non-convergence.md`), such as a PR blocked on human review, which the final summary lists:
+When every task's change is merged — or divided into pieces that are each merged or blocked, or blocked and reported, with or without a PR (sprawl STOP rule, `references/non-convergence.md`, `references/review-decisions.md`), such as a PR blocked on human review, which the final summary lists:
 
 **Checks 1 and 2 apply to merged work only.** A blocked PR's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
 
@@ -428,7 +428,7 @@ When every task's change is merged — or divided into pieces that are each merg
    git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's, a blocked change's or a divided change's branch
    ```
 5. **There is no teardown step.** Do not look for one, and on Claude Code do not call `TeamDelete` — it no longer exists. Session-scoped team state is cleaned up automatically on exit; a shared task list that persists locally does so by design, so resumed sessions keep their tasks. That is expected, not a leak. Your only manual cleanup is the worktrees in step 4.
-6. Report final summary to user — merged PRs, then every blocked PR, or blocked change with no PR yet, with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it, and every divided change as `references/non-convergence.md` § Report it says
+6. Report final summary to user — merged PRs, then every blocked PR, or blocked change with no PR yet, with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it, every divided change as `references/non-convergence.md` § Report it says, and every decision `references/review-decisions.md` had you make
 
 ---
 
