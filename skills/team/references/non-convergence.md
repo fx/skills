@@ -21,7 +21,7 @@ Record the change as blocked instead, with or without a PR, keep its branch and 
 ## Carry each piece to merge
 
 - Each piece is a change of its own: a new branch and worktree off the base, an implementer spawned with the template that takes the piece's code from the stopped branch, its own review counts, the full `dev` lifecycle, and the MERGE GATE CHECKLIST. Order the pieces per `pr-size.md` § How to split. A task that depended on the stopped change waits for the pieces it needs.
-- The pieces join the change's other PRs, if it has any: only the final PR of the whole change flips its Status (`status-flip.md`) or closes its issue.
+- Of all the PRs the original change needs, these pieces included, only the last one, merged after every other, flips its Status (`status-flip.md`) or closes its issue.
 - **The stopped PR is never pushed to, force-pushed or merged, and its threads stay as they are.** Once the first piece's PR is open, edit the stopped PR's description to link it and name the pieces still to come, then close it with no comment. Add each later PR's link as it opens. Read its threads again just before closing: where a person has opened one, leave the PR open and record it and its unmerged pieces as blocked on human review.
 - Keep the stopped branch, local and remote. Where the signal fired before any PR existed, there is nothing else to close.
 
