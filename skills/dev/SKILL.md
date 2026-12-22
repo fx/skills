@@ -165,7 +165,7 @@ Every long wait in this lifecycle — reviewer waiters, the CI waiter, sub-agent
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#req-007-scope-growth-needs-the-user-s-approval
 duvet= type=implication
-duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
+duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied (except where a `team` run divides work already approved), or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 -->
 
 **When the work outgrows the request, stop and tell the user.** Do not silently

@@ -33,7 +33,7 @@ SPECIFICATION: [Agent Authority](docs/specs/fx-dev-authority/index.md)
     TEXT[!MUST,implication]: Implementation MUST NOT begin against a contract document whose approval for implementation cannot be confirmed.
 
   SECTION: [REQ-007: Scope Growth Needs the User's Approval](#req-007-scope-growth-needs-the-user-s-approval)
-    TEXT[!MUST,implication]: Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
+    TEXT[!MUST,implication]: Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied (except where a `team` run divides work already approved), or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 
   SECTION: [Spec Writer Touches Only the Docs Tree](#spec-writer-touches-only-the-docs-tree)
     TEXT[!MUST,implication]: The `spec-writer` skill MUST NOT create or modify any file outside the `docs/` tree.

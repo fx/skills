@@ -195,17 +195,23 @@ Implementation MUST NOT begin against a contract document whose approval for imp
 
 An approved contract is only a bound if the run keeps to it. Work that needs materially more than the request or contract implies is work the user never approved, however reasonable it looks from inside the run, so the run delivers what is in scope, stops, and reports the rest. Where the contract is a change document, the approval it needs takes the form of an amendment to that document.
 
-Growth is measured against what the request's own framing implies, so the threshold moves with it: a request framed as narrow stops at any overrun, and one framed as open-ended has already authorized depth and stops only at an architectural fork or an irreversible action. For `team`, the only trigger is work outside the approved spec, change document, or task list — never duration, task count, or effort.
+Growth is measured against what the request's own framing implies, so the threshold moves with it: a request framed as narrow stops at any overrun, and one framed as open-ended has already authorized depth and stops only at an architectural fork or an irreversible action. For `team`, the only trigger is work outside the approved spec, change document, or task list — never duration, task count, or effort. Nor is it growth for `team` to divide approved work among more pull requests than the request implied, unless the user explicitly asked for a single one: the same work lands, through the same gates.
 
 Work inside the request's natural boundary is not growth and needs no approval: tests for the code the change writes, documentation the change invalidates, fixing a build or test the change broke, following an approved document to completion, and fixing every blocking review finding — including one in the out-of-scope class that blocks by its materiality, which is fixed without an amendment.
 
-Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
+Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied (except where a `team` run divides work already approved), or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 
 #### Scenario: A task reaches beyond the approved scope
 
 - **GIVEN** a `team` run whose next task requires work no approved document covers
 - **WHEN** the run reaches that task
 - **THEN** it completes the tasks that are covered and reports the uncovered one as blocked rather than deciding for the user
+
+#### Scenario: A team run divides a change that review cannot settle
+
+- **GIVEN** a `team` run whose pull request keeps drawing new blocking findings because it is too large
+- **WHEN** the run divides that approved work into smaller pull requests
+- **THEN** it does so without asking the user, and each one meets every merge gate before it merges
 
 #### Scenario: A dev change turns out to need a migration
 
@@ -298,3 +304,4 @@ The skills contain a great deal of ordering: numbered SDLC steps, review passes,
 | 2026-10-09 | Added Implementer Delegates Hold No Merge Authority — `dev` gains an Implementer role that replaces the removed `coder` skill as the delegate every coordinator sends implementation to | — |
 | 2026-12-03 | Required Checks Gate Every Merge names its one exception — a `CodeRabbit` check whose own result on the merged commit names a rate limit as its only failure, once the degradation is recorded and its delivered feedback is settled — with a scenario; the human-thread open question is resolved (an open human thread hands the pull request back to the user in both `dev` and `team`) | — |
 | 2026-12-04 | Trimmed to authority. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved to [Merge Gates](../merge-gates/index.md) with their scenarios, as did the human-thread design note and its resolved open question. Added REQ-001 through REQ-007: the `dev` handoff, release pull requests, the `team` coordinator never committing, Implementer delegates not driving the pull request, `resolve-pr-feedback` leaving the branch alone under a coordinator, the approved contract, and scope growth needing the user's approval. The "user approves the merge" scenario was replaced by REQ-001's post-handoff scenarios, and "A task reaches beyond the approved scope" moved under REQ-007. The `team` coordinator-commit open question is resolved by REQ-003 | — |
+| 2026-12-22 | REQ-007 lets a `team` run divide already approved work among more pull requests than the request implied, unless the user explicitly asked for a single one, with a scenario for a change that review cannot settle | — |

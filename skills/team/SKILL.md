@@ -48,9 +48,10 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
   duvet= type=implication
   duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
   -->
-- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule — then shuts down (STEP 4).
+- **Decides non-convergence itself.** Where a review loop's non-convergence signal fires, `dev` stops and asks the user; `team` divides the change into smaller PRs, carries each one to merge, and keeps going. **Read `references/non-convergence.md` as soon as the signal fires**, before any fix or push.
+- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule or `references/non-convergence.md` — then shuts down (STEP 4).
 
-Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the three points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.
+Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the four points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.
 
 ### Restated here because they did not survive by reference
 
@@ -150,7 +151,7 @@ Before spawning anything, write down the **Scope Brief**. It is what every teamm
 <!--
 duvet= docs/specs/fx-dev-authority/index.md#req-007-scope-growth-needs-the-user-s-approval
 duvet= type=implication
-duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied, or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
+duvet# Work that needs materially more than the request or approved contract implies — such as a subsystem the user never named, a migration, dependency, or breaking change, several pull requests where one was implied (except where a `team` run divides work already approved), or an architectural decision the user has not made — MUST NOT be implemented without the user's approval.
 -->
 
 Stop and inform the user **only** when a task requires something the approved contract does not cover:
@@ -166,7 +167,7 @@ Stop and inform the user **only** when a task requires something the approved co
   duvet# An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
   -->
   That conversation is the user's: never reply to it or resolve it, and never merge over it. Record the PR as `blocked on human review — reported, not merged` (MERGE GATE CHECKLIST gate 2c)
-- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user. Its gate stays unmet and the PR stops as that section says until the user decides, so push nothing further to it and never merge over it: record the PR as `blocked on review escalation — reported, not merged`, with every blocking finding left open and unfixed under it, and carry on with every other PR
+- A review loop that `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence escalates to the user — other than its non-convergence signal, which you settle yourself (`references/non-convergence.md`). Its gate stays unmet and the PR stops as that section says until the user decides, so push nothing further to it and never merge over it: record the PR as `blocked on review escalation — reported, not merged`, with every blocking finding left open and unfixed under it, and carry on with every other PR
 
 When that happens, finish every task that IS covered, then report what is blocked and why in two or three sentences. Never halt the whole run for one out-of-contract task.
 
@@ -299,7 +300,7 @@ This is not hypothetical. In an observed run, three implementation agents that o
 
 - **Size every wave to your host's concurrency limit, and read the limit rather than assuming it.** Codex 0.145.0 gives four slots *including the coordinator* — three live teammates, and a fourth spawn queues silently, which is indistinguishable from a hung one. Claude Code does not publish a fixed number; treat a wave beyond a handful as its own risk.
 - Spawn multiple implementers simultaneously for independent tasks — but ONLY after giving each its own **pre-created worktree** per STEP 2.5 (`isolation: "worktree"` does not give a teammate its own worktree — STEP 2.5). Each implementer works in its own worktree on its own branch.
-- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer. If that PR is blocked instead (e.g. on human review), its dependents are blocked with it — report them alongside it, never start them on an unmerged base
+- For dependent tasks, wait until the blocking task's PR is merged before spawning the next implementer. If that PR is blocked instead (e.g. on human review), its dependents are blocked with it — report them alongside it, never start them on an unmerged base. If it was divided, they wait on the pieces they need (`references/non-convergence.md`)
 - After merging, repeat for newly-unblocked tasks
 - If you skip STEP 2.5, you MUST run implementers strictly one-at-a-time (never two alive at once) — concurrent implementers without real worktrees share one working tree and clobber each other
 
@@ -411,23 +412,23 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 
 ## STEP 4: Shutdown
 
-When all tasks are complete and every PR is merged — or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, which the final summary lists:
+When every task's change is merged — or divided into pieces that are each merged or blocked, or blocked and reported, with or without a PR (sprawl STOP rule, `references/non-convergence.md`), such as a PR blocked on human review, which the final summary lists:
 
 **Checks 1 and 2 apply to merged work only.** A blocked PR's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
 
 1. Verify every spec task a **merged** PR completed is marked done — `dev` Step 8.2's check against each merged PR's `[DOC_PATH]`; skip where it was `none`
 2. **In an fx-adopted repo,** **verify every change whose final PR merged is `status: complete`** on `main` — check both `docs/changes/<NNNN>-*.md` front-matter AND `docs/index.yml`. If any are still `draft`, you missed the pre-merge gate; open a corrective PR right now (the goal is the gate catches it pre-merge, but if it slipped, fix it before declaring done). A change whose final PR is blocked stays `draft`: never open a corrective PR for it.
 3. Send shutdown requests to all active teammates (refer to each by `name`); each teammate approves and exits gracefully
-4. **Tear down every worktree created in STEP 2.5, except a blocked PR's.** A blocked PR's worktree and branch survive untouched — the user picks that PR up from them, and its open PR still points at that branch. For each other one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin). Confirm `git worktree list` shows only the main repo plus the blocked PRs' worktrees, and `git status` is clean, before continuing.
+4. **Tear down every worktree created in STEP 2.5, except a blocked PR's or a blocked change's that has no PR yet.** Its worktree and branch survive untouched — the user picks the work up from them, and an open PR still points at that branch. For each other one, in order: remove the `node_modules` symlink first (so `git worktree remove` doesn't traverse into the shared deps), then `git worktree remove --force <path>`, then `git worktree prune`. Delete the branch with `git branch -D <branch>` only if it's unmerged/abandoned (a merged PR's branch is already gone from origin), and never a divided change's stopped branch: its worktree may go, the branch stays. Confirm `git worktree list` shows only the main repo plus those blocked worktrees, and `git status` is clean, before continuing.
 
    ```bash
    rm -f <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>/node_modules
    git worktree remove --force <REPO_ROOT>/[AGENT_DIR]/worktrees/<slug>
    git worktree prune
-   git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's branch
+   git branch -D <branch>   # only if unmerged/abandoned — never a blocked PR's, a blocked change's or a divided change's branch
    ```
 5. **There is no teardown step.** Do not look for one, and on Claude Code do not call `TeamDelete` — it no longer exists. Session-scoped team state is cleaned up automatically on exit; a shared task list that persists locally does so by design, so resumed sessions keep their tasks. That is expected, not a leak. Your only manual cleanup is the worktrees in step 4.
-6. Report final summary to user — merged PRs, then every blocked PR with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it
+6. Report final summary to user — merged PRs, then every blocked PR, or blocked change with no PR yet, with its reason (e.g. the open human review threads), the tasks that depended on it, its tracking left untouched on `main`, and the worktree and branch left in place for it, and every divided change as `references/non-convergence.md` § Report it says
 
 ---
 
@@ -438,7 +439,7 @@ When all tasks are complete and every PR is merged — or blocked and reported u
 - **NEVER push a candidate head or open a PR before `dev` Step 4.5's local review has converged on it** (gate 7).
 - **ALWAYS pass a handle to EVERY spawn** — implementer, verify, fix, anything; `name` on Claude Code, `task_name` on Codex. The handle is what makes the teammate addressable for a correction and identifiable in its report; omitting it produces an anonymous worker you can't steer by name. No exceptions.
 - **NEVER provision or tear down a team.** On Claude Code that means never passing `team_name` (accepted-but-ignored) and never calling `TeamCreate`/`TeamDelete` (removed) — the team is implicit, session-scoped, and cleaned up on exit. On any host: there is nothing to create, so an attempt to create it is a bug.
-- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs in the lead's working directory, and the flag on the call launches a plain subagent instead of a teammate (STEP 2.5). For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's.
+- **NEVER rely on `isolation: "worktree"` for a teammate** — a teammate runs in the lead's working directory, and the flag on the call launches a plain subagent instead of a teammate (STEP 2.5). For any implementers that run concurrently, pre-create real worktrees under `[AGENT_DIR]/worktrees/` and pin each via the prompt preamble (STEP 2.5). If you don't, run implementers strictly one-at-a-time. Always tear the worktrees down in STEP 4 — every one but a blocked PR's or a blocked change's that has no PR yet.
 - **NEVER write code yourself** — all implementation goes through implementers
 - **NEVER create branches or commits** — implementers handle this
   <!--

@@ -462,8 +462,8 @@ which fix invalidated the rejection.
   until the user decides.
 - **Non-convergence — the change is too large to converge** — the signal
   `[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence defines, checked
-  on every pass before Step 5 acts. Escalate with a split proposal and stop the
-  change as that section says; never an exit toward merge.
+  on every pass before Step 5 acts. Stop the change and act as that section
+  says; never an exit toward merge.
 - **A rising blocking count in one class** — the last fix is generating them.
   **Not an exit:** stop fixing instances, fix the cause, and keep looping, so the
   root fix is itself reviewed. It ends the loop only where that cause is a design

@@ -170,7 +170,9 @@ Track findings per pass and watch the shape, not just the count:
   2. **Not shrinking** — three consecutive passes whose count of new blocking findings does not fall and stays above zero.
   3. **Budget** — the 5th or a later pass still raises a new blocking finding.
 
-  **When it fires** — check right after each pass is triaged, before any fix, push, relaunch or re-request it would lead to — stop the loop, measure the diff per `pr-size.md` § Measuring, and escalate to the user with the per-pass blocking trend, where the blockers landed, the measurements, and a split or scope-reduction proposal in the shape of `pr-size.md` § The split proposal. From that round, the change is stopped exactly as under a no-change escalation in force (above): every rule keyed on that applies, so nothing is fixed or pushed, no reviewer is relaunched, and every blocking thread stays open and is reported. Hand a resolver `escalation: no-change (in force)` from the firing pass on — never `(fired)` — so no review-rule entry is pushed that round either; such entries are held and reported. Before a PR exists, that means `dev` Step 4.7 does not run; under `team`, keep the change's worktree and branch as for a blocked PR. Never split, close or force-push an open PR on your own; propose it. It is never an exit toward merge; if the user decides to continue the same change, the counts restart from that decision.
+  **When it fires** — check right after each pass is triaged, before any fix, push, relaunch or re-request it would lead to — stop the loop, measure the diff per `pr-size.md` § Measuring, and escalate to whoever decides — the user, or under `team` its coordinator (below) — with the per-pass blocking trend, where the blockers landed, the measurements, and a split or scope-reduction proposal in the shape of `pr-size.md` § The split proposal. From that round, the change is stopped exactly as under a no-change escalation in force (above): every rule keyed on that applies, so nothing is fixed or pushed, no reviewer is relaunched, and every blocking thread stays open and is reported. Hand a resolver `escalation: no-change (in force)` from the firing pass on — never `(fired)` — so no review-rule entry is pushed that round either; such entries are held and reported. Before a PR exists, that means `dev` Step 4.7 does not run; under `team`, keep the change's worktree and branch as for a blocked PR. Outside `team`, never split, close or force-push an open PR on your own; propose it. It is never an exit toward merge; if the user decides to continue the same change, the counts restart from that decision.
+
+  **Who decides.** The user — except under `team`, where the coordinator settles this signal itself instead of escalating: it divides the change and carries on (`team` → `references/non-convergence.md`). There, a rule that holds this stop "until the user decides" waits on the coordinator, whose decision never resumes the stopped change: only the pieces it is divided into proceed. No other escalation moves to the coordinator.
 
 Report the trend when you stop, so the operator can see the shape rather than take "clean" on trust: *"Findings per pass: 9, 4, 1, 0 blocking. Stopping — three immaterial wording items remain, listed below."*
 
@@ -243,7 +245,7 @@ A loop should almost always end on one of the five signals above, all of which f
 - **Converged** — no blocking finding left unresolved, per § Convergence above. The only successful exit. Note that is the *ledger* test, not a property of the latest pass: a quiet pass with a carried blocker still open is not convergence.
 - **The same disagreement in successive passes** — the trigger defined in § Convergence above, not a looser one. Escalate by name, and do not spend the remaining iterations re-arguing it.
 - **Repeated no-change rounds** — the signal defined in § Convergence above, for a reviewer whose gate needs a clean review. Escalate by name and stop the PR as that section says; the gate stays unmet.
-- **Non-convergence** — the signal defined in § Convergence above: the change is too large to converge. Escalate with a split proposal and stop the change as that section says; the gate stays unmet.
+- **Non-convergence** — the signal defined in § Convergence above: the change is too large to converge. Stop the change and act as that section says; its gate stays unmet.
 - **A rising count of one class** — the last fix is generating them. This is **not an exit**: fix the cause and carry on, so the fix is itself reviewed. It ends the loop only when the cause is a design choice with two defensible answers, which is an escalation to the user. Where the non-convergence signal has fired, that signal governs instead.
 
 Those exits are what keep the loop short; the bound only catches a loop none of them caught. **Do not treat the headroom as licence to keep going** — an iteration that fixes only immaterial items is churn whether it is the 3rd or the 13th, and the convergence rule already forbids it.
@@ -262,7 +264,7 @@ Stop when, mid-task, you find the request needs materially more than its own fra
 
 - Subsystems the user never named must change
 - A migration, dependency, or breaking change is required
-- The work needs several PRs where one was implied
+- The work needs several PRs where one was implied — except under `team` (§ Calibration)
 - An architectural decision the user has not made is now unavoidable
 - A `narrow` request turns out to need `open-ended` work
 
@@ -285,7 +287,7 @@ Over-triggering is its own failure. The rule covers work **outside** the request
 - Reviewer findings classified `required-by-contract` or `regression-caused-by-change` — in scope
 - Ordinary multi-step work that a `normal` request plainly implies
 
-**An autonomous long-running skill** (`team`) exists to run unattended for extended periods. For it the trigger is **only** work outside the approved spec, change document, or task list — never mere duration, task count, or effort. A coordinator working through an approved backlog does not stop to ask permission for the next approved task; it stops when a task requires something the contract does not cover.
+**An autonomous long-running skill** (`team`) exists to run unattended for extended periods. For it the trigger is **only** work outside the approved spec, change document, or task list — never mere duration, task count, or effort. A coordinator working through an approved backlog does not stop to ask permission for the next approved task; it stops when a task requires something the contract does not cover. How it divides approved work among PRs is its own call (`pr-size.md` § Proposing a split).
 
 ### Size signal changes the threshold, not the rule
 
