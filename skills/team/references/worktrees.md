@@ -55,4 +55,4 @@ from it only when your prompt says to.
 
 ## 2.5.4 Track the worktrees for cleanup
 
-Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's, which it leaves in place.
+Remember each `(worktree path, branch, node_modules symlink)` triple you created — STEP 4 must tear them all down, except a blocked PR's or a blocked change's that has no PR yet, which it leaves in place.

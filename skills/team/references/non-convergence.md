@@ -14,20 +14,20 @@ Record the PR as blocked under the sprawl STOP rule instead, and carry on with t
 
 ## Divide the change
 
-1. **Choose the pieces.** Measure the change and write the proposal `[SKILLS_DIR]/dev/references/pr-size.md` § The split proposal describes, then act on it. Split along the independent concerns. Where there is only one, make the smallest useful part the first piece and the rest later pieces.
+1. **Choose the pieces.** Measure the change and write the proposal `[SKILLS_DIR]/dev/references/pr-size.md` § The split proposal describes, then act on it. Split along the independent concerns. Where there is only one, make the smallest useful part the first piece and the rest later pieces. Record each piece's planned size: its changed lines, tests included. Every piece is planned smaller than the change it came from.
 2. **Lose nothing.** Every part of the stopped change, and of the approved scope behind it, belongs to a named piece, recorded as a task with its dependencies. "Deferred" here means a later piece of this run, never dropped work.
-3. **Carry the findings.** Every open blocking finding, and every held review-rule entry, goes to the piece that holds its code — the last of them where it spans several — and into that implementer's prompt with its thread link. Only a fix in that piece discharges a blocker. Give the piece's reviewers the findings already settled on its code too, with their dispositions.
+3. **Carry the findings.** Every open blocking finding, and every held review-rule entry, goes to the piece that holds its code — to every one of them where it spans several, so no piece merges with the defect live — and into the implementer's prompt with its thread link. Only a fix discharges a blocker. Give the piece's reviewers the findings already settled on its code too, with their dispositions.
 
 ## Carry each piece to merge
 
 - Each piece is a change of its own: a new branch and worktree off the base, an implementer spawned with the template that takes the piece's code from the stopped branch, its own review counts, the full `dev` lifecycle, and the MERGE GATE CHECKLIST. Order the pieces per `pr-size.md` § How to split. A task that depended on the stopped change waits for the pieces it needs.
-- Only the last piece closes the issue the change was for, or flips the change doc's Status.
+- One piece completes the change: it merges after all the others have, and it alone carries `Closes #N` for the change's issue and the change doc's Status flip. While any other piece is blocked, that one waits, blocked with it.
 - **The stopped PR is never pushed to, force-pushed or merged, and its threads stay as they are.** Once the first piece's PR is open, edit the stopped PR's description to link it and name the pieces still to come, then close it with no comment. Add each later PR's link as it opens. Read its threads again just before closing: where a person has opened one, leave the PR open and record it and its unmerged pieces as blocked on human review.
 - Keep the stopped branch, local and remote. Where the signal fired before any PR existed, there is nothing else to close.
 
 ## When a piece stops converging
 
-Divide it again the same way, but only into pieces that each have fewer changed lines, tests included, than the one that fired. Where no such division leaves pieces that can ship on their own (`pr-size.md` § How to split) — the first time or any later one — record that PR alone as `blocked on review non-convergence — reported, not merged`, leave its blocking findings open, block only the tasks that depend on it, and carry on with the rest.
+Divide it again the same way, each new piece planned smaller than the one that fired was planned, whatever it has grown to since. Where no such division leaves pieces that can ship on their own (`pr-size.md` § How to split) — the first time or any later one — record that change alone as `blocked on review non-convergence — reported, not merged`, with or without a PR: keep its branch and worktree, leave its blocking findings open, block only the tasks that depend on it, and carry on with the rest.
 
 ## Report it
 

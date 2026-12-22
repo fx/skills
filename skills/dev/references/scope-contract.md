@@ -170,7 +170,7 @@ Track findings per pass and watch the shape, not just the count:
   2. **Not shrinking** — three consecutive passes whose count of new blocking findings does not fall and stays above zero.
   3. **Budget** — the 5th or a later pass still raises a new blocking finding.
 
-  **When it fires** — check right after each pass is triaged, before any fix, push, relaunch or re-request it would lead to — stop the loop, measure the diff per `pr-size.md` § Measuring, and escalate to the user with the per-pass blocking trend, where the blockers landed, the measurements, and a split or scope-reduction proposal in the shape of `pr-size.md` § The split proposal. From that round, the change is stopped exactly as under a no-change escalation in force (above): every rule keyed on that applies, so nothing is fixed or pushed, no reviewer is relaunched, and every blocking thread stays open and is reported. Hand a resolver `escalation: no-change (in force)` from the firing pass on — never `(fired)` — so no review-rule entry is pushed that round either; such entries are held and reported. Before a PR exists, that means `dev` Step 4.7 does not run; under `team`, keep the change's worktree and branch as for a blocked PR. Outside `team`, never split, close or force-push an open PR on your own; propose it. It is never an exit toward merge; if the user decides to continue the same change, the counts restart from that decision.
+  **When it fires** — check right after each pass is triaged, before any fix, push, relaunch or re-request it would lead to — stop the loop, measure the diff per `pr-size.md` § Measuring, and escalate to whoever decides — the user, or under `team` its coordinator (below) — with the per-pass blocking trend, where the blockers landed, the measurements, and a split or scope-reduction proposal in the shape of `pr-size.md` § The split proposal. From that round, the change is stopped exactly as under a no-change escalation in force (above): every rule keyed on that applies, so nothing is fixed or pushed, no reviewer is relaunched, and every blocking thread stays open and is reported. Hand a resolver `escalation: no-change (in force)` from the firing pass on — never `(fired)` — so no review-rule entry is pushed that round either; such entries are held and reported. Before a PR exists, that means `dev` Step 4.7 does not run; under `team`, keep the change's worktree and branch as for a blocked PR. Outside `team`, never split, close or force-push an open PR on your own; propose it. It is never an exit toward merge; if the user decides to continue the same change, the counts restart from that decision.
 
   **Who decides.** The user — except under `team`, where the coordinator settles this signal itself instead of escalating: it divides the change and carries on (`team` → `references/non-convergence.md`). There, a rule that holds this stop "until the user decides" waits on the coordinator, whose decision never resumes the stopped change: only the pieces it is divided into proceed. No other escalation moves to the coordinator.
 
@@ -264,7 +264,7 @@ Stop when, mid-task, you find the request needs materially more than its own fra
 
 - Subsystems the user never named must change
 - A migration, dependency, or breaking change is required
-- The work needs several PRs where one was implied
+- The work needs several PRs where one was implied — except under `team` (§ Calibration)
 - An architectural decision the user has not made is now unavoidable
 - A `narrow` request turns out to need `open-ended` work
 
