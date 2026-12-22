@@ -39,8 +39,9 @@ Skill tool: skill="fx-review", args="with coderabbit — [NUMBER] — [STEP 2.5 
 jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 # Classify each unresolved thread by its first comment's author. One with no
 # readable author cannot be shown to be automated, so treat it as a person's.
-# An unresolved thread opened by a person is a STOP, not a thread to settle — see the
-# Step 8.1's checklist.
+# An unresolved thread opened by a person is a STOP, not a thread to settle — see
+# Step 8.1's checklist — except under `team`, which settles it on its own PR
+# (`team` → references/review-decisions.md).
 
 # 4. Codecov — Step 7.2's codecov result for MERGE_HEAD: `not configured`, or clean
 #    per resolve-pr-feedback's references/codecov.md — 0 missing lines in the comment

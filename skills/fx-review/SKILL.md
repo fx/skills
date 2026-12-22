@@ -472,13 +472,16 @@ which fix invalidated the rejection.
   rising across *different* categories means the review is still productive, not
   diverging — keep going, until the non-convergence signal fires.
 
+Who settles an exit that needs a decision — the user, or a `team` run's
+coordinator — is that file's § Convergence, **Who decides**.
+
 Every loop caps at the bound in § The iteration bound, which counts the initial
 pass as iteration 1 and which no skill restates or overrides. **The bound is a
 runaway backstop, not a target.**
 <!--
 duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
 duvet= type=implication
-duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+duvet# A review loop that reaches its bound MUST be escalated to the user, or in a `team` run to its coordinator, who replaces the change or leaves it blocked, and MUST NOT be treated as grounds to carry the pull request on toward merge.
 -->
 Reaching it is a failure to converge that you
 report as an escalation, never as a pass. Each pass on a real branch takes many
@@ -644,10 +647,12 @@ restates Steps 1–8.
   or PR-level comment, and any interaction with a human reviewer's threads. The
   only permitted operations are replying to an existing *bot* thread with
   `addPullRequestReviewThreadReply` and resolving it with `resolveReviewThread`.
+  One exception: a `team` coordinator settles a person's thread on a PR its run
+  opened, per `team` → `references/review-decisions.md`.
   <!--
   duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
   duvet= type=implication
-  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread an automated reviewer opened.
+  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
   -->
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,

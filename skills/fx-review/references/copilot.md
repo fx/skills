@@ -330,7 +330,7 @@ the blocking set unfixed for the coordinator's one batched fix; run standalone,
 it fixes the blocking set once and pushes once. Under `escalation: no-change` it
 fixes no blocking finding and leaves its thread open, and pushes only the firing
 round's review-rule entries (`(fired)`, nothing if it has none) or nothing
-(`(in force)`) — pass
+(`(in force)`) — outside `team`, pass
 `(fired)` on the round Step 5's no-change signal fires and `(in force)` on every
 later one until the user decides (`resolve-pr-feedback` § Arguments). **It settles only Copilot's
 threads, runs one round, and never nudges, waits or re-requests** (its § One round) — Steps 4–5 below are the loop, and the re-request its report names — after a push, or after settling a review that was not clean without one — is this skill's Step 5. CodeRabbit's
@@ -340,9 +340,9 @@ threads are `references/coderabbit.md`'s.
 
 After resolve-pr-feedback completes, verify zero unresolved **Copilot** threads
 remain. The filter on the Copilot login is required, not cosmetic: this gate is
-scoped to Copilot, and `github` forbids touching human review threads at all
-— so counting every unresolved thread makes one open human comment permanently
-unsatisfiable, and this step would re-invoke `resolve-pr-feedback` forever:
+scoped to Copilot, and a person's thread is never settled here — so counting
+every unresolved thread makes one open human comment permanently unsatisfiable,
+and this step would re-invoke `resolve-pr-feedback` forever:
 
 ```bash
 OWNER="${REPO_NWO%%/*}"
@@ -459,11 +459,13 @@ either holds:
   without a push: the entry rides the next batched push, and the first bullet
   applies to that head instead — a plain relaunch, no baseline.
 
-**Neither bullet applies once `[SKILLS_DIR]/dev/references/scope-contract.md`
-§ Convergence's no-change signal has fired**, whatever pushes later. Request
+**Neither bullet applies while the no-change escalation of
+`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence is in force**,
+whatever pushes later; both apply again once whoever decides (that section) goes
+on with the change. Until then, request
 nothing further: land that round's review-rule entries, if it has any, and escalate as that
 section says; a later round's entries are held, and its blocking findings left
-open and unfixed (Step 3). The gate stays unmet until the user decides.
+open and unfixed (Step 3). The gate stays unmet.
 
 ```bash
 COPILOT_AFTER_REVIEW_ID=<REVIEW_ID> \

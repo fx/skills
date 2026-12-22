@@ -75,24 +75,40 @@ The size, triviality, or follow-up status of a pull request MUST NOT be treated 
 - **WHEN** its merge decision is reached
 - **THEN** it is held to the same gates as any other pull request
 
-### REQ-008: An Open Human Review Thread Hands the Pull Request Back
+### REQ-008: A Person's Review Thread Gates the Merge
 
-A thread a person opened is a conversation between the user and their reviewer. An agent that answers it speaks for the user to someone the user chose, and an agent that resolves it or merges over it discards that reviewer's objection without the user ever seeing it. So the thread is not settled the way an automated one is: it stops the merge and goes back to the user untouched.
+A thread a person opened is a conversation between the user and their reviewer. An agent that answers it speaks for the user to someone the user chose, so on its own `dev` leaves it untouched and hands the pull request back. A `team` run is unattended and its user has delegated that answer: it judges the thread like any finding, fixes it or replies with the reason, and resolves it. Neither may merge over the objection, and a formal request for changes or a required approval stays the person's alone to give or withdraw.
 
-An agent MUST NOT reply to, resolve, or merge over an unresolved review thread opened by a person, and instead hands that pull request back to the user.
+A pull request MUST NOT be merged over an unresolved review thread opened by a person.
+
+An agent MUST NOT reply to or resolve a review thread opened by a person, and instead hands a pull request with an unresolved one back to the user, except a `team` run settling a thread on a pull request it opened.
+
+A `team` run MUST NOT dismiss a person's request for changes, or merge a pull request while one stands or a required approval is missing.
 
 #### Scenario: A person's thread is the only unmet gate
 
-- **GIVEN** a pull request whose every other gate is satisfied
+- **GIVEN** a pull request outside a `team` run whose every other gate is satisfied
 - **AND** one unresolved review thread opened by a person
 - **WHEN** the merge decision is reached
 - **THEN** the pull request is not merged, the thread has no new reply and is still unresolved, and the user is told the pull request is blocked on human review
 
 #### Scenario: A team run meets a person's thread
 
-- **GIVEN** a `team` run with several pull requests, one of which carries an unresolved thread opened by a person
-- **WHEN** the run reaches that pull request's merge decision
-- **THEN** it leaves that pull request unmerged and reported, holds back the tasks that depend on it, and carries on with the rest of the approved work
+- **GIVEN** a `team` run with an unresolved thread opened by a person on a pull request it opened
+- **WHEN** the run reads the thread
+- **THEN** it fixes a blocking finding and replies citing the commit, or replies with its reason, resolves the thread, and merges only once every other gate passes too
+
+#### Scenario: The person keeps objecting
+
+- **GIVEN** a thread a `team` run has judged, and judged once more after the person's answer
+- **WHEN** the person objects again
+- **THEN** the run stops replying, leaves the pull request unmerged and reported, and carries on with the rest of the approved work
+
+#### Scenario: A person has requested changes
+
+- **GIVEN** a `team` run's pull request on which a person's request for changes still stands, with every thread settled
+- **WHEN** the merge decision is reached
+- **THEN** the request is not dismissed, the pull request stays unmerged and is reported, the tasks that depend on it are held back, and the run carries on with the rest
 
 #### Scenario: A thread's author cannot be read
 
@@ -213,21 +229,27 @@ Feedback an automated reviewer already delivered MUST be settled before merge ev
 
 ### REQ-014: A Review Loop That Reaches Its Bound Is Escalated, Not Merged
 
-A review loop has a bound so that a loop which is not converging stops instead of running forever. A healthy loop converges long before it, so reaching the bound is itself the failure, whatever is left open: blocking findings are exactly the ones nobody resolved, and even a loop with only non-blocking findings left has used up the passes meant to settle it. Either way the decision to continue toward merge passes to the user, and the bound is never an exit.
+A review loop has a bound so that a loop which is not converging stops instead of running forever. A healthy loop converges long before it, so reaching the bound is itself the failure, whatever is left open: blocking findings are exactly the ones nobody resolved, and even a loop with only non-blocking findings left has used up the passes meant to settle it. Either way the loop stops there and someone decides what replaces it — the user, or in a `team` run its coordinator, who may divide or redo the change but not carry on with it — and the bound is never an exit.
 
-A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+A review loop that reaches its bound MUST be escalated to the user, or in a `team` run to its coordinator, who replaces the change or leaves it blocked, and MUST NOT be treated as grounds to carry the pull request on toward merge.
 
 #### Scenario: Blocking findings remain at the bound
 
-- **GIVEN** a review channel that reaches its bound with a blocking finding still open
+- **GIVEN** a review channel outside a `team` run that reaches its bound with a blocking finding still open
 - **WHEN** the run decides what to do next
 - **THEN** it stops, reports the trend across passes and everything still open, and leaves the decision to the user
 
 #### Scenario: Only follow-up findings remain at the bound
 
-- **GIVEN** a review channel that reaches its bound with only non-blocking out-of-scope follow-up findings open
+- **GIVEN** a review channel outside a `team` run that reaches its bound with only non-blocking out-of-scope follow-up findings open
 - **WHEN** the run decides what to do next
 - **THEN** it still escalates to the user rather than advancing the pull request on the strength of having hit the bound
+
+#### Scenario: A team run reaches the bound
+
+- **GIVEN** a `team` run whose review loop on a change reaches its bound
+- **WHEN** the coordinator decides what to do next
+- **THEN** it replaces the change with smaller pieces or one simpler redo, each reviewed from the start and held to every gate, or records it as blocked, and never resumes or merges the stopped one
 
 ## Design
 
@@ -243,7 +265,7 @@ The exception is the only one. A required automated reviewer that simply never r
 
 ### Human and Automated Threads
 
-Unresolved Reviewer Threads Gate Every Merge covers threads a run is expected to settle — the automated ones. REQ-008 covers the rest. Both skills check for zero unresolved threads from any reviewer, and the split is what the run does about each kind: an automated thread is replied to and resolved with its disposition recorded, and a person's is left exactly as it is and reported.
+Unresolved Reviewer Threads Gate Every Merge covers threads a run is expected to settle — the automated ones. REQ-008 covers the rest. Both skills check for zero unresolved threads from any reviewer, and the split is who settles each kind: an automated thread is replied to and resolved with its disposition recorded, while a person's is left exactly as it is and reported by `dev`, and settled by a `team` run only on a pull request it opened.
 
 ### What the Gate Requirements Deliberately Understate
 
@@ -263,7 +285,7 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 
 ## Open Questions
 
-- **Should `github`'s merge requirements adopt the full gate set?** A merge the user asks for through the `github` skill alone, with no `dev` run before it, follows `github`'s own merge table. That table checks CI with the named `CodeRabbit` exception, Copilot's review of the merged commit and its threads, CodeRabbit's delivered threads, and Codecov. Three gates in this spec are missing from it: the hand-back on an open human review thread (REQ-008) — `github` forbids replying to or resolving a person's thread, but not merging over one; threads from configured automated reviewers other than Copilot and CodeRabbit (Unresolved Reviewer Threads Gate Every Merge); and the test plan (REQ-012). Options: extend `github`'s table to the full gate set, or have a standalone merge run `dev`'s finalization gates. Current default: a `github`-only merge is outside this spec's coverage.
+- **Should `github`'s merge requirements adopt the full gate set?** A merge the user asks for through the `github` skill alone, with no `dev` run before it, follows `github`'s own merge table. That table checks CI with the named `CodeRabbit` exception, Copilot's review of the merged commit and its threads, CodeRabbit's delivered threads, and Codecov. Three gates in this spec are missing from it: the gate on a person's review thread (REQ-008) — `github` forbids replying to or resolving a person's thread outside a `team` run, but not merging over one; threads from configured automated reviewers other than Copilot and CodeRabbit (Unresolved Reviewer Threads Gate Every Merge); and the test plan (REQ-012). Options: extend `github`'s table to the full gate set, or have a standalone merge run `dev`'s finalization gates. Current default: a `github`-only merge is outside this spec's coverage.
 - **Should suppressing a check be specified alongside skipping a test?** The skills forbid skipping tests and treat a missing or unfinished check as unmet, but none states a rule against disabling or weakening a configured check to turn it green. Current default: unspecified; this spec does not cover it.
 
 ## References
@@ -272,6 +294,7 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 - [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) — requirement level keywords
 - `skills/dev/SKILL.md` — the gate checklist and the lifecycle that reaches it
 - `skills/team/SKILL.md` — the merge gate checklist `team` runs before each merge
+- `skills/team/references/review-decisions.md` — how a `team` run settles a person's thread and a loop at its bound
 - `skills/github/SKILL.md` — pull request merge requirements and the human-thread prohibition
 - `AGENTS.md` — repository conventions for this skill catalog
 
@@ -280,3 +303,4 @@ Like the authority boundaries, these gates are instructions in prompt documents 
 | Date | Change | Document |
 |------|--------|----------|
 | 2026-12-04 | Spec created. Required Checks Gate Every Merge, Unresolved Reviewer Threads Gate Every Merge, and Merge Gates Apply Regardless of Change Size moved here from [Agent Authority](../fx-dev-authority/index.md) with their scenarios, headings unchanged; a not-configured reviewer is stated never to clear its earlier threads; the out-of-scope thread scenario is split by whether the finding blocks, since a blocking one is fixed whatever its class; scope is stated as the two merge paths the skills gate — an agent merge after a `dev` handoff, or a `team` merge — with a merge through the `github` skill alone recorded as an open question, naming the three gates its merge table lacks. Added REQ-008 through REQ-014 from the skills as they stand: human threads, evidence on the merged commit, fail-closed reads, tests never skipped, the test plan, degraded reviewers' delivered feedback, and review loops that reach their bound | — |
+| 2026-12-22 | REQ-008 renamed A Person's Review Thread Gates the Merge: a `team` run settles a person's thread on a pull request it opened, never dismisses a request for changes and never merges while one stands or a required approval is missing. REQ-014 lets a `team` run's coordinator replace a change that reaches the bound. Outside `team` both still go to the user | — |

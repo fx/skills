@@ -6,7 +6,7 @@ Part of `dev` Step 6. Step numbers, and § sections this file does not hold, are
 
 **The sub-step numbers are stable identifiers other skills reference, not a running order.** This step runs as a loop, and 6.2 is entered from a wake, never from the clock:
 
-**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing. Check its triggers on every pass right after classifying it — at each reviewer wake, before item 4 enters 6.2, and before Step 4.5's or 6.1's fix pass — and where they fire, enter no fix pass and hand the resolver `escalation: no-change (in force)`. Under `team` that stop waits on the coordinator rather than the user (that section, **Who decides**).
+**The non-convergence stop reads as a no-change escalation in force from its own firing round** (`references/scope-contract.md` § Convergence): wherever this step or Step 8 names the no-change escalation, it covers that stop too, always as `(in force)` — never `(fired)`, so its firing round pushes nothing, re-requests nothing and fixes nothing. Check its triggers on every pass right after classifying it — at each reviewer wake, before item 4 enters 6.2, and before Step 4.5's or 6.1's fix pass — and where they fire, enter no fix pass and hand the resolver `escalation: no-change (in force)`. Under `team` the coordinator settles every such stop before any fix pass or resolver call (that section, **Who decides**), so neither `escalation:` value is ever passed there.
 
 1. **6.1** — the head, metadata and integration check costs no push and needs nobody, so it runs first. Record its findings in the ledger.
 2. **If 6.1 produced a blocking finding, fix it now** — one **6.2** pass, one push, and that SHA becomes the candidate head. Do this **before** launching anything in 6.3: a hosted review started on a head you already know must change is a full reviewer cycle spent on a diff that will not survive. Nothing is waiting yet, so this fix costs nothing but the push it was always going to need.
@@ -169,9 +169,9 @@ Fix every **blocking** finding and only those (`references/scope-contract.md` §
 <!--
 duvet= docs/specs/merge-gates/index.md#req-014-a-review-loop-that-reaches-its-bound-is-escalated-not-merged
 duvet= type=implication
-duvet# A review loop that reaches its bound MUST be escalated to the user and MUST NOT be treated as grounds to carry the pull request on toward merge.
+duvet# A review loop that reaches its bound MUST be escalated to the user, or in a `team` run to its coordinator, who replaces the change or leaves it blocked, and MUST NOT be treated as grounds to carry the pull request on toward merge.
 -->
-Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to the user. Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
+Reaching the bound is a failure to converge, not an exit you may take: STOP, report the per-pass trend and what remains, and hand the decision to whoever decides (`references/scope-contract.md` § Convergence). Do not advance to the next workflow step on the strength of having hit it, even when only follow-up/out-of-scope entries remain. Do not seek zero suggestions or restart unrelated review channels.
 
 ### Skip rules
 
