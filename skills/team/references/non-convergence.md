@@ -9,7 +9,7 @@ Part of `team` STEP 3. `[SKILLS_DIR]` is the placeholder `team` SKILL.md defines
 Record the change as blocked instead, with or without a PR, keep its branch and worktree, and carry on with the rest (`team` § The sprawl STOP rule for autonomous runs), where:
 
 - the PR is one this run did not open, or the user explicitly asked for a single PR; or
-- a person blocks it: their request for changes stands, or `references/review-decisions.md` left their thread open. A new PR would bypass them. A missing required approval does not count here: each new PR needs its own.
+- a person blocks it: their request for changes stands, or `references/review-decisions.md` § A person's review thread recorded it blocked on human review, even on a resolved thread. A new PR would bypass them. A missing required approval does not count here: each new PR needs its own.
 
 ## Divide the change
 
