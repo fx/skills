@@ -49,7 +49,7 @@ duvet# The `team` coordinator MUST NOT create a commit itself, including a docum
   duvet# A `team` run MAY merge a pull request it produced without seeking further user approval, provided that pull request's work falls within the scope the user already approved.
   -->
 - **Decides non-convergence itself.** Where a review loop's non-convergence signal fires, `dev` stops and asks the user; `team` divides the change into smaller PRs, carries each one to merge, and keeps going. **Read `references/non-convergence.md` as soon as the signal fires**, before any fix or push.
-- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule — then shuts down (STEP 4).
+- **Runs to the end.** Keeps going until everything in scope is merged — or blocked and reported under the sprawl STOP rule or `references/non-convergence.md` — then shuts down (STEP 4).
 
 Everything else — the Scope Brief, the local pre-PR review, reviewer and CI waits, the merge gates, the test-plan rules — is `dev`'s and applies unchanged. What this skill adds beyond the four points above is mechanism for doing them in parallel: worktrees, waves, the ledger, the change-doc Status flip across multi-PR changes, and shutdown.
 
@@ -412,7 +412,7 @@ There are two places to flip, each a write target under `fx-setup` → `referenc
 
 ## STEP 4: Shutdown
 
-When all tasks are complete and every PR is merged — or divided into smaller PRs that are each merged or blocked, or blocked and reported under the sprawl STOP rule, such as a PR blocked on human review, which the final summary lists:
+When every task's change is merged — or divided into pieces that are each merged or blocked, or blocked and reported, with or without a PR (sprawl STOP rule, `references/non-convergence.md`), such as a PR blocked on human review, which the final summary lists:
 
 **Checks 1 and 2 apply to merged work only.** A blocked PR's tracking stays exactly as it is on `main` by design — its task unchecked, its change `draft` — because that work has not landed. "Correcting" it would mark unmerged work complete, which is the lie these checks exist to prevent.
 

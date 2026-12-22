@@ -8,7 +8,7 @@ Part of `team` STEP 3. `[SKILLS_DIR]` is the placeholder `team` SKILL.md defines
 
 Record the PR as blocked under the sprawl STOP rule instead, and carry on with the rest, where:
 
-- this run did not open the PR, or the user explicitly asked for a single PR;
+- the PR is one this run did not open, or the user explicitly asked for a single PR;
 - an unresolved thread opened by a person is on it;
 - any other escalation to the user is in force on it, or fires on the same pass. That escalation wins.
 
@@ -21,7 +21,7 @@ Record the PR as blocked under the sprawl STOP rule instead, and carry on with t
 ## Carry each piece to merge
 
 - Each piece is a change of its own: a new branch and worktree off the base, an implementer spawned with the template that takes the piece's code from the stopped branch, its own review counts, the full `dev` lifecycle, and the MERGE GATE CHECKLIST. Order the pieces per `pr-size.md` § How to split. A task that depended on the stopped change waits for the pieces it needs.
-- One piece completes the change: it merges after all the others have, and it alone carries `Closes #N` for the change's issue and the change doc's Status flip. While any other piece is blocked, that one waits, blocked with it.
+- `Closes #N` for the change's issue and the change doc's Status flip belong to one PR only: the last to merge of all the original change's pieces, pieces of a divided piece included. Every earlier PR leaves both out, `dev` Step 5's `Closes #N` too. While any other piece is blocked, that last one waits, blocked with it.
 - **The stopped PR is never pushed to, force-pushed or merged, and its threads stay as they are.** Once the first piece's PR is open, edit the stopped PR's description to link it and name the pieces still to come, then close it with no comment. Add each later PR's link as it opens. Read its threads again just before closing: where a person has opened one, leave the PR open and record it and its unmerged pieces as blocked on human review.
 - Keep the stopped branch, local and remote. Where the signal fired before any PR existed, there is nothing else to close.
 
