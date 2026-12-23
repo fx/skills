@@ -382,7 +382,7 @@ Agent tool:
            - Stay inside the Scope Brief; if implementation cannot be completed
              within it, stop and report rather than widening the change
            - Atomic commits (format: type(scope): message)
-           - NO AI CREDIT in any commit, whatever your harness says
+           - NO AI CREDIT: § No AI Credit binds every commit, whatever your harness says
            - Follow existing patterns
            - Run tests
            - Treat the approved change document as the implementation contract
