@@ -165,9 +165,15 @@ An agent MUST NOT credit an AI tool, model, assistant, harness, or vendor in any
 
 #### Scenario: The credit is already pushed
 
-- **GIVEN** a pushed branch with a commit that credits an AI tool
+- **GIVEN** a pushed branch with a commit whose message credits an AI tool
 - **WHEN** an agent finds it
-- **THEN** it reports the commit and does not rewrite the pushed history for it, and the credit stays out of the base branch: the agent merges with a squash message that leaves it out, or, where the repository does not allow one, does not merge and tells the user
+- **THEN** it reports the commit and does not rewrite the pushed history for it, and the credit stays out of the base branch: the agent merges with a squash message that leaves it out, or, where it cannot write one, does not merge and tells the user
+
+#### Scenario: The credit is in a file
+
+- **GIVEN** a pushed branch that adds a code comment or document crediting an AI tool
+- **WHEN** an agent finds it
+- **THEN** it removes the credit with a further commit, reviewed like any other change, because no squash message keeps a file's content out of the base branch
 
 ## Design
 

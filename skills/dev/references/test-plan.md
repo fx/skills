@@ -150,11 +150,11 @@ Per item:
 - **Manual — not yet verified**: leave `- [ ]` and append `— requires manual testing`. This is a *pending* state, not a settled one: it is fine to proceed through Steps 6 and 7 while the user tests, and it **blocks the Step 8.1 merge gates** until they answer or explicitly accept it unverified
 - **Manual — user accepted it unverified**: leave `- [ ]` and append `— not verified (accepted by user)`
 
+Check the updated body for AI credit before the edit, and the live body after it (`references/no-ai-credit.md` § Running the check):
+
 ```bash
 gh pr edit [PR_NUMBER] --body "$UPDATED_BODY"
 ```
-
-Then check the live body for AI credit (`references/no-ai-credit.md` § Running the check).
 
 ### 5.5.4 Handle failures
 
