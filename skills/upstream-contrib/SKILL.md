@@ -301,6 +301,14 @@ Skill tool: skill="dev"
 
 Steps 0–4 of `dev` (auth, branch, requirements, implementation) are already done. Run Step 4.5 onward inside the upstream repo — the local pre-PR review (4.5), PR creation (5), hosted review (6) and CI (7).
 
+<!--
+duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
+duvet= type=implication
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
+-->
+
+**Post no local review comment on the upstream PR.** It is someone else's project: put the local review's summary in your report instead.
+
 **Re-check the PR body against the confidentiality rules above before it is opened.** The `dev` lifecycle writes PR descriptions from the branch diff and commit messages, which is exactly where a consumer-specific detail survives.
 
 Then report:

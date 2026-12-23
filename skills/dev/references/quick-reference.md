@@ -37,6 +37,7 @@ Workflow complete when ALL true:
 - ✅ Browser and programmatic test-plan verification done BEFORE the PR was opened
 - ✅ Candidate head frozen and recorded before hosted review and CI (Step 4.7)
 - ✅ PR created with description (including links to related specs/changes and the verified test plan)
+- ✅ Local review comment posted or updated, or the reason it was not is in the report
 - ✅ ALL test plan items settled: browser-verified, programmatically verified, user-confirmed manual verification, or explicitly accepted by the user as a known failure or as knowingly unverified (NEVER silently skipped, and never shipped past the gates merely annotated)
 - ✅ PR test plan items checked off or annotated with verification results in the PR description
 - ✅ Head, metadata and integration check done (Step 6.1), findings batched into the same fix push as the hosted reviewers'

@@ -51,20 +51,22 @@ Use this skill only when the user explicitly invokes or names it, or when an act
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
 -->
 
-**NEVER leave comments directly on GitHub PRs.** This is strictly forbidden:
+**NEVER leave comments directly on GitHub PRs.** This is strictly forbidden, with the one local-review exception below:
 
 - ❌ `gh pr review --comment` - FORBIDDEN
-- ❌ `gh pr comment` - FORBIDDEN
-- ❌ `gh api` mutations that create new reviews or PR-level comments - FORBIDDEN
+- ❌ `gh pr comment` - FORBIDDEN, always
+- ❌ `gh api` mutations that create new reviews or PR-level comments - FORBIDDEN, except by the script below
 - ❌ Responding to human review comments - FORBIDDEN, with the one `team` exception below
+
+**The one PR-level comment allowed:** the coordinator of a `dev` or `team` run keeps a single comment with the local review's findings on a PR that run opened, posted and updated only by `[SKILLS_DIR]/dev/scripts/post-local-review-comment.sh`, as `[SKILLS_DIR]/dev/references/local-review-comment.md` says.
 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
 duvet= type=implication
-duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
+duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
 -->
 
 **The ONLY permitted interaction with review threads:**
@@ -248,7 +250,7 @@ A convention that lives only in this skill does not survive delegation: an agent
 - TITLE: no `#<number>` unless it references a real existing PR/issue, and no wave/phase/step/batch or change-doc number. Squash-merge bakes the title into the default branch, where `#N` auto-links permanently.
 - TITLE: pick `type` from the dominant change — `feat` for a new capability, `fix` for a bug fix, otherwise `docs`, `refactor`, `chore`, `test`, … When the PR bundles several kinds, use the highest-order one (`feat` > `fix` > everything else) and cover the rest in the body. A title handed to you — by a caller, a workflow brief, an issue or a branch name — is reformed to every TITLE rule here, never passed through as given.
 - BODY: say **why** the change was made. Then, as they apply: `Closes #N` for each issue it resolves; links to the spec and change documents that drove it, as repo-relative paths; breaking changes and migration steps; non-obvious decisions and trade-offs. End with a `## Test plan` of specific, observable checkbox items ("open /settings and see the Notifications tab"), never "works correctly".
-- BODY: nothing GitHub already shows or the diff already says — no list of changed files, no line, file or test counts, no commit list. Keep it short; a few sentences is often enough.
+- BODY: nothing GitHub already shows or the diff already says — no list of changed files, no line, file or test counts, no commit list. No review findings or review summary either; at most a link to the local review comment. Keep it short; a few sentences is often enough.
 - BODY: **never hard-wrapped.** GitHub reflows markdown to the reader's viewport, so write each paragraph as ONE long line and let it soft-wrap. Lists, tables and fenced code blocks keep their own line structure. This applies however the body is authored — heredoc, `--body-file`, or `gh api -F body=@file`.
 - COMMIT MESSAGE: the opposite — wrap the body at ~72 columns, because git renders it as plain text. The rule follows the renderer, not the content.
 - Verify the TITLE against every rule above **before AND after creating**. Verify the BODY with the command below at both points too, by swapping its pipe head: **before** creating, run `cat <body-file> | awk '…'` against the very file you are about to pass to `--body-file`; **after** creating, and after every `gh pr edit`, run it exactly as written against the live body. It judges only prose — fenced code, headings, blockquotes, tables, list items and their continuation lines are all skipped — and **exits 1 printing `HARD-WRAPPED`** when prose clusters in the 60-100 column band. Read its output; do not assume it passed. Fix with `gh pr edit <N> --body-file <file>` and re-run.

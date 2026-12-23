@@ -647,12 +647,15 @@ restates Steps 1–8.
   or PR-level comment, and any interaction with a human reviewer's threads. The
   only permitted operations are replying to an existing *bot* thread with
   `addPullRequestReviewThreadReply` and resolving it with `resolveReviewThread`.
-  One exception: a `team` coordinator settles a person's thread on a PR its run
-  opened, per `team` → `references/review-decisions.md`.
+  Two exceptions: a `team` coordinator settles a person's thread on a PR its run
+  opened, per `team` → `references/review-decisions.md`; and the coordinator of a
+  `dev` or `team` run keeps one comment with the local review's findings on a PR
+  that run opened, per
+  `[SKILLS_DIR]/dev/references/local-review-comment.md`.
   <!--
   duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
   duvet= type=implication
-  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
+  duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
   -->
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
