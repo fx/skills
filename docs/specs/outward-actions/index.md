@@ -21,13 +21,13 @@ Scope boundaries:
 
 ### REQ-019: No New Pull Request Comments or Reviews
 
-A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly one kind of comment: a reply on an existing review thread, recording how its finding was disposed of. The thread is an automated reviewer's, or, where an unattended `team` run answers for the user, a person's on that run's own pull request. Everything else the run has to say goes to the user or its coordinator.
+A pull request comment or review speaks for the user in a shared place, to people the user may not have chosen to address, and notifies them when it lands. The skills allow exactly two kinds of comment. The first is a reply on an existing review thread, recording how its finding was disposed of. The thread is an automated reviewer's, or, where an unattended `team` run answers for the user, a person's on that run's own pull request. The second is one comment with the findings of the local review, which nobody can otherwise see on the pull request: what was fixed, and what was dismissed or false and why. It stays within bounds because there is only one, it sits on the run's own pull request in the user's own project, and it is edited in place, so it notifies people once. Everything else the run has to say goes to the user or its coordinator.
 
-An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
+An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
 
-#### Scenario: A review round is settled
+#### Scenario: A hosted review round is settled
 
-- **GIVEN** a run that has settled a round of automated review findings
+- **GIVEN** a run that has settled a round of findings from an automated reviewer on the pull request
 - **WHEN** it reports the outcome
 - **THEN** it reports to the user or its coordinator, and posts no pull request comment or review summarising the round
 
@@ -35,13 +35,31 @@ An agent following the `github` or `fx-review` skill MUST NOT create a new pull 
 
 - **GIVEN** an open thread from an automated reviewer whose finding the approved scope excludes
 - **WHEN** the thread is settled
-- **THEN** the agent replies on that thread with the deferral and resolves it, and adds no comment anywhere else on the pull request
+- **THEN** the agent replies on that thread with the deferral and resolves it, and adds no other comment about it on the pull request
 
 #### Scenario: A team run answers a person
 
 - **GIVEN** a `team` run and a person's review thread on a pull request it opened
 - **WHEN** the run settles the thread
-- **THEN** it replies on that thread only, and posts no pull request comment or review
+- **THEN** it replies on that thread only, and posts no pull request comment or review about it
+
+#### Scenario: The local review has converged
+
+- **GIVEN** a `dev` or `team` run whose local review converged, with or without findings
+- **WHEN** the run has opened its pull request
+- **THEN** it posts one comment with the local review's findings, which says so when there were none
+
+#### Scenario: A later push brings another local review
+
+- **GIVEN** a pull request that already carries the run's local review comment
+- **WHEN** a later local review has converged, its fixes included
+- **THEN** the run edits that comment, and creates no second one
+
+#### Scenario: The pull request is an upstream contribution
+
+- **GIVEN** an `upstream-contrib` run whose local review converged
+- **WHEN** the pull request is opened on the upstream project
+- **THEN** no local review comment is posted there, and the summary goes into the run's report
 
 ### REQ-020: An Issue Without a Tracker Needs the User's Confirmation
 
@@ -137,9 +155,9 @@ While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT ru
 
 ### Replies and Re-Requests
 
-REQ-019 is stated by `github` and `fx-review`. `dev` loads `github` for its pull request operations and `fx-review` for each review, and `resolve-pr-feedback` loads `fx-review` first, so the rule binds those workflows through them.
+REQ-019 is stated by `github` and `fx-review`. `dev` loads `github` for its pull request operations and `fx-review` for each review, and `resolve-pr-feedback` loads `fx-review` first, so the rule binds those workflows through them. `dev` holds the procedure for the local review comment, and `upstream-contrib` rules that comment out on the upstream pull request.
 
-REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply, except in a `team` run on a pull request it opened ([Merge Gates](../merge-gates/index.md), REQ-008).
+Apart from the one local review comment, REQ-019 forbids new comments and reviews, not every write to a pull request. Replying to and resolving an automated reviewer's existing thread is how the run records a disposition, and requesting or re-requesting an automated review asks a reviewer for a review rather than writing one. A person's thread is excluded from even the reply, except in a `team` run on a pull request it opened ([Merge Gates](../merge-gates/index.md), REQ-008).
 
 ### The Upstream Contribution as One Outward Path
 
@@ -168,6 +186,7 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 - `skills/github/SKILL.md` — the pull request comments prohibition
 - `skills/fx-review/SKILL.md` — the shared rules on comments and authentication
 - `skills/dev/SKILL.md` — the authentication check and the local reviewer
+- `skills/dev/references/local-review-comment.md` — the local review comment
 - `skills/spec-writer/SKILL.md` and `skills/project-management/SKILL.md` — opening issues
 - `skills/upstream-contrib/SKILL.md` — the upstream contribution workflow
 - `AGENTS.md` — repository conventions for this skill catalog
@@ -178,3 +197,4 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 |------|--------|----------|
 | 2026-12-04 | Spec created from the skills as they stand: REQ-019 through REQ-024 — no new pull request comments or reviews, confirmation before an issue where no tracker exists, `upstream-contrib`'s confirmed target and fork, consumer confidentiality, its stop at the upstream pull request, and no interactive authentication | — |
 | 2026-12-22 | REQ-019 also allows a `team` run to reply on a person's review thread on a pull request that run opened | — |
+| 2026-12-23 | REQ-019 also allows one comment holding the local review's findings, kept by a `dev` or `team` run on a pull request it opened | — |

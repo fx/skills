@@ -444,6 +444,8 @@ NEVER run `codex login` or `claude login`.
 
 **Read `references/local-review.md` before classifying or fixing any Step 4.5 finding, and before deciding Step 4.5 has converged.** Its § Remediation and Delta Verification covers fixing blocking entries, delta reruns, the materiality bar and rule violations; its § Local-Convergence Stopping Condition is the gate to Step 4.6, and reaching the iteration bound there is a STOP, never a way on to Step 5.
 
+**After every completed pass, before any fix, write its findings to the round notes** — `references/local-review-comment.md` § Notes after each round. The PR comment Step 5 posts is written from them.
+
 **⛔ DO NOT PROCEED to Step 4.6 until that stopping condition holds**
 
 ---
@@ -505,6 +507,8 @@ gh pr create --title "<type(scope): description>" --body-file "$BODY_FILE"   # N
 After creating: re-check the title against every TITLE rule, run the Mechanical body check against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
 
 **Capture the PR number for remaining steps.**
+
+**Then post the local review comment** from the round notes, per `references/local-review-comment.md` — the one PR-level comment this run may leave, posted also when the review found nothing. That file lists the runs that post none.
 
 **⛔ DO NOT PROCEED until PR is created (as ready for review)**
 

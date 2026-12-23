@@ -73,7 +73,7 @@ SPECIFICATION: [Merge Gates](docs/specs/merge-gates/index.md)
 
 SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
   SECTION: [REQ-019: No New Pull Request Comments or Reviews](#req-019-no-new-pull-request-comments-or-reviews)
-    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened.
+    TEXT[!MUST,implication]: An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
 
   SECTION: [REQ-020: An Issue Without a Tracker Needs the User's Confirmation](#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation)
     TEXT[!MUST,implication]: Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
