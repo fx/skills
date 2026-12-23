@@ -1,6 +1,6 @@
 # The Local Review Comment
 
-Part of `dev` Steps 4.5, 5 and 6.1: the notes kept during local review, and the one PR comment written from them. Step numbers are `dev` SKILL.md's; `references/<x>.md` paths are relative to the `dev` skill directory. `[SKILLS_DIR]` and `[AGENT_DIR]` are the placeholders `dev` SKILL.md defines under its H1; substitute them the same way.
+Part of `dev` Steps 4.5, 5 and 6.1: the notes kept during local review, and the one PR comment written from them. Step numbers are `dev` SKILL.md's; `references/<x>.md` paths are relative to the `dev` skill directory. `[SKILLS_DIR]` is the placeholder `dev` SKILL.md defines under its H1; substitute it the same way.
 
 Hosted reviewers leave their findings on the PR. What the local reviewer found, and above all what was dismissed or wrong and why, is otherwise lost when the session ends.
 
@@ -21,24 +21,13 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 
 ## Notes after each round
 
-Keep the notes in `[AGENT_DIR]/team/local-review/<key>.md`, in the coordinator's own checkout, not an implementer's worktree. `<key>` is the one `fx-review` → `references/codex.md` § The prompt IS the Scope Brief computes, for the branch under review. Create the file at the change's first pass; after that only add to it or update outcomes, in a resumed session too.
-
-The file is never committed and never written through a symlink. Before the first write, from the checkout's root, let this print the path to use:
+Keep the notes in the git directory of the coordinator's own checkout, not an implementer's worktree. Nothing there can be committed, so no ignore rule is needed. This prints the file's path:
 
 ```bash
-notes=[AGENT_DIR]/team/local-review; safe=yes
-for p in [AGENT_DIR] [AGENT_DIR]/team "$notes" "$notes/<key>.md"; do
-  if [ -L "$p" ]; then safe=no; fi
-done
-if [ "$safe" = yes ] && ! git check-ignore -q "$notes/<key>.md"; then
-  printf '\n[AGENT_DIR]/team/\n' >> "$(git rev-parse --git-path info/exclude)"
-  git check-ignore -q "$notes/<key>.md" || safe=no
-fi
-[ "$safe" = yes ] || notes=$(git rev-parse --git-path local-review)
-mkdir -p "$notes" && printf '%s\n' "$notes/<key>.md"
+notes=$(git rev-parse --git-path local-review) && mkdir -p "$notes" && printf '%s\n' "$notes/<key>.md"
 ```
 
-Where the usual path is a symlink, or the project's own `.gitignore` re-includes it, that is a file in the git directory, which nothing can commit.
+`<key>` is the one `fx-review` → `references/codex.md` § The prompt IS the Scope Brief computes, for the branch under review, so a resumed session gets the same path. Create the file at the change's first pass; after that only add to it or update outcomes, in a resumed session too.
 
 **After every completed pass, right after triage and before any fix,** add a `## Round N` heading with the revision reviewed, and one line per finding: category, claim, outcome (`open`, `fixed`, `dismissed` or `false`) and reason. Write "No findings" where there were none. Update an outcome when it changes.
 
