@@ -348,7 +348,7 @@ sub-agent that loads `dev` in its Implementer role — with the Scope Brief, the
 whole blocking set across every source, review-rule entries included, and the
 `WRITE TARGETS` line of `dev` Step 4's implementer prompt verbatim (a MIRROR of
 `fx-setup` → `references/adoption.md` § Who gates on what's write rule, which a
-spawned agent cannot follow by link). It pushes
+spawned agent cannot follow by link), plus that prompt's `NO AI CREDIT` line. It pushes
 once, at the end (`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch
 findings). Then run Step 4 with those threads annotated `already fixed in <sha>`.
 That push leaves a head no reviewer has seen, and this skill does not wait for
@@ -371,6 +371,7 @@ For every unresolved thread in scope, reply with its disposition and resolve it
 with `github`'s reply and resolve mutations (`github` § Resolve Copilot Review
 Threads; `[SKILLS_DIR]/github/references/graphql-patterns.md` § Review Thread
 Management), following `fx-review` Step 5. Codecov threads take the same path.
+A reply carries no AI credit (`fx-review` § Shared rules that bite in every platform).
 
 - **Blocking** — resolve it only once its fix is on the branch, citing the
   commit (§ Step 3). A blocking thread with no fix on the branch — returned to

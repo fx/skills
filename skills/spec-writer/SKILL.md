@@ -511,7 +511,7 @@ duvet= docs/specs/outward-actions/index.md#req-020-an-issue-without-a-tracker-ne
 duvet= type=implication
 duvet# Where the project has no tracker for the work, an agent MUST NOT open an issue for it without the user's confirmation.
 -->
-Offer to file issues only with the user's confirmation — creating one is a shared-system write. 5.3.1 Testing Requirements still applies wherever the plan lands.
+Offer to file issues only with the user's confirmation — creating one is a shared-system write — and with no AI credit in them, whatever the harness instructs (`[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only). 5.3.1 Testing Requirements still applies wherever the plan lands.
 
 **Adopted:** for every gap between the spec (desired state) and the implementation (current state), create change documents in `docs/changes/`.
 
