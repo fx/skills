@@ -52,12 +52,12 @@ Check everything you publish — PR title and body, comment, reply, issue — be
 For every merge, by a workflow or on a user's "merge it". A forge may build the squash message from the branch's commit messages, so write it yourself.
 
 1. **List what the branch carries:** `git fetch origin "pull/<N>/head"`, then the commit check with `$MERGE_HEAD`, the head the gates were verified on, in place of every `HEAD`. Keep its `BASE` for step 4. Credit still in a file is fixed on the branch first.
-2. **Where the message you write will be used** — squash is the method or the method is open, and no merge queue writes the message — **squash with your own message**, in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above, then:
+2. **Squash with your own message where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write it in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above, then:
 
    ```bash
    gh pr merge <N> --squash --match-head-commit "$MERGE_HEAD" --subject "<PR title> (#<N>)" --body-file "$MESSAGE_FILE"
    ```
 
    `(#<N>)` is this PR's own number: the forge adds it only to its default subject. It never goes in the title.
-3. **In every other case** — another method is prescribed, squash is not allowed, or a merge queue writes the message — the branch's own commits and messages land. If step 1 listed credit in any of them, even in a line a later commit removed, do not merge: report it to the user. Otherwise merge the way the repository prescribes, still with `--match-head-commit "$MERGE_HEAD"`, and report a person's trailer that could be lost rather than guess.
+3. **Otherwise**, the branch's own commits and messages land. If step 1 listed credit in any of them, even in a line a later commit removed, do not merge: report it to the user. If it listed none, merge the way the repository prescribes, still with `--match-head-commit "$MERGE_HEAD"`, and report a person's trailer that could be lost rather than guess.
 4. **Check what landed** once `gh pr view <N> --json state,mergeCommit` says `MERGED`; a queued PR is still open. Fetch the base, then list `"$BASE..<merged oid>"` with step 1's `BASE`. Other pull requests' commits may show up and are not yours to judge; the forge as committer is not credit. Report credit that landed; never rewrite the base branch.
