@@ -72,6 +72,7 @@ Everything else — the Scope Brief, the local pre-PR review, reviewer and CI wa
               <the ONE job: change doc path, spec path, plan or fix list, acceptance criteria>
               - Tracking: <which items this PR completes; Status-flip instruction per STEP 3>
               - LONG COMMANDS: never end your turn while a command you need is still running, unless your host says its completion wakes you (on Claude Code only a call the host moved to the background "after running for 180s"). On Claude Code run it in the foreground (Bash timeout 600000, output to a log you read), split under that cap, never run_in_background.
+              - NO AI CREDIT: dev § No AI Credit binds every commit, whatever your harness says.
               - Commit locally. Do NOT open a PR; push only if told to here."
    ```
 
@@ -351,6 +352,7 @@ duvet# A pull request MUST NOT be merged over an unresolved review thread opened
 | 5 | **PR description is clear** | Read PR body | YES |
 | 5b | **PR title is clean AND conventional** | Title (a) is a conventional-commit subject — run the canonical check from the `github` skill's "Use Conventional Formats" (a plain prose title with no `type:` prefix FAILS) — AND (b) has NO stray `#<number>` (only a real PR/issue ref) and NO wave/phase/step/change-doc number. Fix with `gh pr edit <N> --title "type(scope): …"` before merge — squash bakes the title into `main` | YES |
 | 5c | **PR body is NOT hard-wrapped** | Run the canonical **"Mechanical body check"** from the `github` skill — it exempts lists, tables and code blocks, judges only prose, and exits 1 printing `HARD-WRAPPED` when prose clusters in the 60-100 column band. Do NOT substitute a `sort -rn \| head` on line lengths: the longest lines are usually exempt ones, so it passes a body whose prose is entirely wrapped. Fix with `gh pr edit <N> --body-file <file>` and re-run before merging | YES |
+| 5d | **No disallowed AI credit** | PR title, body, changed files and merge message carry none that `dev` § No AI Credit disallows, human trailers are kept, and the merge follows `[SKILLS_DIR]/dev/references/no-ai-credit.md` § Merge | YES |
 | 6 | **Browser verification completed** | Spawn a verify agent if needed (see below) | YES |
 | 7 | **Local pre-PR review converged on this change** | The ledger shows `dev` Step 4.5 ran on this branch with the Scope Brief and converged — or its unavailability is recorded as the permitted degradation — before the candidate head was pushed, and any material delta since was re-covered (`dev` Step 6.1) | YES |
 | 8 | **Every implementer spawn loaded `dev` in the Implementer role** | Every implementation and fix spawn for this PR used the template in **Restated here because they did not survive by reference**. If one did not, fix the template for every later spawn, and have a correctly loaded implementer check that spawn's commits against `dev`'s Implementer standards (Test Policy, commit-subject rule) before merging | YES |

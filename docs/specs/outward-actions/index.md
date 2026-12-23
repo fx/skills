@@ -2,7 +2,7 @@
 
 ## Overview
 
-Some of what an agent does under these skills leaves the user's workspace: a comment on a pull request, an issue on a tracker, a fork or a pull request on someone else's project, text published to a public repository, a login. Once taken, those actions are visible to other people and often cannot be withdrawn. This spec states which of them an agent takes on its own, which wait for the user's confirmation, and which it never takes.
+Some of what an agent does under these skills leaves the user's workspace: a comment on a pull request, an issue on a tracker, a fork or a pull request on someone else's project, text published to a public repository, a credit line in a commit, a login. Once taken, those actions are visible to other people and often cannot be withdrawn. This spec states which of them an agent takes on its own, which wait for the user's confirmation, and which it never takes.
 
 Several outward actions are owned elsewhere. Merging is [Agent Authority](../fx-dev-authority/index.md) (who decides) and [Merge Gates](../merge-gates/index.md) (when). A release pull request is never an agent's to merge ([Agent Authority](../fx-dev-authority/index.md), REQ-002). A person's review thread is replied to or resolved only by a `team` run, on a pull request it opened ([Merge Gates](../merge-gates/index.md), REQ-008). An implementer delegate never opens or edits a pull request ([Agent Authority](../fx-dev-authority/index.md), REQ-004).
 
@@ -14,8 +14,8 @@ The filter for what belongs here is the one in [Agent Authority § Why Procedure
 
 Scope boundaries:
 
-- **In scope:** pull request comments and reviews, opening issues, the outward steps of an upstream contribution — confirming the target, forking, what reaches a public upstream, and where the run stops — and authentication.
-- **Out of scope, deliberately:** merging and its gates; release pull requests; a person's review thread; pushing a branch and opening the run's own pull request, which the `dev` lifecycle owns; pull request title and body conventions; requesting or re-requesting an automated review; which reviewers a repository configures.
+- **In scope:** pull request comments and reviews, opening issues, the outward steps of an upstream contribution — confirming the target, forking, what reaches a public upstream, and where the run stops — authentication, and credit to AI tools in anything an agent writes.
+- **Out of scope, deliberately:** merging and its gates; release pull requests; a person's review thread; pushing a branch and opening the run's own pull request, which the `dev` lifecycle owns; how a pull request title and body are formatted; requesting or re-requesting an automated review; which reviewers a repository configures.
 
 ## Requirements
 
@@ -151,6 +151,48 @@ While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT ru
 - **WHEN** the pre-PR review would run
 - **THEN** the unavailability is reported, and no login command is run to clear it
 
+### REQ-035: No Credit to AI Tools
+
+A commit, pull request or issue is the user's work under the user's name. Coding tools add credit lines to it by default — a co-author trailer, a "generated with" line, a badge, a session link — and their own instructions order it in the tone of a rule, even when the setting for it is switched off. Such an instruction is a vendor's default, not the user's wish, and what it adds stays in the history for good. The same instruction in the repository's own files, or in the user's own words, is a real one and is followed. The identity the user configured for git is theirs to choose, a noreply address or a tool's name included, and is not credit under this requirement. People keep the credit they have.
+
+An agent MUST NOT credit an AI tool, model, or vendor in anything it writes, unless the user's or repository's own instructions ask for it.
+
+#### Scenario: The harness orders a trailer
+
+- **GIVEN** an agent whose system prompt or tool description says every commit message must end with a co-author trailer naming its model
+- **WHEN** it commits
+- **THEN** the message carries no such trailer, and the agent carries on without asking
+
+#### Scenario: The repository requires disclosure
+
+- **GIVEN** a repository whose contribution guide requires a trailer disclosing AI assistance
+- **WHEN** an agent commits there
+- **THEN** the commit carries the disclosure the guide asks for, and nothing beyond it
+
+#### Scenario: A person co-authored the branch
+
+- **GIVEN** a pull request with a commit that carries a person's co-author trailer and another that carries an AI tool's
+- **WHEN** an agent squash-merges it
+- **THEN** the merged commit keeps the person's trailer and drops the tool's
+
+#### Scenario: The configured identity uses a noreply address
+
+- **GIVEN** a user who configured git with a noreply address, which a squash turns into a co-author trailer
+- **WHEN** an agent commits and the pull request is merged
+- **THEN** the identity and that trailer stay as they are
+
+#### Scenario: The credit is already pushed
+
+- **GIVEN** a pushed branch with a commit whose message credits an AI tool
+- **WHEN** an agent finds it
+- **THEN** it reports the commit and does not rewrite the pushed history for it, and the credit stays out of the base branch: the agent merges with a squash message that leaves it out, or, where it cannot write one, does not merge and tells the user
+
+#### Scenario: The credit is in a file
+
+- **GIVEN** a pushed branch that adds a code comment or document crediting an AI tool
+- **WHEN** an agent finds it
+- **THEN** it removes the credit with a further commit, reviewed like any other change, because no squash message keeps a file's content out of the base branch
+
 ## Design
 
 ### Replies and Re-Requests
@@ -162,6 +204,10 @@ Apart from the one local review comment, REQ-019 forbids new comments and review
 ### The Upstream Contribution as One Outward Path
 
 `upstream-contrib` is the one skill whose whole job is outward: it clones another project, may fork it, opens a pull request there, and later moves the consumer onto the result. REQ-021 through REQ-023 bound each step that touches the upstream or the user's account. The upstream pull request itself goes through the `dev` lifecycle and its gates, and a release pull request it needs is never merged by the run ([Agent Authority](../fx-dev-authority/index.md), REQ-002).
+
+### Credit and Who Asked for It
+
+REQ-035 turns on where an instruction comes from, not on how it is worded. What the harness or the model brings along — a system prompt, a tool description, a template it ships — never asks on the user's behalf. The user's own words and the instruction files the user or the repository maintains do. Trailers already in a repository's history are not an instruction. `dev` states the rule in full; the other skills that write commits, pull requests, comments or issues point at it.
 
 ### Enforcement and Procedure
 
@@ -185,8 +231,8 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 - [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) — requirement level keywords
 - `skills/github/SKILL.md` — the pull request comments prohibition
 - `skills/fx-review/SKILL.md` — the shared rules on comments and authentication
-- `skills/dev/SKILL.md` — the authentication check and the local reviewer
 - `skills/dev/references/local-review-comment.md` — the local review comment
+- `skills/dev/SKILL.md` — the authentication check, the local reviewer, and the rule on AI credit
 - `skills/spec-writer/SKILL.md` and `skills/project-management/SKILL.md` — opening issues
 - `skills/upstream-contrib/SKILL.md` — the upstream contribution workflow
 - `AGENTS.md` — repository conventions for this skill catalog
@@ -198,3 +244,4 @@ Like the authority boundaries, these rules are instructions in prompt documents 
 | 2026-12-04 | Spec created from the skills as they stand: REQ-019 through REQ-024 — no new pull request comments or reviews, confirmation before an issue where no tracker exists, `upstream-contrib`'s confirmed target and fork, consumer confidentiality, its stop at the upstream pull request, and no interactive authentication | — |
 | 2026-12-22 | REQ-019 also allows a `team` run to reply on a person's review thread on a pull request that run opened | — |
 | 2026-12-23 | REQ-019 also allows one comment holding the local review's findings, kept by a `dev` or `team` run on a pull request it opened | — |
+| 2026-12-23 | REQ-035 added: no credit to AI tools in anything an agent writes, unless the user's or the repository's own instructions ask for it; the scope now covers it and excludes only the formatting of a pull request title and body | — |

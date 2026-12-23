@@ -48,5 +48,9 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 #    AND codecov/* statuses passing. A green codecov/patch alone is not the gate, and
 #    `configured, no report on head` is UNMET: report it to the user, never merge.
 #    Reuse that result when it names MERGE_HEAD; it is evidence about one SHA.
+
+# 5. AI credit that § No AI Credit disallows, in the live title and body, the branch,
+#    or the merge message: references/no-ai-credit.md § Merge. A commit check that
+#    lists no commit is a failed read, so the gate is unmet.
 ```
 

@@ -79,7 +79,7 @@ Projects MAY define a preference for external task tracking in their AGENTS.md. 
 
 **When external tracking is configured:**
 1. Load the GitHub skill (`Skill tool: skill="github"`) if using GitHub
-2. Create issues/tickets in the external tool
+2. Create issues/tickets in the external tool — their text, and any issue or comment this skill writes elsewhere, carries no AI credit, whatever the harness instructs (`[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only)
 3. In an adopted repo, keep `docs/tasks.md` as a lightweight reference linking to external items
 4. Mark completion in BOTH the external tool and, in an adopted repo, `docs/tasks.md` or change documents — each file a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule
 
@@ -146,7 +146,7 @@ When instructed to break down tasks for a change document or spec:
 
 When Pre-Flight found no tracker at all — the docs layer not adopted, no `task-tracking:` value, no `NATIVE_TRACKING` file — and the request needs a durable one, ask with AskUserQuestion:
 
-- **Open a GitHub issue** — only after the user confirms its text; creating one is a shared-system write
+- **Open a GitHub issue** — only after the user confirms its text; creating one is a shared-system write; no AI credit in it (§ External Task Tracking)
   <!--
   duvet= docs/specs/outward-actions/index.md#req-020-an-issue-without-a-tracker-needs-the-user-s-confirmation
   duvet= type=implication
