@@ -4,9 +4,13 @@
 # dev/references/no-ai-credit.md. Read-only.
 #
 # Usage:
-#   bash show-credit-lines.sh <base>..<head>   # commits, and the lines they add
-#   bash show-credit-lines.sh <file>           # a PR body or message in a file
-#   <command> | bash show-credit-lines.sh -    # the same, from stdin
+#   bash show-credit-lines.sh commits <base>..<head>  # and the lines they add
+#   bash show-credit-lines.sh text <file>             # a PR body or a message
+#   bash show-credit-lines.sh text -                  # the same, from stdin
+#
+# The mode is named, never guessed: a range that does not resolve must not fall
+# back to a file of that name. Do not pipe a command that can fail into `text -`
+# (its partial output reads as the whole text); capture it to a file first.
 #
 # IT LISTS CANDIDATES; IT DECIDES NOTHING. It matches the form of a credit line,
 # never a vendor's name, because a list of names goes stale with the next
@@ -34,7 +38,7 @@ set -u -o pipefail
 export LC_ALL=C
 
 usage() {
-    echo "usage: show-credit-lines.sh <base>..<head> | <file> | -" >&2
+    echo "usage: show-credit-lines.sh commits <base>..<head> | text <file> | text -" >&2
     exit 2
 }
 
@@ -159,17 +163,25 @@ settle() {
 
 listed=0
 
-[ "$#" -eq 1 ] && [ -n "$1" ] || usage
-target=$1
+[ "$#" -eq 2 ] && [ -n "$2" ] || usage
+mode=$1
+target=$2
 
-if [ "$target" = - ]; then
-    cat | clean | scan text
-    st=("${PIPESTATUS[@]}")
-    settle stdin "${st[@]}"
+if [ "$mode" = text ]; then
+    if [ "$target" = - ]; then
+        cat | clean | scan text
+        st=("${PIPESTATUS[@]}")
+        settle stdin "${st[@]}"
+    else
+        [ ! -d "$target" ] && [ -r "$target" ] || die "cannot read $target"
+        cat < "$target" | clean | scan text
+        st=("${PIPESTATUS[@]}")
+        settle "$target" "${st[@]}"
+    fi
     exit "$listed"
 fi
+[ "$mode" = commits ] || usage
 
-# A range wins over a file of the same name, so no file can stand in for it.
 base= head=
 case "$target" in
     -* | ..* | *..) ;;
@@ -179,14 +191,7 @@ case "$target" in
         ;;
 esac
 
-if [ -z "$base" ] || [ -z "$head" ]; then
-    [ -e "$target" ] || die "$target is neither a file nor a range of two commits here"
-    [ ! -d "$target" ] && [ -r "$target" ] || die "cannot read $target"
-    cat < "$target" | clean | scan text
-    st=("${PIPESTATUS[@]}")
-    settle "$target" "${st[@]}"
-    exit "$listed"
-fi
+[ -n "$base" ] && [ -n "$head" ] || die "$target is not a range of two commits here"
 
 commits=$(g rev-list --reverse "$base..$head") || die "could not list $target"
 [ -n "$commits" ] || die "$target has no commits"
@@ -223,8 +228,9 @@ $commits
 COMMITS
 
 printf '\nlines added by %s\n' "$target" | clean
-# Every option pins something the user's git configuration could change.
-g diff --no-color --no-ext-diff --no-textconv --submodule=short -M -U0 \
+# Every option pins something the user's git configuration could change; with
+# diff.relative set, a run from a subdirectory would skip the rest of the tree.
+g diff --no-relative --no-color --no-ext-diff --no-textconv --submodule=short -M -U0 \
     --inter-hunk-context=0 --src-prefix=a/ --dst-prefix=b/ "$base...$head" | clean | scan diff
 st=("${PIPESTATUS[@]}")
 settle "the diff of $target" "${st[@]}"
