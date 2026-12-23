@@ -48,5 +48,12 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 #    AND codecov/* statuses passing. A green codecov/patch alone is not the gate, and
 #    `configured, no report on head` is UNMET: report it to the user, never merge.
 #    Reuse that result when it names MERGE_HEAD; it is evidence about one SHA.
+
+# 5. No AI credit — in the live title and body, and in the squash message you will
+#    merge with. Exit 1 lists lines to judge; exit 2 checked nothing, so the gate is
+#    unmet. Judging, and building that message: references/no-ai-credit.md.
+gh pr view [NUMBER] --json title,body --jq '.title, .body' \
+  | bash [SKILLS_DIR]/dev/scripts/show-credit-lines.sh -
+bash [SKILLS_DIR]/dev/scripts/show-credit-lines.sh "$MESSAGE_FILE"
 ```
 

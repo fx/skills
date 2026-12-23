@@ -90,6 +90,9 @@ SPECIFICATION: [Outward Actions](docs/specs/outward-actions/index.md)
   SECTION: [REQ-024: No Interactive Authentication](#req-024-no-interactive-authentication)
     TEXT[!MUST,implication]: While running the `dev` lifecycle or an `fx-review` review, an agent MUST NOT run an interactive authentication command such as `gh auth login`, `codex login`, or `claude login`, and reports the missing authentication to the user instead.
 
+  SECTION: [REQ-035: No Credit to AI Tools](#req-035-no-credit-to-ai-tools)
+    TEXT[!MUST,implication]: An agent MUST NOT credit an AI tool, model, assistant, harness, or vendor in anything it writes, unless the user's or the repository's own instructions ask for it.
+
 SPECIFICATION: [Review Protocol](docs/specs/review-protocol/index.md)
   SECTION: [REQ-015: The Scope Brief Never Excuses a Defect in the Change](#req-015-the-scope-brief-never-excuses-a-defect-in-the-change)
     TEXT[!MUST,implication]: Security, privacy, data-loss, and correctness problems inside the change MUST be treated as in scope for review, whatever the Scope Brief excludes.

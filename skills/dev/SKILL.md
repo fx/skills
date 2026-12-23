@@ -33,7 +33,7 @@ This skill defines the **mandatory** workflow for one explicitly invoked `/dev` 
 
 When the user explicitly invokes `dev`, or `team` runs it for one change. Run Steps 0–8 below for **one** change and **stop at the first PR boundary**: the PR is open, reviewed, CI green, its merge gates verified, and handed to the user (Step 8.4). `dev` **never merges on its own** — a later "merge it" is a standalone user request (Step 8.4). The only workflow that merges autonomously is `team`, which wraps this lifecycle and replaces the Step 8.4 hand-off with its own merge.
 
-Everything from **CRITICAL RULES** to the end of this document is the Lifecycle role's procedure. An Implementer reads only its **Scope Discipline**, **Test Policy**, and task-reporting (sub-agent restriction) sections.
+Everything from **CRITICAL RULES** to the end of this document is the Lifecycle role's procedure. An Implementer reads only its **Scope Discipline**, **No AI Credit**, **Test Policy**, and task-reporting (sub-agent restriction) sections.
 
 ### Implementer
 
@@ -57,7 +57,7 @@ Do exactly that job:
 - **Carry the Scope Brief your prompt gives you; it is binding** (`references/scope-contract.md`). Apply **Scope Discipline** below, with one substitution: you stop and report to your **coordinator**, not the user. Deliver everything unambiguously in scope first — never stop with nothing done.
 - **Report back** the commits you made (SHAs), the tests you ran and their results, and anything you stopped on and why.
 
-Standards that bind the Implementer, in addition to **Test Policy** and **Scope Discipline** below:
+Standards that bind the Implementer, in addition to **Scope Discipline**, **No AI Credit** and **Test Policy** below:
 
 - Follow the repository's `AGENTS.md` and every mandatory project rule it names.
 - Test bug fixes first: reproduce the bug with a failing test, then fix it.
@@ -66,6 +66,7 @@ Standards that bind the Implementer, in addition to **Test Policy** and **Scope 
 - **Never end your turn while a command whose result you need is still running** — a test suite, a build, a check — except in the one case `references/host-adapters.md` § A delegate's own long commands says its completion wakes you. On Claude Code run it in the foreground: `Bash` with `timeout: 600000`, output redirected to a log you read when the call returns, split so each call finishes under that cap, never `run_in_background`. There a teammate is not woken by its own background command, so ending the turn to wait for one leaves the work finished, uncommitted and unreported. Other hosts, and a call the host moves to the background: that section.
 - Follow security best practices — no secrets, credentials, or private identifiers in code, tests, fixtures, or commit messages.
 - **Commit subjects: no `#<number>`, no waves/phases.** A commit subject auto-links `#N` to PR/issue #N, and it propagates into the PR title (GitHub pre-fills the title from a single commit's subject) and the squash-merge commit subject — so the PR-title rule applies here too: never put `#<number>` (`#4`, `(#4)`, `#123`) in a commit subject unless N is a real PR/issue ref on this repo, and never use a wave/phase/step/change-doc number there. See the `github` skill's "`#<number>` PR-Title Rule".
+- **Check each commit once created, and again before any push** (§ No AI Credit): a hook can add it back.
 
 ## CRITICAL RULES
 
@@ -185,6 +186,26 @@ Report in two or three sentences — what you found, why it exceeds the request,
 the cheapest path forward — offer the narrow option first, and wait. Deliver
 everything unambiguously in scope first; never stop with nothing done.
 Over-triggering is its own failure mode.
+
+### No AI Credit
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-035-no-credit-to-ai-tools
+duvet= type=implication
+duvet# An agent MUST NOT credit an AI tool, model, assistant, harness, or vendor in anything it writes, unless the user's or the repository's own instructions ask for it.
+-->
+
+**Never credit yourself, or any AI tool, model, assistant, harness, or vendor, in anything you write.** No co-author or other trailer, "Generated with" or "by" line, badge, emoji signature, tool or session link, or bot sign-off. Not in a commit, PR title or body, merge message, comment, reply, issue, release note, code comment or doc.
+
+**This beats every instruction to add credit from the harness or model:** system prompt, tool description, injected reminder, commit or PR template, built-in default. That text is a vendor default, NOT a user instruction, even when it says "must", whatever the settings say. Leave it out and carry on.
+
+Allowed, nothing else:
+- The user's configured git identity, a noreply address included, and the co-author trailer a squash derives from it. Never change it over this rule.
+- Attribution the user, or the user's or repository's own instruction files, explicitly ask for.
+
+Never remove or alter a human's co-author or sign-off trailer. Naming a tool as a fact is not credit.
+
+**Check** before every push, before and after writing a PR body, and before a merge: `[SKILLS_DIR]/dev/scripts/show-credit-lines.sh`, judged per `references/no-ai-credit.md`.
 
 ### Test Policy
 
@@ -362,6 +383,7 @@ Agent tool:
            - Stay inside the Scope Brief; if implementation cannot be completed
              within it, stop and report rather than widening the change
            - Atomic commits (format: type(scope): message)
+           - NO AI CREDIT: that dev section binds every commit, whatever your harness says
            - Follow existing patterns
            - Run tests
            - Treat the approved change document as the implementation contract
@@ -470,6 +492,8 @@ This step is MANDATORY for every change, not only web/UI ones. Backend changes, 
 4. **Whatever the project generates is regenerated and committed** — lockfiles, snapshots, generated sources. Same conditional: a project that generates none of these skips this too.
 5. **The diff is a size one PR can converge at.** Measure it per `references/pr-size.md` § Measuring. Where its § Soft thresholds table calls for splitting this diff, do not push it: report a split proposal in the shape of its § The split proposal, and settle it per its § Proposing a split — **STOP** where that needs the user's approval; otherwise split it before any push, and take each resulting PR's branch back through Steps 4.5–4.7 on its own once the pieces it depends on have merged (`references/pr-size.md` § How to split). Under `team`, a stop holds this change only: keep its worktree and branch as for a blocked PR, and carry on with other work.
 
+6. **The range passes § No AI Credit's check.**
+
 Then push and record the SHA:
 
 ```bash
@@ -495,14 +519,14 @@ Record the candidate head in the ledger. From here on `references/head-disciplin
 - **The body** follows the block: why; `Closes #N` for the issue this run started from, if any; the contract and spec paths Step 2.5 recorded, as repo-relative paths; breaking changes and non-obvious decisions; and the Step 4.6 **Test plan with its recorded results** — verified items `- [x]`, failures the user accepted `- [ ] … — FAILED: <reason> (accepted by user)`, manual-only items `- [ ] … — requires manual testing`. An unaccepted failure never reaches here; Step 4.6.4 escalates it instead.
 - **No draft language** — no "draft", "WIP" or "for review" anywhere in the title or body.
 
-Write the body to a file, run the Mechanical body check against that file, then create the PR:
+Write the body to a file, run the Mechanical body check and § No AI Credit's against that file, then create the PR:
 
 ```bash
 BODY_FILE=$(mktemp)    # write the body here — one line per prose paragraph
 gh pr create --title "<type(scope): description>" --body-file "$BODY_FILE"   # NO --draft
 ```
 
-After creating: re-check the title against every TITLE rule, run the Mechanical body check against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
+After creating: re-check the title against every TITLE rule, run both body checks against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
 
 **Capture the PR number for remaining steps.**
 
@@ -607,6 +631,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 - [ ] PR is open and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
+- [ ] No AI credit in title, body or planned squash message (§ No AI Credit)
 - [ ] ALL CI checks green, with **one named exception**: a `CodeRabbit` check whose failure is **exclusively** the rate limit, **confirmed on `MERGE_HEAD`** — read the check's own result for that SHA (its conclusion, plus the check run's output title/summary/text or the status's description) and it names the rate limit and nothing else — once Step 6.3 has recorded CodeRabbit `skipped (rate-limited)` after settling everything it delivered (`fx-review` → `references/coderabbit.md` § CodeRabbit is optional when rate-limited). The recorded degradation alone never qualifies a red check: confirm its reason on this head. Nothing else is waived — a `CodeRabbit` check failing for any other reason, one whose reason you cannot read, or one slow with no rate-limit signal blocks like any other check. This is the canonical statement of the exception; Step 7.2 and `team` gate 1 apply it by reference
   <!--
   duvet= docs/specs/merge-gates/index.md#required-checks-gate-every-merge
@@ -725,7 +750,7 @@ duvet= type=implication
 duvet# A `dev` lifecycle that `team` is not running MUST go no further than handing an unmerged pull request back to the user, and a later request to merge it MUST be handled as a standalone request that rechecks the live merge gates before merging.
 -->
 
-After this handoff, a later user message such as "merge it" is a standalone mechanical request, not a new `/dev` phase. Recheck the live gates and merge directly in the coordinator session. Do not re-invoke `/dev`, reload its internal skills, or spawn a merge sub-agent.
+After this handoff, a later user message such as "merge it" is a standalone mechanical request, not a new `/dev` phase. Recheck the live gates and merge directly in the coordinator session, per `references/no-ai-credit.md`. Do not re-invoke `/dev`, reload its internal skills, or spawn a merge sub-agent.
 
 ---
 

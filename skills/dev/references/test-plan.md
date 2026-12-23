@@ -91,6 +91,7 @@ Agent tool:
 
            Fix these verification failures:
            [FAILURE DETAILS]
+           NO AI CREDIT: dev § No AI Credit binds every commit, whatever your harness says.
            Commit locally. Do NOT push — the branch is not yet at its candidate head."
   description: "Fix verification failures"
 ```
@@ -152,6 +153,8 @@ Per item:
 ```bash
 gh pr edit [PR_NUMBER] --body "$UPDATED_BODY"
 ```
+
+Then check the live body for AI credit (`references/no-ai-credit.md` § Running the check).
 
 ### 5.5.4 Handle failures
 
