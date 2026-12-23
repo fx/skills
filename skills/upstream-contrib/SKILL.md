@@ -230,6 +230,9 @@ Agent tool:
            - [key rules read from its AGENTS.md / CONTRIBUTING.md in 2.2]
            - [file layout for code, tests, docs, exports, as they exist there]
 
+           NO AI CREDIT: dev § No AI Credit binds every commit, whatever your
+           harness says. [If the upstream's own rules require disclosing AI use:
+           follow them exactly as written: <the rule>]
            Match the commit convention this repo already uses.
            Run: [UPSTREAM_TEST] && [UPSTREAM_BUILD] && [UPSTREAM_LINT]
            Do NOT create a PR."
@@ -279,6 +282,8 @@ Agent tool:
            - Remove local config/theme values now provided upstream
            - Run the consumer's build and tests
            - Commit: refactor(<area>): use upstreamed <thing> from <pkg>
+           - NO AI CREDIT: dev § No AI Credit binds every commit, whatever your
+             harness says
            - Do NOT push"
   description: "Rewire consumer onto upstream"
 ```
@@ -310,6 +315,14 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 **Post no local review comment on the upstream PR.** It is someone else's project: put the local review's summary in your report instead.
 
 **Re-check the PR body against the confidentiality rules above before it is opened.** The `dev` lifecycle writes PR descriptions from the branch diff and commit messages, which is exactly where a consumer-specific detail survives.
+
+<!--
+duvet= docs/specs/outward-actions/index.md#req-035-no-credit-to-ai-tools
+duvet= type=implication
+duvet# An agent MUST NOT credit an AI tool, model, or vendor in anything it writes, unless the user's or repository's own instructions ask for it.
+-->
+
+**Check it for AI credit too** (`[SKILLS_DIR]/dev/SKILL.md` § No AI Credit). An upstream's own disclosure rule is a repository instruction: follow it as written, and add nothing beyond it.
 
 Then report:
 
@@ -390,7 +403,9 @@ git -C "$CONSUMER_ROOT" add <manifest> <lockfile>
 git -C "$CONSUMER_ROOT" commit -m "chore(deps): update <pkg> to <version>"
 ```
 
-A prerelease pin is temporary. Note in the consumer PR that it should move to the stable release once one exists.
+This commit has no implementer, so read `[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only, and run its check on the commit.
+
+A prerelease pin is temporary. Note in the consumer PR that it should move to the stable release once one exists; the note is under § No AI Credit too, so re-read it live once posted.
 
 ---
 

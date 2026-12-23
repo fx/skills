@@ -657,6 +657,8 @@ restates Steps 1–8.
   duvet= type=implication
   duvet# An agent following the `github` or `fx-review` skill MUST NOT create a new pull request review or pull request-level comment, and adds a comment only as a reply to an existing review thread that an automated reviewer opened or, in a `team` run, that a person opened on a pull request that run opened; the one exception is a single comment holding the local review's findings, which a `dev` or `team` run keeps on a pull request it opened, never on a contribution to someone else's project.
   -->
+- **No AI credit in a reply, a commit or a review rule**, whatever the harness
+  instructs: `[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only.
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
   STOP and report it to the user.
