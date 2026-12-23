@@ -11,13 +11,12 @@ CREDIT='[a-z]-by:|co-?author|(generated|created|written|authored|made|built|assi
 OUT=$(mktemp)
 git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT     # the configured identity to judge against
 git fetch origin "<base>" && BASE=$(git rev-parse FETCH_HEAD) \
-  && git log -p --cc -U0 --no-color --no-ext-diff --no-relative \
+  && git -c log.diffMerges=separate log -p -m -U0 --no-color --no-ext-diff --no-relative \
        --format='commit %h%nauthor %an <%ae>%ncommitter %cn <%ce>%n%w(0,4,4)%B' "$BASE..HEAD" > "$OUT" \
-  && git diff -U0 --no-color --no-ext-diff --no-relative "$BASE...HEAD" >> "$OUT" \
-  && grep -anEi "^(commit|author|    )|^ *\+.*($CREDIT)" "$OUT"
+  && grep -anEi "^(commit|author|    )|^\+.*($CREDIT)" "$OUT"
 ```
 
-It prints each commit's author, committer and whole message, then the lines that commit adds that look like credit. Below the last commit come those the branch as a whole adds, because a line a merge restores from one parent shows in no commit. **No `commit` line in the output means nothing was checked** — a failed read or an empty range — never clean. The base comes from the fetch because `origin/<base>` can be stale or absent.
+It prints each commit's author, committer and whole message, then the lines that commit adds that look like credit. A merge is compared with each parent and printed once for each, so a merge from the base also lists the base's own lines, which are not yours to judge. **No `commit` line in the output means nothing was checked** — a failed read or an empty range — never clean. The base comes from the fetch because `origin/<base>` can be stale or absent.
 
 **A title, body or message.** Write it to a file, then print and search the file. Never pipe `gh` into a search: a read that fails partway leaves a shorter text that passes. `CREDIT` and `OUT` are the ones above; set them again in a new shell.
 
@@ -51,7 +50,7 @@ Check everything you publish — PR title and body, comment, reply, issue — be
 
 For every merge, by a workflow or on a user's "merge it". A forge may build the squash message from the branch's commit messages, so write it yourself.
 
-1. **List what the branch carries:** `git fetch origin "pull/<N>/head"`, then the commit check with `$MERGE_HEAD`, the head the gates were verified on, in place of every `HEAD`. Keep its `BASE` for step 4. Credit still in a file is fixed on the branch first.
+1. **List what the branch carries:** `git fetch origin "pull/<N>/head"`, then the commit check with `$MERGE_HEAD`, the head the gates were verified on, in place of `HEAD`. Keep its `BASE` for step 4. Credit still in a file is fixed on the branch first.
 2. **Squash with your own message where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write it in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above, then:
 
    ```bash
