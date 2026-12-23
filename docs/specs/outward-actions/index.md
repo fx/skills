@@ -52,7 +52,7 @@ An agent following the `github` or `fx-review` skill MUST NOT create a new pull 
 #### Scenario: A later push brings another local review
 
 - **GIVEN** a pull request that already carries the run's local review comment
-- **WHEN** a later local review pass has no finding left open
+- **WHEN** a later local review has converged, its fixes included
 - **THEN** the run edits that comment, and creates no second one
 
 #### Scenario: The pull request is an upstream contribution

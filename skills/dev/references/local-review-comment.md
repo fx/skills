@@ -15,7 +15,7 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 **One comment per PR, on a PR this run opened, never on a contribution to someone else's project.** Only the coordinator of a `dev` or `team` run posts it, never an implementer or a reviewer; `fx-review` on its own posts nothing.
 
 - **Post** it right after creating the PR (Step 5): local review converges before the PR exists. Post it with zeros when the review found nothing — that is what tells a clean review from a skipped one.
-- **Update** the same comment once a later local pass (Step 6.1's material-change test) has settled: no finding of it is open any more, the push of its fixes included, even where those fixes were too small to need another pass. Where that pass stops on an escalation or its reviewer is unavailable, leave the comment as it is and report the open findings or the missing pass.
+- **Update** the same comment once a later local pass (Step 6.1's material-change test) has converged: no finding of it is open and no escalation is pending, once its fixes are pushed, even where those were too small to need another pass. Where that pass stops on an escalation or its reviewer is unavailable, leave the comment as it is and report the open findings or the missing pass.
 - **No comment** where no local review pass completed, on a run `upstream-contrib` started, or on a PR from a fork — even one into the user's own project, because the script cannot tell the two apart. Put the summary in the report instead, or say there that no local review ran.
 - **Not a merge gate.** If posting fails, report it and carry on. Never post it any other way.
 
@@ -31,7 +31,7 @@ git check-ignore -q [AGENT_DIR]/team/local-review/<key>.md || \
 mkdir -p [AGENT_DIR]/team/local-review
 ```
 
-Then run the same `git check-ignore` again. Where it still fails — the project's own `.gitignore` re-includes the path — keep the file in a `mktemp -d` directory instead, and record its path with the working brief.
+Then run the same `git check-ignore` again. Where it still fails — the project's own `.gitignore` re-includes the path — keep the file in a fresh directory outside every checkout instead, and record its path with the working brief.
 
 **After every completed pass, right after triage and before any fix,** add a `## Round N` heading with the revision reviewed, and one line per finding: category, claim, outcome (`open`, `fixed`, `dismissed` or `false`) and reason. Write "No findings" where there were none. Update an outcome when it changes.
 
