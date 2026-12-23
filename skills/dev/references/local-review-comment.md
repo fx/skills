@@ -23,15 +23,22 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 
 Keep the notes in `[AGENT_DIR]/team/local-review/<key>.md`, in the coordinator's own checkout, not an implementer's worktree. `<key>` is the one `fx-review` → `references/codex.md` § The prompt IS the Scope Brief computes, for the branch under review. Create the file at the change's first pass; after that only add to it or update outcomes, in a resumed session too.
 
-The file is never committed. Before the first write, from the checkout's root:
+The file is never committed and never written through a symlink. Before the first write, from the checkout's root, let this print the path to use:
 
 ```bash
-git check-ignore -q [AGENT_DIR]/team/local-review/<key>.md || \
+notes=[AGENT_DIR]/team/local-review; safe=yes
+for p in [AGENT_DIR] [AGENT_DIR]/team "$notes" "$notes/<key>.md"; do
+  if [ -L "$p" ]; then safe=no; fi
+done
+if [ "$safe" = yes ] && ! git check-ignore -q "$notes/<key>.md"; then
   printf '\n[AGENT_DIR]/team/\n' >> "$(git rev-parse --git-path info/exclude)"
-mkdir -p [AGENT_DIR]/team/local-review
+  git check-ignore -q "$notes/<key>.md" || safe=no
+fi
+[ "$safe" = yes ] || notes=$(git rev-parse --git-path local-review)
+mkdir -p "$notes" && printf '%s\n' "$notes/<key>.md"
 ```
 
-Then run the same `git check-ignore` again. Where it still fails — the project's own `.gitignore` re-includes the path — keep the file at `$(git rev-parse --git-path local-review)/<key>.md` instead: inside the git directory nothing can be committed.
+Where the usual path is a symlink, or the project's own `.gitignore` re-includes it, that is a file in the git directory, which nothing can commit.
 
 **After every completed pass, right after triage and before any fix,** add a `## Round N` heading with the revision reviewed, and one line per finding: category, claim, outcome (`open`, `fixed`, `dismissed` or `false`) and reason. Write "No findings" where there were none. Update an outcome when it changes.
 
