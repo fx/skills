@@ -76,7 +76,7 @@ The rest is free-form; the example is the recommended shape. Keep it compact:
 - **Dismissed and false:** separate lists, one line each: the claim, then the reason or what does not hold. These matter most. Merge only true repeats: `(×3)` marks one raised in three rounds.
 - Leave out an empty section. Never include a hosted reviewer's findings. Write one line per paragraph, never hard-wrapped.
 
-**What stays out:** the comment may be public. No secrets, private names, hosts or internal paths, and no `@` mention or `#N` outside code. Count an unfixed security problem, but give only its category and "reported separately", and report the detail to the user.
+**What stays out:** the comment may be public. No secrets, private names, hosts or internal paths, no AI credit (`dev` § No AI Credit), and no `@` mention or `#N` outside code. Count an unfixed security problem, but give only its category and "reported separately", and report the detail to the user.
 
 ## Post or update
 

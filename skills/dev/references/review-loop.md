@@ -83,6 +83,8 @@ Agent tool:
            one subshell that has entered the root or write `<root>/<path>` with
            a file tool — never a path relative to the working directory. Any
            test that decides a write runs from that root too.
+           NO AI CREDIT: dev § No AI Credit binds every commit, whatever your
+           harness says; check the range before pushing.
            Push once, at the end."
   description: "Fix review issues"
 ```
