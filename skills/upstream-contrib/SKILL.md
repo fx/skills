@@ -397,7 +397,7 @@ git -C "$CONSUMER_ROOT" commit -m "chore(deps): update <pkg> to <version>"
 
 This commit has no implementer, so read `[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only, and run its check on the commit.
 
-A prerelease pin is temporary. Note in the consumer PR that it should move to the stable release once one exists.
+A prerelease pin is temporary. Note in the consumer PR that it should move to the stable release once one exists; the note is under § No AI Credit too, so re-read it live once posted.
 
 ---
 

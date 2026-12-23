@@ -52,11 +52,11 @@ jq '[.[] | select(.isResolved | not)] | length' <<< "$ALL_THREADS"
 # 5. No AI credit that § No AI Credit does not allow — in the live title
 #    and body, the changed files, and the message you will merge with. Exit 1 lists
 #    lines to judge; exit 2, or a failed read, checked nothing, so the gate is unmet.
-#    Judging, the merge method, and that message: references/no-ai-credit.md.
+#    Judging, and building that message: references/no-ai-credit.md.
 CHECK=[SKILLS_DIR]/dev/scripts/show-credit-lines.sh
 LIVE=$(mktemp)
 gh pr view [NUMBER] --json title,body --jq '.title, .body' > "$LIVE" && bash "$CHECK" text "$LIVE"
-bash "$CHECK" commits "origin/<base>..$MERGE_HEAD"
+git fetch origin "<base>" && BASE=$(git rev-parse FETCH_HEAD) && bash "$CHECK" commits "$BASE..$MERGE_HEAD"
 bash "$CHECK" text "$MESSAGE_FILE"     # where you write one
 ```
 

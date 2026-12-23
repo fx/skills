@@ -6,15 +6,18 @@ Part of `dev` § No AI Credit, which states the rule. This file says how to chec
 
 ```bash
 CHECK=[SKILLS_DIR]/dev/scripts/show-credit-lines.sh
-bash "$CHECK" commits origin/<base>..HEAD     # every commit about to be pushed, and the lines they add
-bash "$CHECK" text "$BODY_FILE"               # a title, body or message before it is posted
+
+# every commit about to be pushed, and the lines each one adds
+git fetch origin "<base>" && BASE=$(git rev-parse FETCH_HEAD) && bash "$CHECK" commits "$BASE..HEAD"
+
+bash "$CHECK" text "$BODY_FILE"     # a title, body or message before it is posted
 
 # the live PR, after creating or editing it
 LIVE=$(mktemp)
 gh pr view <N> --json title,body --jq ".title, .body" > "$LIVE" && bash "$CHECK" text "$LIVE"
 ```
 
-**Never pipe `gh` into the check.** A read that fails partway leaves a shorter text that passes; the file and the `&&` stop there instead.
+**Never pipe `gh` into the check.** A read that fails partway leaves a shorter text that passes; the file and the `&&` stop there instead. **Take the base from the fetch, not from `origin/<base>`,** which can be stale, or absent in a single-branch clone.
 
 The live read matters because a tool wrapping `git` or `gh` can add credit on the way out.
 
@@ -37,51 +40,24 @@ An `IDENTITY` line is a commit by someone else (a person, or the forge as commit
 - **Your own commits, not pushed yet:** the agent that owns them amends or rewords; a coordinator sends the implementer back. The SHAs change, so update the reviewed revision and the candidate head recorded for them; a reworded message changes no code and needs no new review.
 - **It comes back after one reword:** a hook or wrapper adds it. Stop and report it. Never use `--no-verify`, and never change the identity or the hook to get around it.
 - **PR title or body, issue, comment, reply:** edit it, then read the live text again.
-- **In a file, pushed or not** (code comment, doc, README): remove it with an ordinary fix commit. Once pushed, that is a new head, reviewed like any other. No squash message removes it.
+- **In a file of a pushed commit** (code comment, doc, README): remove it with an ordinary fix commit, a new head reviewed like any other. No squash message removes it. The range check keeps listing the commit that added it, which no longer matters for a squash, only in § Merge step 3.
 - **In the message of a pushed commit:** never force-push or rewrite history just for this. Report it, and keep it out of the base branch as § Merge says.
 - **Someone else's commit:** leave it, and report it.
 
 ## Merge
 
-Use this wherever a workflow, or a user's "merge it", merges a pull request. By default a forge builds the squash message from the branch's commit messages and trailers, so credit in any one commit reaches the base branch unless you write the message yourself. "Credit" below means credit `dev` § No AI Credit does not allow.
+Use this wherever a workflow, or a user's "merge it", merges a pull request. A forge may build the squash message from the branch's commit messages and trailers, so credit in any one commit can reach the base branch unless you write the message yourself. "Credit" below means credit `dev` § No AI Credit does not allow.
 
-1. **Settle how this base branch merges, before writing anything.** A failed read is unknown, never "no queue":
-
-   ```bash
-   gh repo view <owner>/<repo> --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed
-   # a rule on the branch can allow fewer methods than the repository does
-   gh api "repos/<owner>/<repo>/rules/branches/<base>" --jq '.[] | select(.type == "pull_request") | .parameters.allowed_merge_methods'
-   # true: a merge queue merges it, by its own method and with its own message
-   gh api graphql -f owner=<owner> -f repo=<repo> -f base=<base> -f query='
-     query($owner: String!, $repo: String!, $base: String!) {
-       repository(owner: $owner, name: $repo) { mergeQueue(branch: $base) { configuration { mergeMethod } } }
-     }' --jq '.data.repository.mergeQueue | (. != null), .configuration.mergeMethod'
-   ```
-
-2. **List what the branch carries**, with `MERGE_HEAD` the head the gates were verified on:
+1. **List what the branch carries**, with `MERGE_HEAD` the head the gates were verified on:
 
    ```bash
-   git fetch origin "<base>" "pull/<N>/head" && BASE_BEFORE=$(git rev-parse "origin/<base>")
-   bash "$CHECK" commits "$BASE_BEFORE..$MERGE_HEAD"
+   git fetch origin "pull/<N>/head" && git fetch origin "<base>" && BASE=$(git rev-parse FETCH_HEAD) \
+     && bash "$CHECK" commits "$BASE..$MERGE_HEAD"
    ```
 
-   Credit in a file is fixed on the branch first (§ Removing it).
+   Record `BASE` for step 4. Credit in a file is fixed on the branch first (§ Removing it).
 
-3. **No squash message of your own is possible** — a merge queue, or only merge commits or rebase allowed. What is on the branch lands as it is:
-
-   - Merge commit or rebase, by a queue or not: every commit lands with its content, and the net diff hides a line that one commit adds and a later one removes. Check each commit alone, and judge every result:
-
-     ```bash
-     for sha in $(git rev-list --reverse "$BASE_BEFORE..$MERGE_HEAD"); do
-       bash "$CHECK" commits "$sha^..$sha"; echo "$sha exit $?"
-     done
-     ```
-
-   - A queue that squashes: the commit messages reach its default message, so step 2 is enough.
-
-   **Credit found there is already pushed: do not merge, and report it to the user.** Otherwise merge the way the branch allows, give a merge commit you write a checked `--subject` and `--body-file`, and go to step 5.
-
-4. **Squash, with a message you wrote.** Put it in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer** from the branch, and add a `Co-authored-by:` trailer for each human commit author other than the PR's author, because the squash drops them. Check it, read it, then merge with the PR title, already clean, as the subject:
+2. **Squash, with a message you wrote.** Put it in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer** from the branch, and add a `Co-authored-by:` trailer for each human commit author other than the PR's author, because the squash drops them. Check it, read it, then merge with the PR title, already clean, as the subject:
 
    ```bash
    bash "$CHECK" text "$MESSAGE_FILE"     # judge this before running the next command
@@ -90,11 +66,13 @@ Use this wherever a workflow, or a user's "merge it", merges a pull request. By 
 
    The `(#<N>)` is this PR's own number. The forge adds it only to its default subject, so it belongs here and never in the title.
 
-5. **Read back everything that landed, only once the PR's state is `MERGED`.** A queued or auto-merging PR is still `OPEN` and has no merged commit yet:
+3. **Where your message would not be used** — squash is not allowed there, or a merge queue writes the message — the branch's own commits and messages land. If step 1 found credit in them, even in a line a later commit removed, do not merge: report it to the user. If it found none, merge the way the workflow and the repository prescribe, still with `--match-head-commit "$MERGE_HEAD"`. If a person's trailer could be lost there, report that rather than guess.
+
+4. **Check what landed, once the PR's state is `MERGED`** and not before: a queued PR is still open.
 
    ```bash
-   gh pr view <N> --json state,mergeCommit --jq '.state, .mergeCommit.oid'     # go on only when it prints MERGED
-   git fetch origin "<base>" && bash "$CHECK" commits "$BASE_BEFORE..<merged oid>"
+   gh pr view <N> --json state,mergeCommit --jq '.state, .mergeCommit.oid'
+   git fetch origin "<base>" && bash "$CHECK" commits "$BASE..<merged oid>"
    ```
 
-   The range covers every commit a merge commit or rebase landed, not only the last; commits other pull requests landed meanwhile show up too and are not yours to judge. The forge as committer is not credit. If credit landed anyway, report it; never rewrite the base branch.
+   Commits other pull requests landed meanwhile show up too and are not yours to judge, and the forge as committer is not credit. If credit landed anyway, report it; never rewrite the base branch.
