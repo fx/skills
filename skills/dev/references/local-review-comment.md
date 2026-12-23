@@ -31,7 +31,7 @@ git check-ignore -q [AGENT_DIR]/team/local-review/<key>.md || \
 mkdir -p [AGENT_DIR]/team/local-review
 ```
 
-Then run the same `git check-ignore` again. Where it still fails — the project's own `.gitignore` re-includes the path — keep the file in a fresh directory outside every checkout instead, and record its path with the working brief.
+Then run the same `git check-ignore` again. Where it still fails — the project's own `.gitignore` re-includes the path — keep the file at `$(git rev-parse --git-path local-review)/<key>.md` instead: inside the git directory nothing can be committed.
 
 **After every completed pass, right after triage and before any fix,** add a `## Round N` heading with the revision reviewed, and one line per finding: category, claim, outcome (`open`, `fixed`, `dismissed` or `false`) and reason. Write "No findings" where there were none. Update an outcome when it changes.
 
