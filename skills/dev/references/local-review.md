@@ -4,8 +4,6 @@ Part of `dev` Step 4.5. Step numbers, and § sections this file does not hold, a
 
 ## Remediation and Delta Verification
 
-**Note every completed pass before fixing anything from it** (`references/local-review-comment.md` § Notes after each round).
-
 **Record each finding's class, not just its location** (`references/scope-contract.md` § Fix the class, not the instance). A reviewer reports the instance it read; the ledger entry names the defect pattern and every site in the change's surface that exhibits it, so a fix closes the class rather than buying the next cycle its input. A ledger entry is not resolved while a sibling of its class is open, and a reviewer MUST NOT be re-run with a class half-closed.
 
 Fix every **blocking** ledger entry (`references/scope-contract.md` § Blocking): everything classified `required-by-contract` or `regression-caused-by-change`, plus any entry blocking by tier — a reviewer-originated Material or Substantive finding blocks even where no written rule names it. After a fix commit:

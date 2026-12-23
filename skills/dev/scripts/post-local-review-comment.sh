@@ -40,18 +40,19 @@ BODY_FILE=$2
 [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER must be a positive integer (got: '$PR_NUMBER')"
 [[ -f "$BODY_FILE" && -r "$BODY_FILE" ]] || fail "cannot read body file '$BODY_FILE'"
 
-line1='' line2='' line3=''
-{ IFS= read -r line1 && IFS= read -r line2 && IFS= read -r line3; } < "$BODY_FILE" || true
+line1='' line2='' line3='' has_three_lines=false
+{ IFS= read -r line1 && IFS= read -r line2 && IFS= read -r line3 && has_three_lines=true; } < "$BODY_FILE" || true
 [[ "$line1" == "$MARKER" ]] || fail "line 1 of the body must be exactly: $MARKER"
 [[ "$line2" =~ $TOTALS ]] || fail "line 2 of the body must read: **Local review:** rounds N, fixed N, dismissed N, false N"
-[[ -z "$line3" ]] || fail "line 3 of the body must be blank"
+[[ "$has_three_lines" == true && -z "$line3" ]] || fail "line 3 of the body must be there and be blank"
 
 pr=$(gh pr view "$PR_NUMBER" --json id,isCrossRepository --jq '"\(.id) \(.isCrossRepository)"') \
     || fail "could not read PR #$PR_NUMBER"
 read -r pr_id is_fork <<< "$pr"
 [[ "$is_fork" == false ]] || fail "PR #$PR_NUMBER comes from a fork, or that could not be read; nothing posted"
 
-# Any version matches, so a later format still updates a comment this one wrote.
+# A complete marker of any version matches, so a later format still updates a
+# comment this one wrote.
 # The assignment carries gh's own exit status: page 1 succeeding and page 2 failing
 # prints page 1's matches and still lands in `fail`.
 # shellcheck disable=SC2016  # $pr and $endCursor are GraphQL variables
@@ -67,7 +68,7 @@ found=$(gh api graphql --paginate -f pr="$pr_id" -f query='
       }
     }' --jq '.data.node.comments.nodes[]
       | select(. != null and .viewerDidAuthor
-          and ((.body // "") | startswith("<!-- local-review-findings:v")))
+          and ((.body // "") | test("^<!-- local-review-findings:v[0-9]+ -->")))
       | "\(.createdAt) \(.id) \(.url)"') \
     || fail "could not read the comments on PR #$PR_NUMBER; nothing posted"
 

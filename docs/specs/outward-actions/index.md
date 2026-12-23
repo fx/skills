@@ -35,7 +35,7 @@ An agent following the `github` or `fx-review` skill MUST NOT create a new pull 
 
 - **GIVEN** an open thread from an automated reviewer whose finding the approved scope excludes
 - **WHEN** the thread is settled
-- **THEN** the agent replies on that thread with the deferral and resolves it, and adds no comment anywhere else on the pull request
+- **THEN** the agent replies on that thread with the deferral and resolves it, and adds no other comment about it on the pull request
 
 #### Scenario: A team run answers a person
 
@@ -52,7 +52,7 @@ An agent following the `github` or `fx-review` skill MUST NOT create a new pull 
 #### Scenario: A later push brings another local review
 
 - **GIVEN** a pull request that already carries the run's local review comment
-- **WHEN** a later local review pass converges
+- **WHEN** a later local review pass has no finding left open
 - **THEN** the run edits that comment, and creates no second one
 
 #### Scenario: The pull request is an upstream contribution

@@ -42,7 +42,7 @@ Where the diff changed **materially** since Step 4.5 converged — a fix push th
 
 Record the revision each re-run reviewed, the same way Step 4.5 does, so the next one has a boundary.
 
-**Write each re-run's round notes before 6.2, also where the pass fires an escalation, and update the local review comment once the re-run has converged** (`references/local-review-comment.md`).
+**Write each re-run's round notes before 6.2, also where the pass fires an escalation, and update the local review comment once none of its findings is open** (`references/local-review-comment.md`).
 
 **This is the material-change test, and it is universal: any push that moves the candidate head applies it before any hosted waiter is launched or relaunched** — 6.3's first launch included, not only the re-covers. **Never restate it as a list of push sites.** An enumeration goes stale the moment a site is added, and the omission is silent: the missed path hands the hosted reviewers a materially changed head with no local pass behind it. Stated universally, a push site added later inherits the rule for free. It is stated here and only here; those sites reference it. Applying it costs nothing at the common case, because the wording above already lets a push that did not change what the reviewed code does fall straight through.
 
