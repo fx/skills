@@ -24,8 +24,12 @@
 #   TRAILER   a "Some-Token: value" line anywhere in the message, not only in
 #             the last paragraph: a trailer in the middle is still published
 #   CREDIT    a "generated with"-style line, session link, badge or signature
-# and then CREDIT lines among those the range adds to files, matched more
-# narrowly, because code says "created by" for many other reasons.
+# and CREDIT lines, by path and line, among those the commit itself adds to
+# files, matched more narrowly, because code says "created by" for many other
+# reasons. Each commit is compared with its parent, not the range's two ends: a
+# line one commit adds and a later one removes is still published. A merge
+# commit has no such diff, so a range with one also gets its net diff scanned at
+# the end, which covers how conflicts were resolved.
 # Text modes print TRAILER and CREDIT lines with their line numbers.
 #
 # Exit status: 0 when nothing was listed, 1 when there are lines to judge, 2 on
@@ -163,6 +167,18 @@ settle() {
 
 listed=0
 
+# Scans the lines a diff adds. $1 names it, the rest is the git command for it.
+# Every option pins something the user's git configuration could change; with
+# diff.relative set, a run from a subdirectory would skip the rest of the tree.
+scan_added() {
+    local what=$1 st
+    shift
+    g "$@" -p --no-relative --no-color --no-ext-diff --no-textconv --submodule=short -M -U0 \
+        --inter-hunk-context=0 --src-prefix=a/ --dst-prefix=b/ | clean | scan diff
+    st=("${PIPESTATUS[@]}")
+    settle "$what" "${st[@]}"
+}
+
 [ "$#" -eq 2 ] && [ -n "$2" ] || usage
 mode=$1
 target=$2
@@ -195,7 +211,6 @@ esac
 
 commits=$(g rev-list --reverse "$base..$head") || die "could not list $target"
 [ -n "$commits" ] || die "$target has no commits"
-git merge-base "$base" "$head" >/dev/null || die "$target has no common ancestor"
 
 # git var, not git config: the environment overrides user.name and user.email.
 author_ident=$(git var GIT_AUTHOR_IDENT) || die "no author identity is configured"
@@ -204,6 +219,7 @@ author_ident=${author_ident% * *}
 committer_ident=${committer_ident% * *}
 printf 'configured author:    %s\nconfigured committer: %s\n' "$author_ident" "$committer_ident" | clean
 
+merges=
 while IFS= read -r sha; do
     facts=$(g log -1 --no-color --format='%h %s%n%an <%ae>%n%cn <%ce>' "$sha") || die "could not read commit $sha"
     { IFS= read -r subject; IFS= read -r author; IFS= read -r committer; } <<FACTS
@@ -223,16 +239,20 @@ FACTS
     st=("${PIPESTATUS[@]}")
     [ "${st[2]}" -ne 11 ] || st[2]=0
     settle "the message of $sha" "${st[@]}"
+
+    parents=$(g log -1 --no-color --format=%P "$sha") || die "could not read commit $sha"
+    case "$parents" in
+        *' '*) merges=1 ;;
+        *) scan_added "the diff of $sha" diff-tree --root --no-commit-id "$sha" ;;
+    esac
 done <<COMMITS
 $commits
 COMMITS
 
-printf '\nlines added by %s\n' "$target" | clean
-# Every option pins something the user's git configuration could change; with
-# diff.relative set, a run from a subdirectory would skip the rest of the tree.
-g diff --no-relative --no-color --no-ext-diff --no-textconv --submodule=short -M -U0 \
-    --inter-hunk-context=0 --src-prefix=a/ --dst-prefix=b/ "$base...$head" | clean | scan diff
-st=("${PIPESTATUS[@]}")
-settle "the diff of $target" "${st[@]}"
+if [ -n "$merges" ]; then
+    git merge-base "$base" "$head" >/dev/null || die "$target has no common ancestor"
+    printf "\nnet diff of %s, for its merge commits\n" "$target" | clean
+    scan_added "the net diff of $target" diff "$base...$head"
+fi
 
 exit "$listed"
