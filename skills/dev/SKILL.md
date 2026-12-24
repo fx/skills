@@ -571,9 +571,9 @@ One fix agent per head for every blocking and review-rule entry from every chann
 
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
-Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Copilot converges on the draft; then mark the PR ready, and CodeRabbit follows Step 7.1's verdict (both together if opened ready). Each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
+Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Copilot converges on the draft; then mark the PR ready, and CodeRabbit follows Step 7.1's verdict. A PR opened ready, here and in Step 7: `references/head-discipline.md` § Draft until Copilot converges. Each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
 
-**⛔ DO NOT PROCEED to Step 7 until Copilot has converged and the PR is ready, or to Step 8 until every required reviewer has settled. CodeRabbit is satisfied by any outcome Step 8.1's CodeRabbit gate accepts, its threads resolved.**
+**⛔ DO NOT PROCEED to Step 7 until its 7.0 condition holds, or to Step 8 until every required reviewer has settled. CodeRabbit is satisfied by any outcome Step 8.1's CodeRabbit gate accepts, its threads resolved.**
 
 ---
 
@@ -587,7 +587,7 @@ CI that skips drafts starts when Step 6 marks the PR ready.
 
 #### 7.0 Enter this step only on a converged head
 
-Start the CI wait only once Copilot has converged on the current head, recorded as `CANDIDATE_HEAD`, and the PR is ready: `references/ci-loop.md` § 7.0.
+Start the CI wait only once `references/ci-loop.md` § 7.0's condition holds for the current head, recorded as `CANDIDATE_HEAD`.
 
 #### 7.1 Wait for CI Checks to Start and Complete
 
@@ -597,7 +597,7 @@ Run the bundled CI check script as a long wait; check `PR_HEAD_SHA=` against `CA
 
 On every terminal verdict for `CANDIDATE_HEAD`, collect CodeRabbit (6.3), run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2, and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
 
-**⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
+**⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and nothing is left to fix as § 7.2 there defines it, or max iterations reached**
 
 ---
 
