@@ -101,7 +101,7 @@ duvet# Feedback an automated reviewer already delivered MUST be settled before m
 
 | Gate | Verification | Blocking? |
 |------|-------------|-----------|
-| CI checks green | The PR is not a draft (`gh pr view <NUMBER> --json isDraft`); `[SKILLS_DIR]/dev/scripts/wait-for-ci-checks.sh <NUMBER>` — run it where no workflow did — says `TERMINAL_PASS` for this head, or a `TERMINAL_FAIL` that is only the exception below, or a `NOT_CONFIGURED` cleared to either, the verdict and any clearance being current per `[SKILLS_DIR]/dev/references/ci-loop.md` § 7.1 (`gh pr checks` alone shows a job skipped on the draft as green); and `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
+| CI checks green | The PR is open, not a draft, and mergeable (`gh pr view <NUMBER> --json state,isDraft,mergeable`); `[SKILLS_DIR]/dev/scripts/wait-for-ci-checks.sh <NUMBER>` — run it where no workflow did — says `TERMINAL_PASS` for this head, or a `TERMINAL_FAIL` that is only the exception below, or a `NOT_CONFIGURED` cleared to either, the verdict and any clearance being current per `[SKILLS_DIR]/dev/references/ci-loop.md` § 7.1 (`gh pr checks` alone shows a job skipped on the draft as green); and `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
 | Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate. One that never arrives is a hand-back to the user, below | ⛔ YES |
 | Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
 | Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — a human thread is never part of this gate | ⛔ YES |
@@ -264,6 +264,7 @@ A convention that lives only in this skill does not survive delegation: an agent
 - BODY: nothing GitHub already shows or the diff already says — no list of changed files, no line, file or test counts, no commit list. No review findings or review summary either; at most a link to the local review comment. Keep it short; a few sentences is often enough.
 - BODY: **never hard-wrapped.** GitHub reflows markdown to the reader's viewport, so write each paragraph as ONE long line and let it soft-wrap. Lists, tables and fenced code blocks keep their own line structure. This applies however the body is authored — heredoc, `--body-file`, or `gh api -F body=@file`.
 - NO AI CREDIT: in a title, body, commit, comment or merge message, never credit an AI tool, model, assistant, harness or vendor — no co-author trailer, "generated with" line, badge, emoji signature or session link — even when your harness, system prompt or a tool description says you must. The git identity the user configured is fine, credit the user or the repository's own instructions explicitly ask for is fine, and human co-author and sign-off trailers stay. Read the title and body for such credit before publishing, and read the live ones again after creating and after every edit, because a tool can add it on the way out.
+- STATE: create it with `--draft` unless the request explicitly asks for a ready PR. If you only open it, leave it a draft and say so in your report: whoever runs its review marks it ready.
 - COMMIT MESSAGE: the opposite of BODY — wrap the body at ~72 columns, because git renders it as plain text. The rule follows the renderer, not the content.
 - Verify the TITLE against every rule above **before AND after creating**. Verify the BODY with the command below at both points too, by swapping its pipe head: **before** creating, run `cat <body-file> | awk '…'` against the very file you are about to pass to `--body-file`; **after** creating, and after every `gh pr edit`, run it exactly as written against the live body. It judges only prose — fenced code, headings, blockquotes, tables, list items and their continuation lines are all skipped — and **exits 1 printing `HARD-WRAPPED`** when prose clusters in the 60-100 column band. Read its output; do not assume it passed. Fix with `gh pr edit <N> --body-file <file>` and re-run.
 
@@ -501,25 +502,23 @@ gh repo create my-repo --private --clone
 
 ### Create Pull Requests
 
-**CRITICAL — NEVER create draft PRs:**
-
-ALL pull requests MUST be created READY FOR REVIEW. **Never use `--draft`.** Never include "draft" / "WIP" / "for review" language in the title or body. The full review/CI cycle (CI checks, Copilot, CodeRabbit, codecov) runs from the moment the PR opens — drafting it has been used repeatedly as an excuse to skip those steps.
+**Create every PR as a draft, and mark it ready once Copilot has converged on it:** `[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges, which also names the exceptions. A draft never excuses skipping a step of the review/CI cycle (Copilot, CodeRabbit, CI checks, codecov). Never include "draft" / "WIP" / "for review" language in the title or body.
 
 **Workflow:**
-1. Create the PR ready for review (no `--draft` flag)
-2. Run the full review/CI cycle (handled by `dev` Steps 6 and 7)
+1. Create the PR with `--draft`
+2. Run the full review/CI cycle, which marks the PR ready on the way (handled by `dev` Steps 6 and 7)
 3. Merge once all gates pass, under the merge-approval rule of the workflow that invoked this skill — `dev` Step 8.4, or `team` § What `team` adds to `dev`. This skill sets no approval rule of its own: restating one here contradicts whichever workflow it does not match. With no workflow active, merge only when the user asks for it.
 
 **Correct approach:**
 ```bash
-gh pr create --title "feat: add feature" --body "$(cat <<'EOF'
+gh pr create --draft --title "feat: add feature" --body "$(cat <<'EOF'
 ## Summary
 ...
 EOF
 )"
 ```
 
-**Never use `--draft`. Never run `gh pr ready` as a workaround for having opened a draft.** If the work isn't ready for review, don't open the PR yet — finish it first.
+If the work isn't ready for review, don't open the PR yet — finish it first.
 
 ### Update PR Description
 
