@@ -10,10 +10,10 @@ duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a p
 
 > Implementers do not run the local reviewer (`dev` Step 4.5): their role launches no reviewer. **Not `codex review --base main`** — that CLI rejects `--base` together with a prompt, so the promptless form cannot carry the brief and reports the work the change deliberately did not do. **Nor a hand-rolled `claude -p`** — the bundled script is what makes that run read-only and MCP-free. Prefer it **converged** (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence — no blocking finding left unresolved, not zero output). **There is no local CodeRabbit pass; the `cr` CLI is not used.** Gate 2b is the PR-level CodeRabbit review, which applies only when the GitHub App is configured — its waiter reports `STATUS=NOT_CONFIGURED` otherwise, which is terminal and expected for most repos. If CodeRabbit rate-limits, resolve findings already received, record `skipped (rate-limited)`, and continue; never wait for its cooldown.
 
-**Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so launching Copilot, CodeRabbit, and CI together consumes every slot and leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **`[SKILLS_DIR]/dev/references/head-discipline.md` § Waiter scheduling order** here: reviewer waiters first, one slot kept free, the CI waiter launched last and only on a head with no unresolved blocking review finding. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (`[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run).
+**Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so holding waiters in all of them leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **`[SKILLS_DIR]/dev/references/head-discipline.md` § Waiter scheduling order** here: Copilot's waiter first, one slot kept free, the CI waiter once the PR is ready, CodeRabbit's after the CI verdict. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (`[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run).
 
 ```
-# Claude Code spelling: reviewers in one message, every one run_in_background: true.
+# Claude Code spelling: every one run_in_background: true.
 # On another host, same waiters, that host's shape (host-adapters.md § Long waits) —
 # on Codex, one small-tier waiter child per script that you wait_agent on.
 # Each command creates the log dir itself: if it does not exist the REDIRECT fails
@@ -22,13 +22,16 @@ duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a p
 # earlier step having created it.
 Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh <PR_NUMBER> \
         > [AGENT_DIR]/team/waits/copilot-<PR_NUMBER>.log 2>&1
-Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh <PR_NUMBER> \
-        > [AGENT_DIR]/team/waits/rabbit-<PR_NUMBER>.log 2>&1
 
-# LATER — once the reviewers above have converged on this head:
+# LATER — once Copilot has converged on this head and you marked the PR ready
+# (head-discipline.md § Draft until Copilot converges):
 Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/dev/scripts/wait-for-ci-checks.sh <PR_NUMBER> \
         > [AGENT_DIR]/team/waits/ci-<PR_NUMBER>.log 2>&1
-# On its terminal verdict — TERMINAL_PASS and NOT_CONFIGURED too; PENDING twice and
+
+# THEN — on the CI verdict, unless recorded NOT_CONFIGURED:
+Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh <PR_NUMBER> \
+        > [AGENT_DIR]/team/waits/rabbit-<PR_NUMBER>.log 2>&1
+# On CI's terminal verdict — TERMINAL_PASS and NOT_CONFIGURED too; PENDING twice and
 # ERROR are hand-backs to the user — `dev` Step 7.2: `resolve-pr-feedback`
 # with `sources: ci,codecov`. It is the only Codecov pass in the lifecycle.
 
@@ -56,7 +59,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 
 **On every wake**, record the result against the SHA it observed and apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Evidence is SHA-scoped — including stopping any CI waiter whose SHA the head has moved past, which also returns its slot to the wave.
 
-**Before spawning a fix teammate**, apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push.
+**Before spawning a fix teammate**, apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push. Put a PR you marked ready back to draft first (§ Draft until Copilot converges).
 
 **Run every waiter in the shape your host's row prescribes** (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits) and under the discipline in `[SKILLS_DIR]/dev/references/background-waits.md`.
 
