@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # wait-for-coderabbit-review.sh
 # Polls a PR for CodeRabbit review completion via the "CodeRabbit" GitHub check
-# context. CodeRabbit auto-runs on every PR (no request needed) and re-runs every
+# context. CodeRabbit auto-runs on every PR that is ready for review (no request
+# needed; it skips drafts by default, and its check on one is not a review — see
+# dev/references/head-discipline.md § Draft until Copilot converges) and re-runs every
 # time the head SHA changes — so this script is also used to wait for re-review
 # cycles after pushing fixes.
 #

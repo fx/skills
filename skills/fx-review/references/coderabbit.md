@@ -63,12 +63,18 @@ CodeRabbit alone; it does not relax Copilot, CI, tests, or other merge gates.
   nothing to do with CodeRabbit.
 - CodeRabbit **re-reviews on every push** that changes the head SHA — unlike
   Copilot, it needs no nudge. After you push, the check goes pending again.
+- CodeRabbit **skips drafts by default** and may post a passing check that says so,
+  which the waiter reads as `TERMINAL_PASS`. Run it only on a ready PR, after the CI
+  verdict (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
+- Where the check on the ready PR itself says the review was skipped, record
+  `CodeRabbit: skipped, not reviewed` and report it. It does not block, and it is
+  never reported as a clean review.
 - **NEVER use raw `gh api repos/.../reviews` or `gh pr view --json reviews` to
   make merge decisions about CodeRabbit.** Use this skill's bundled script.
 
 ## Step 1: Wait for the check
 
-CodeRabbit auto-runs — there is **no review-request step**.
+CodeRabbit auto-runs on a ready PR — there is **no review-request step**.
 
 **⛔ Run the waiter as a long wait** (`[SKILLS_DIR]/dev/references/host-adapters.md`
 § Long waits) under the discipline in
@@ -247,8 +253,8 @@ the escalation.
 
 ## Step 3: Loop until settled
 
-CodeRabbit re-reviews after every push, so once a fix is pushed the check goes
-pending again — go back to Step 1. Per `fx-review` Step 7, repeat Steps
+CodeRabbit re-reviews after every push, so once a fix is pushed and the PR is ready
+again the check goes pending again — go back to Step 1. Per `fx-review` Step 7, repeat Steps
 1 → 1b (→ 1c) → 2 until **all three** hold, or a step hands back — Step 1's
 `PENDING`-again or unreadable-threads case, or Step 1c:
 
@@ -297,10 +303,12 @@ jq '[.[] | select(.isResolved == false
     | length' <<< "$ALL_THREADS"
 ```
 
-## Concurrency with other reviewers
+## Order with other reviewers
 
-This skill runs **in parallel** with `fx-review with copilot`. That parallelism needs no
-mode selection: launch each reviewer's waiter in the shape your host's row
+This skill follows `fx-review with copilot` and the CI wait on a PR that was a draft
+(`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges), and runs **in
+parallel** with Copilot on one opened ready. That parallelism needs no mode
+selection: launch each reviewer's waiter in the shape your host's row
 prescribes (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits), then
 handle whichever wake arrives first.
 

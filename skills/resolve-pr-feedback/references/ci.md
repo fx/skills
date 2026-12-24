@@ -18,6 +18,10 @@ Loaded on request with no failing check on the head, read the head's checks
   diagnose.
 - **Checks still running** → `configured, no report on head <sha> (checks
   pending)`. The CI wait is the caller's (`dev` Step 7.1); this skill runs none.
+- **The PR is a draft** (`gh pr view <N> --json isDraft`) → never `clean`: its skipped
+  checks are jobs that did not run. Report `configured, no report on head <sha> (PR is
+  a draft)`; it is marked ready first
+  (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 - **No check at all** → § Conflict check first; with no conflict, `not
   configured` — and "no CI ran on head `<sha>`" is never a pass (§ State on head).
 
@@ -29,7 +33,9 @@ wait of its own. Act only on `STATUS=TERMINAL_FAIL` whose
 `PR_HEAD_SHA=` equals the caller's candidate head (`dev`'s
 `references/head-discipline.md` § Evidence is SHA-scoped) — a verdict for an
 older head is superseded, not this head's failure. A `NOT_CONFIGURED` verdict
-goes to § Conflict check first.
+goes to § Conflict check first, and is never `clean on head`, whatever checks are
+listed: with no conflict it is "no CI ran on head `<sha>`", naming the workflows the
+waiter listed under `DRAFT_GATED_WORKFLOWS=`.
 
 ## Conflict check first
 
@@ -142,10 +148,12 @@ Base-branch conflict: yes | no
 
 Report CI as exactly one, for `resolve-pr-feedback` Step 5:
 
-- **`clean on head <sha>`** — every check completed, none failed.
+- **`clean on head <sha>`** — the PR is not a draft, every check completed, none failed,
+  and the caller's waiter, where it ran one, did not say `NOT_CONFIGURED`.
 - **Failures returned** — the § Hand-off set went to the caller's batched fix, or
   the standalone implementer pushed `<sha>`. Either way the next CI verdict is a
-  wait on the new head: next action "wait on CI for `<sha>`" (`dev` 7.1).
+  wait on the new head, once the PR is ready: next action "wait on CI for `<sha>`"
+  (`dev` 7.1).
 - **`configured, no report on head <sha> (checks pending)`** — next action "wait
   on CI for `<sha>`" (`dev` 7.1).
 - **Hand-back** — report the reason; nothing here or in a further wait changes it:

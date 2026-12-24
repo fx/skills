@@ -345,7 +345,9 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
 `fx-review with copilot` / `with coderabbit`, directly. Unless `escalation: no-change`
 applies (below), spawn **one** implementer — a
 sub-agent that loads `dev` in its Implementer role — with the Scope Brief, the
-whole blocking set across every source, review-rule entries included, and the
+whole blocking set across every source, review-rule entries included — first putting
+a PR you were asked to carry on back to draft per
+`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges — and the
 `WRITE TARGETS` line of `dev` Step 4's implementer prompt verbatim (a MIRROR of
 `fx-setup` → `references/adoption.md` § Who gates on what's write rule, which a
 spawned agent cannot follow by link), plus that prompt's `NO AI CREDIT` line. It pushes
@@ -480,6 +482,10 @@ state as it stands is the answer, and the caller's loop acts on it.
 waits on a reviewer.** Each Copilot and CodeRabbit next action above becomes
 "report the escalation, gate unmet, no re-request" (`[SKILLS_DIR]/dev/references/scope-contract.md` § Convergence); the CI and
 Codecov rows, which wait on no reviewer, are unchanged.
+
+**A PR that is a draft has "mark it ready" between Copilot's action and the CI and
+CodeRabbit waits** (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges):
+name it in the list.
 
 **Standalone** — the user invoked this skill — end with that list addressed to
 the user: what to re-request or re-wait, and on which SHA. No loop follows.

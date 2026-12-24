@@ -175,8 +175,9 @@ uploads coverage; every open Codecov thread is settled either way.
   lines (or every remaining gap is user-accepted as untestable), and the head's
   `codecov/*` statuses pass.
 - **Coverage gaps returned** — the § Hand-off set went to the caller's batched
-  fix, or the standalone implementer pushed `<sha>`: next action "wait on CI for
-  `<sha>`, then invoke with `codecov`" (`dev` 7.1 → 7.2).
+  fix, or the standalone implementer pushed `<sha>`: next action, once
+  the PR is ready, "wait on CI for `<sha>`, then invoke with `codecov`"
+  (`dev` 7.1 → 7.2).
 - **`configured, no report on head <sha>`** (§ Configured) — first report after a
   `TERMINAL_PASS` or `TERMINAL_FAIL` CI verdict: next action "re-run the CI wait
   once for `<sha>`, then invoke with `codecov`" (`dev` 7.2). After
