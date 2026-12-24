@@ -90,19 +90,17 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that is or was a draft, first read the check's own explanation** (Step 1c's first two reads): CodeRabbit skips drafts by default and may post a passing check that says so. A review skipped because of the draft is not a review: record `skipped, not reviewed` and report it, never as a clean review; it does not block. On a PR now ready, that skip must first count (below). A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
+| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that is or was a draft, first read the check's own explanation** (Step 1c's first two reads): CodeRabbit skips drafts by default and may post a passing check that says so. A review skipped because of the draft is not a review: record `skipped, not reviewed` and report it, never as a clean review; it does not block. Read it once more at the merge gate (below). A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
 | `TERMINAL_FAIL` | 1 | Settled with a failing conclusion, or unresolved threads remain → **Step 1b**; where Step 1b finds no unresolved CodeRabbit thread, **Step 1c**. Do not re-run for a better answer. |
 | `PENDING` | 2 | Still running at budget expiry. **Not a verdict, not a failure.** Re-running once is safe and correct if you still need it; `PENDING` again on that re-run is a hand-back: "CodeRabbit check still pending on head `<sha>`." Never record it as "no findings". |
 | `NOT_CONFIGURED` | 3 | The App is not installed for this repo. **Terminal — report once and proceed without the PR-level gate. Never retry, never wait.** A CodeRabbit thread already on the PR — from before the App was removed — is still settled: Step 1b, then Step 2 (`resolve-pr-feedback`, `sources: coderabbit`, which reports it `not configured` with the threads settled). A coordinator running several PRs also caches it per `[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run, rather than re-establishing it on each PR. |
 | `ERROR` | 4 | Bad args or `gh` failure; the wait never started → report — a hand-back to the user, never Step 1b. If it identifies a rate/quota limit, take the exception above. |
 
-**On a PR that was a draft, a draft skip counts as `skipped, not reviewed` only if**
-the check reported it (`completed_at` or `updated_at`, Step 1c) after the PR last
-became ready (`resolve-pr-feedback` → `references/ci.md` § Configured prints that
-time), **or it is still the only result once the CI wait for the ready PR has given its
-verdict**. Until then, start the CI wait without it and read the check again on that
-verdict; anything newer goes back to Step 1. CodeRabbit is optional, so a review that
-has not started by then is not waited for.
+**A draft skip is recorded `skipped, not reviewed` at once and settles CodeRabbit for
+`dev` 6.3**, so the CI wait starts as usual. It may be left over from the draft, so on a
+PR that is now ready read the check once more at the merge gate: anything newer goes
+back to Step 1. By then the CI wait has lasted at least 90 s since the PR became ready.
+CodeRabbit is optional, so a review that has still not started is not waited for.
 
 `UNRESOLVED_THREADS=unknown` means the read **failed**, not that there are none;
 the script fails closed on it. Verify the threads yourself with Step 1b's query
@@ -181,10 +179,10 @@ set -o pipefail   # a failed gh read must fail the pipeline, never print an empt
 
 # The check's own explanation — a check run's output, or a commit status's description
 gh api --paginate --slurp "/repos/${REPO_NWO}/commits/${HEAD_SHA}/check-runs" \
-  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, completed_at, title: .output.title, summary: .output.summary, text: .output.text}]' \
+  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, title: .output.title, summary: .output.summary, text: .output.text}]' \
   || echo "READ FAILED: check runs — not evidence"
 gh api "/repos/${REPO_NWO}/commits/${HEAD_SHA}/status" \
-  --jq '[.statuses[] | select(.context == "CodeRabbit") | {state, updated_at, description}]' \
+  --jq '[.statuses[] | select(.context == "CodeRabbit") | {state, description}]' \
   || echo "READ FAILED: commit status — not evidence"
 
 # CodeRabbit's review bodies for this head

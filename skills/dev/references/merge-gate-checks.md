@@ -16,7 +16,8 @@ gh pr checks [NUMBER]
 # 2. Automated reviewers — MUST be settled and resolved (if not already done in Step 6.3)
 # Reuse Step 6.3 evidence when it covers the current head SHA. Invoke fx-review
 # with a tool only when its check, threads, or reviewed SHA changed; do not restart
-# a settled review loop solely because finalization was reached.
+# a settled review loop solely because finalization was reached. One re-read is due:
+# a CodeRabbit `skipped, not reviewed` (fx-review → references/coderabbit.md Step 1).
 # Use fx-review with copilot / with coderabbit — NEVER raw gh api commands. That ban
 # is about reviewers fx-review HAS a reference for (Copilot, CodeRabbit): reaching
 # past one loses its head-SHA scoping. A reviewer with no adapter is the documented exception —

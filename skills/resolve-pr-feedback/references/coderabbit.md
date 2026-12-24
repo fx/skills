@@ -135,9 +135,8 @@ exactly one, for `resolve-pr-feedback` Step 5:
   own explanation as `fx-review` → `references/coderabbit.md` Step 1 says.
 - **`skipped, not reviewed`** — that explanation says the review was skipped because of
   the draft, and zero unresolved CodeRabbit threads remain, whatever head they were
-  opened on. Never `clean`. On a ready PR, report it with no next action once Step 1
-  there counts it; until then it is a pending check. On a draft: "wait on CodeRabbit
-  for `<sha>` once the PR is ready for review".
+  opened on. Never `clean`. On a ready PR, report it; no next action. On a draft: "wait
+  on CodeRabbit for `<sha>` once the PR is ready for review".
 - **Threads settled, re-review due** — this round pushed `<sha>`: next action
   "wait on CodeRabbit for `<sha>`" (`fx-review` → `references/coderabbit.md` Step 3; `dev` 6.3).
 - **Check pending on the head** — next action "wait on CodeRabbit for `<sha>`".
