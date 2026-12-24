@@ -304,7 +304,7 @@ Change working directory to `$UPSTREAM_DIR` and run the normal lifecycle:
 Skill tool: skill="dev"
 ```
 
-Steps 0–4 of `dev` (auth, branch, requirements, implementation) are already done. Run Step 4.5 onward inside the upstream repo — the local pre-PR review (4.5), PR creation (5), hosted review (6) and CI (7). The PR opens as a draft and becomes ready on the way (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges); where something still holds it a draft, the report below says that and why instead of `ready`, because a maintainer may not look at a draft.
+Steps 0–4 of `dev` (auth, branch, requirements, implementation) are already done. Run Step 4.5 onward inside the upstream repo — the local pre-PR review (4.5), PR creation (5), hosted review (6) and CI (7). A PR opened as a draft becomes ready on the way (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges); where something still holds it a draft, the report below says that and why instead of `ready`, because a maintainer may not look at a draft.
 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews

@@ -524,6 +524,7 @@ Write the body to a file, run the Mechanical body check and § No AI Credit's ag
 
 ```bash
 BODY_FILE=$(mktemp)    # write the body here — one line per prose paragraph
+# omit --draft only for a PR opened ready
 gh pr create --draft --title "<type(scope): description>" --body-file "$BODY_FILE"
 ```
 

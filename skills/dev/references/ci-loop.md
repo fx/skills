@@ -76,8 +76,8 @@ Both sources are requested, so both references load whatever detection finds (`r
 
 ```
 Step 7.1 (wait) → terminal → Step 7.2 (diagnose: resolve-pr-feedback, sources: ci,codecov) → blocking set
-                       → Step 6.2 (back to draft, batched fix, one push)
-                       → 6.1 material-change test → Step 6.3 (re-cover the new head, mark ready)
+                       → Step 6.2 (back to draft, if you marked it ready; batched fix, one push)
+                       → 6.1 material-change test → Step 6.3 (re-cover the new head; mark a draft ready)
                        → Step 7.0 → Step 7.1 (wait) → ...
                        (none of it while a no-change escalation is in force — scope-contract.md § Convergence)
 ```
