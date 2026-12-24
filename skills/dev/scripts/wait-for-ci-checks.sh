@@ -64,9 +64,13 @@
 #   PR_HEAD_SHA=<sha|unknown>   on every TERMINAL verdict — TERMINAL_PASS,
 #                               TERMINAL_FAIL, and NOT_CONFIGURED alike. PENDING
 #                               and ERROR are not verdicts, so they carry none.
+#   PR_READY_AT=<time>          right after a confirmed PR_HEAD_SHA, only on a PR that
+#                               was once a draft: when it last became ready. A verdict
+#                               whose PR became ready again since is superseded, even
+#                               on the same SHA.
 #   WORKFLOWS_FROM_DRAFT=<n>    only on a PR that was once a draft: workflows whose
-#                               newest run on the head, for one event, predates it
-#                               becoming ready.
+#                               newest run on the head, for one event, was created
+#                               no later than PR_READY_AT.
 #   DRAFT_GATED_WORKFLOWS=<n>   those of them whose file contains the word `draft`.
 #                               Both are followed by the workflow paths, one per
 #                               line.
@@ -115,8 +119,8 @@ POLL_INTERVAL=30
 # webhook is never mistaken for an absent CI setup.
 NOT_CONFIGURED_GRACE=90
 
-# How long to withhold every verdict after first seeing that a PR has left the draft
-# state: until the runs that starts have registered, the checks shown are the draft's.
+# How long to withhold every verdict after a PR has left the draft state: until the
+# runs that starts have registered, the checks shown are the draft's.
 READY_GRACE=90
 
 PR_NUMBER="${1:-}"
@@ -249,6 +253,18 @@ if ! printf '%s\n' "$MIN_GH_VERSION" "$gh_version" | sort -V | head -1 | grep -q
     finish ERROR
 fi
 
+# `gh api` talks to gh's default host, `gh pr checks` to the one this checkout points at.
+# Resolve the PR once, so that every read is about the same one. If that fails, all three
+# stay empty and every state read counts as failed: PR_HEAD_SHA is then `unknown`, and
+# the caller discards the verdict.
+pr_host="" pr_owner="" pr_repo=""
+resolve_cap=$(wait_cap)
+if (( resolve_cap > 0 )); then
+    pr_url=$(timeout "$resolve_cap" gh pr view "$PR_NUMBER" --json url --jq '.url' 2>/dev/null) || pr_url=""
+    if [[ "$pr_url" =~ ^https?://([^/]+)/([^/]+)/([^/]+)/pull/[0-9]+$ ]]; then
+        pr_host="${BASH_REMATCH[1]}" pr_owner="${BASH_REMATCH[2]}" pr_repo="${BASH_REMATCH[3]}"
+    fi
+fi
 
 # Emit the checks array, or return non-zero if it could not be read.
 # RETURN CODES: 0 = read succeeded. 2 = BUDGET EXPIRED (no cap left, or `timeout`
@@ -326,6 +342,7 @@ get_checks() {
 # against and trust.
 read_pr_state() {
     local cap_kind="$1" cap out rc=0
+    if [[ -z "$pr_host" ]]; then return 0; fi
     if [[ "$cap_kind" == "wait" ]]; then
         cap=$(wait_cap)
     else
@@ -335,7 +352,7 @@ read_pr_state() {
     # so an exhausted budget must SKIP the call, exactly as get_checks does.
     if (( cap <= 0 )); then return 0; fi
     # shellcheck disable=SC2016  # $owner, $name and $number are GraphQL variables
-    out=$(timeout "$cap" gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$PR_NUMBER" -f query='
+    out=$(timeout "$cap" gh api graphql --hostname "$pr_host" -f owner="$pr_owner" -f name="$pr_repo" -F number="$PR_NUMBER" -f query='
         query($owner: String!, $name: String!, $number: Int!) {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $number) {
@@ -359,7 +376,7 @@ read_pr_state() {
 # verdict.
 state_before="" head_before="" ready_at="" grace_until=0
 observe_pr() {
-    local is_draft="" ready=""
+    local is_draft="" ready="" left
     head_before=""
     state_before=$(read_pr_state wait)
     if [[ -z "$state_before" ]]; then return 0; fi
@@ -368,11 +385,14 @@ observe_pr() {
         echo "Error: PR #${PR_NUMBER} is a draft; CI is judged only once it is ready for review." >&2
         finish ERROR
     fi
-    # A new ready time means the PR went back to draft and out again mid-wait: its
-    # runs are only starting, so the grace starts over.
+    # The grace runs from the ready time, so a retry does not start it over, and a PR
+    # that went back to draft and out again mid-wait gets a new one. A wrong local clock
+    # can only shorten it, never extend it; judge_draft_runs still fails closed then.
     if [[ -n "$ready" && "$ready" != "$ready_at" ]]; then
         ready_at="$ready"
-        grace_until=$(( SECONDS + READY_GRACE ))
+        left=$(jq -n --arg ready "$ready" --argjson grace "$READY_GRACE" '
+            $grace - (now - ($ready | fromdate) | floor) | [., 0] | max | [., $grace] | min' 2>/dev/null) || left=$READY_GRACE
+        grace_until=$(( SECONDS + left ))
     fi
 }
 
@@ -380,27 +400,29 @@ in_ready_grace() {
     [[ -n "$ready_at" ]] && (( SECONDS < grace_until ))
 }
 
-# Call `gh api "$@"` under the waiting budget. RETURN CODES are get_checks': 0 read,
-# 2 budget expired, 1 failed.
+# Call `gh api "$@"` on the PR's host under the waiting budget. RETURN CODES are
+# get_checks': 0 read, 2 budget expired, 1 failed.
 api_read() {
     local cap rc=0
     cap=$(wait_cap)
     if (( cap <= 0 )); then return 2; fi
-    timeout "$cap" gh api "$@" || rc=$?
+    timeout "$cap" gh api --hostname "$pr_host" "$@" || rc=$?
     if (( rc == 124 )); then return 2; fi
     if (( rc != 0 )); then return 1; fi
 }
 
-# Emit the newest run of each workflow and pull-request event on commit `$1`, as one
-# array. A run that a newer one replaced says nothing any more: left waiting for
-# approval, it would hold the verdict back forever.
+# Emit this PR's newest run of each workflow and pull-request event on commit `$1`, as
+# one array. Another PR can share the commit: a run that names its PRs must name this one
+# (a run from a fork names none). A run that a newer one replaced says nothing any more:
+# left waiting for approval, it would hold the verdict back forever.
 get_newest_pr_runs() {
     local out rc=0
-    out=$(api_read --paginate --slurp "repos/{owner}/{repo}/actions/runs?head_sha=$1&per_page=100") || rc=$?
+    out=$(api_read --paginate --slurp "repos/${pr_owner}/${pr_repo}/actions/runs?head_sha=$1&per_page=100") || rc=$?
     if (( rc != 0 )); then return "$rc"; fi
-    printf '%s' "$out" | jq -ce '
+    printf '%s' "$out" | jq -ce --argjson pr "$PR_NUMBER" '
         if type == "array" and length > 0 and all(.[]; (.workflow_runs | type) == "array")
-        then [.[].workflow_runs[] | select(.event == "pull_request" or .event == "pull_request_target")]
+        then [.[].workflow_runs[] | select(.event == "pull_request" or .event == "pull_request_target")
+             | select((.pull_requests // []) | length == 0 or any(.[]; .number == $pr))]
              | group_by([.workflow_id, .event]) | map(max_by([.created_at, .id]))
         else error("not an array of run pages") end' || return 1
 }
@@ -431,7 +453,7 @@ set_hold_reason() {
     if [[ -z "$head_before" ]]; then
         hold_reason="the PR's state could not be read"
     elif [[ -z "$runs" ]]; then
-        hold_reason="within ${READY_GRACE}s of finding the PR ready; its new runs may not have registered"
+        hold_reason="within ${READY_GRACE}s of the PR becoming ready; its new runs may not have registered"
     else
         open_runs=$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed" or .conclusion == "action_required")] | length')
         if (( open_runs > 0 )); then
@@ -440,8 +462,19 @@ set_hold_reason() {
     fi
 }
 
+# Emit the workflow file at URL-encoded path `$1` as of ref `$2`. RETURN CODES are
+# api_read's, and 3 for a file that does not exist there.
+read_workflow_file() {
+    local out rc=0
+    out=$(api_read -H "Accept: application/vnd.github.raw+json" \
+        "repos/${pr_owner}/${pr_repo}/contents/$1?ref=$2" 2>&1) || rc=$?
+    if (( rc == 1 )) && grep -q 'HTTP 404' <<< "$out"; then return 3; fi
+    if (( rc != 0 )); then return "$rc"; fi
+    printf '%s' "$out"
+}
+
 # Decide what the draft's leftover results are worth. Reads `runs`; sets
-# from_draft_paths, the workflows whose newest run predates the ready time, and
+# from_draft_paths, the workflows whose newest run is no later than the ready time, and
 # draft_gated_paths, those among them that appear to skip drafts: they did not start
 # when the PR became ready, so nothing they report is evidence. A workflow that
 # ignores the draft state has already tested this commit.
@@ -451,32 +484,37 @@ set_hold_reason() {
 # only a file someone reads.
 #
 # Run creation is compared, never a check's own start time: a re-run keeps its
-# created_at, and the draft-time event payload it is judged with.
+# created_at, and the draft-time event payload it is judged with. Times have whole
+# seconds, so a tie is ambiguous and counts as the draft's.
 #
-# LIMIT: a draft condition inside a called reusable workflow is not seen, nor is a
-# workflow of another event (`push`, say) that looks up the PR's draft state itself.
+# LIMIT: a draft condition inside a called reusable workflow is not seen, nor one that
+# the PR deletes from a `pull_request_target` workflow (that event uses the base
+# branch's file), nor a workflow of another event (`push`, say) that looks up the PR's
+# draft state itself.
 judge_draft_runs() {
-    local path file encoded rc
+    local path ref file found files encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '
-        [.[] | select(.created_at < $ready) | .path | sub("@.*$"; "")] | unique | .[]') || return 1
+        [.[] | select(.created_at <= $ready) | .path | sub("@.*$"; "")] | unique | .[]') || return 1
     draft_gated_paths=""
     while IFS= read -r path; do
         # A dynamic workflow has no file in the repository to read.
         if [[ "$path" != .github/workflows/* ]]; then continue; fi
         encoded=$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")') || return 1
-        # A `pull_request` run takes its workflow file from the merge commit, so on a
-        # branch behind its base the file can be missing at the head. The merge ref in
-        # turn can be missing, on a PR that conflicts, say: then the head's file decides.
-        rc=0
-        file=$(api_read -H "Accept: application/vnd.github.raw+json" \
-            "repos/{owner}/{repo}/contents/${encoded}?ref=refs/pull/${PR_NUMBER}/merge" 2>/dev/null) || rc=$?
-        if (( rc == 1 )); then
+        # Which revision a run took its file from is not recorded: normally the merge
+        # commit, but that moves with the base. So a `draft` at the merge ref or at the
+        # head counts. Either may lack the file (a PR that conflicts may have no merge
+        # ref); both lacking it leaves nothing to judge by.
+        files="" found=0
+        for ref in "refs/pull/${PR_NUMBER}/merge" "$head_before"; do
             rc=0
-            file=$(api_read -H "Accept: application/vnd.github.raw+json" \
-                "repos/{owner}/{repo}/contents/${encoded}?ref=${head_before}") || rc=$?
-        fi
-        if (( rc != 0 )); then return "$rc"; fi
-        if grep -qi 'draft' <<< "$file"; then
+            file=$(read_workflow_file "$encoded" "$ref") || rc=$?
+            if (( rc == 3 )); then continue; fi
+            if (( rc != 0 )); then return "$rc"; fi
+            found=1
+            files+="${file}"$'\n'
+        done
+        if (( found == 0 )); then return 1; fi
+        if grep -qi 'draft' <<< "$files"; then
             draft_gated_paths+="${path}"$'\n'
         fi
     done <<< "$from_draft_paths"
@@ -508,6 +546,7 @@ emit_head_sha() {
     after=$(read_pr_state diag)
     if [[ -n "$before" && "$before" == "$after" ]]; then
         echo "PR_HEAD_SHA=${after%% *}"
+        if [[ -n "$ready_at" ]]; then echo "PR_READY_AT=${ready_at}"; fi
         return 0
     fi
     if [[ -n "$before" && -n "$after" && "${before%% *}" == "${after%% *}" ]]; then
@@ -673,7 +712,7 @@ while (( SECONDS < TIMEOUT )); do
         judge_draft_runs || read_rc=$?
         if (( read_rc == 2 )); then break; fi
         if (( read_rc != 0 )); then
-            echo "Error: could not read a workflow file at the merge ref or at ${head_before:0:7}." >&2
+            echo "Error: could not read a workflow file at the merge ref and at ${head_before:0:7}." >&2
             finish ERROR
         fi
     fi
