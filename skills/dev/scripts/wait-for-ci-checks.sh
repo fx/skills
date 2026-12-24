@@ -446,8 +446,9 @@ set_hold_reason() {
 # when the PR became ready, so nothing they report is evidence. A workflow that
 # ignores the draft state has already tested this commit.
 #
-# Any `draft` outside a comment counts, because the condition has many spellings and
-# missing one is a false pass, while a false hit is only a file someone reads.
+# Any `draft` in the file counts, comments included: the condition has many spellings,
+# a `#` may sit inside a string, and missing one is a false pass, while a false hit is
+# only a file someone reads.
 #
 # Run creation is compared, never a check's own start time: a re-run keeps its
 # created_at, and the draft-time event payload it is judged with.
@@ -467,7 +468,6 @@ judge_draft_runs() {
         file=$(api_read -H "Accept: application/vnd.github.raw+json" \
             "repos/{owner}/{repo}/contents/${encoded}?ref=${head_before}") || rc=$?
         if (( rc != 0 )); then return "$rc"; fi
-        file=$(sed -E 's/(^|[[:space:]])#.*$//' <<< "$file") || return 1
         if grep -qi 'draft' <<< "$file"; then
             draft_gated_paths+="${path}"$'\n'
         fi
