@@ -3,7 +3,8 @@
 # Polls a PR for CI check completion.
 #
 # Usage: ./wait-for-ci-checks.sh <PR_NUMBER> [TIMEOUT_SECONDS]
-# Default timeout: 900 seconds (15 minutes).
+# Default timeout: 900 seconds (15 minutes). A PR that was once a draft needs more than
+# READY_GRACE (90 s): on a smaller budget its wait can only end PENDING.
 #
 # ⛔ RUN THIS IN THE BACKGROUND (`run_in_background: true`), redirecting stdout and
 #    stderr to a log file. The Bash tool caps a FOREGROUND `timeout` at 600 000 ms
@@ -119,8 +120,8 @@ POLL_INTERVAL=30
 # webhook is never mistaken for an absent CI setup.
 NOT_CONFIGURED_GRACE=90
 
-# How long to withhold every verdict after a PR has left the draft state: until the
-# runs that starts have registered, the checks shown are the draft's.
+# How long to withhold every verdict after first seeing that a PR has left the draft
+# state: until the runs that starts have registered, the checks shown are the draft's.
 READY_GRACE=90
 
 PR_NUMBER="${1:-}"
@@ -376,7 +377,7 @@ read_pr_state() {
 # verdict.
 state_before="" head_before="" ready_at="" grace_until=0
 observe_pr() {
-    local is_draft="" ready="" left
+    local is_draft="" ready=""
     head_before=""
     state_before=$(read_pr_state wait)
     if [[ -z "$state_before" ]]; then return 0; fi
@@ -385,14 +386,12 @@ observe_pr() {
         echo "Error: PR #${PR_NUMBER} is a draft; CI is judged only once it is ready for review." >&2
         finish ERROR
     fi
-    # The grace runs from the ready time, so a retry does not start it over, and a PR
-    # that went back to draft and out again mid-wait gets a new one. A wrong local clock
-    # can only shorten it, never extend it; judge_draft_runs still fails closed then.
+    # A new ready time means the PR went back to draft and out again mid-wait: its
+    # runs are only starting, so the grace starts over. It never counts from the ready
+    # time itself: a fast local clock would end it before those runs register.
     if [[ -n "$ready" && "$ready" != "$ready_at" ]]; then
         ready_at="$ready"
-        left=$(jq -n --arg ready "$ready" --argjson grace "$READY_GRACE" '
-            $grace - (now - ($ready | fromdate) | floor) | [., 0] | max | [., $grace] | min' 2>/dev/null) || left=$READY_GRACE
-        grace_until=$(( SECONDS + left ))
+        grace_until=$(( SECONDS + READY_GRACE ))
     fi
 }
 
@@ -453,7 +452,7 @@ set_hold_reason() {
     if [[ -z "$head_before" ]]; then
         hold_reason="the PR's state could not be read"
     elif [[ -z "$runs" ]]; then
-        hold_reason="within ${READY_GRACE}s of the PR becoming ready; its new runs may not have registered"
+        hold_reason="within ${READY_GRACE}s of finding the PR ready; its new runs may not have registered"
     else
         open_runs=$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed" or .conclusion == "action_required")] | length')
         if (( open_runs > 0 )); then
@@ -490,7 +489,8 @@ read_workflow_file() {
 # LIMIT: a draft condition inside a called reusable workflow is not seen, nor one that
 # the PR deletes from a `pull_request_target` workflow (that event uses the base
 # branch's file), nor a workflow of another event (`push`, say) that looks up the PR's
-# draft state itself.
+# draft state itself. And runs from a fork name no PR, so where two PRs share one fork
+# commit, the other's run can stand in for this one's.
 judge_draft_runs() {
     local path ref file found files encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '

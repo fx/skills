@@ -36,10 +36,10 @@ The caller's CI waiter log (`dev` Step 7.1) where it has one; otherwise the
 head's checks read directly (§ Select the failing checks) — this skill runs no
 wait of its own. Act only on `STATUS=TERMINAL_FAIL` whose
 `PR_HEAD_SHA=` equals the caller's candidate head (`dev`'s
-`references/head-discipline.md` § Evidence is SHA-scoped) — a verdict for an
-older head is superseded, not this head's failure. A `NOT_CONFIGURED` verdict
-goes to § Conflict check first, and is never `clean on head`, whatever checks are
-listed: with no conflict it is "no CI ran on head `<sha>`", naming the workflows the
+`references/head-discipline.md` § Evidence is SHA-scoped) and that is current per
+`dev` 7.1 — one that fails either test is superseded, not this head's failure. A
+`NOT_CONFIGURED` verdict goes to § Conflict check first, and is never `clean on
+head`, whatever checks are listed: with no conflict it is "no CI ran on head `<sha>`", naming the workflows the
 waiter listed under `DRAFT_GATED_WORKFLOWS=`. The exception is a caller that cleared
 every listed file (`dev` 7.1): the checks' own results are then the verdict. A
 `TERMINAL_FAIL` that lists such workflows too is diagnosed as usual, and they are
