@@ -43,7 +43,7 @@ CI that ignores draft state starts by itself the moment you push, and that is fi
 - **A fix needed on a ready PR puts it back to draft first**, whatever found it — CI, CodeRabbit, a late review, a person, a base conflict, a missing tracking update. Run `gh pr ready <N> --undo` *before* spawning the fix agent, because its push is what would start CI. After the push, converge Copilot on the new head, mark the PR ready and wait for CI again. If the agent pushed nothing, mark it ready again at once. The coordinator runs both commands, never the implementer.
 - **Without convergence, a PR leaves the draft state in one case:** the Copilot loop ended and the change still goes on — its review never arrived (the `PENDING` hand-back), or whoever decides an escalation let the change proceed without another round. Mark it ready then, and leave the review gate exactly as unmet or decided as that procedure says.
 - **A PR stays a draft only while an open escalation or a recorded block holds the change before Copilot has converged**, and the report then says that it is a draft and why. A replaced change's PR is closed as its own procedure says.
-- **Convert only a PR this run opened, or one the user asked it to carry on.** The state of anyone else's PR is theirs.
+- **Convert only a PR this run opened, or one the user asked it to carry on.** The state of anyone else's PR is theirs. `resolve-pr-feedback` invoked standalone converts none: it runs one round and never waits, so it could not mark the PR ready again.
 
 ## Evidence is SHA-scoped
 

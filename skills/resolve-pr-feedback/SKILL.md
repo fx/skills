@@ -345,16 +345,16 @@ duvet# When `resolve-pr-feedback` runs under a lifecycle coordinator, it MUST NO
 `fx-review with copilot` / `with coderabbit`, directly. Unless `escalation: no-change`
 applies (below), spawn **one** implementer — a
 sub-agent that loads `dev` in its Implementer role — with the Scope Brief, the
-whole blocking set across every source, review-rule entries included — first putting
-a PR you were asked to carry on back to draft per
-`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges — and the
+whole blocking set across every source, review-rule entries included, and the
 `WRITE TARGETS` line of `dev` Step 4's implementer prompt verbatim (a MIRROR of
 `fx-setup` → `references/adoption.md` § Who gates on what's write rule, which a
 spawned agent cannot follow by link), plus that prompt's `NO AI CREDIT` line. It pushes
 once, at the end (`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch
 findings). Then run Step 4 with those threads annotated `already fixed in <sha>`.
 That push leaves a head no reviewer has seen, and this skill does not wait for
-one: § Step 5 names each re-request it needs.
+one: § Step 5 names each re-request it needs. Leave the PR's draft state alone:
+one round that never waits could not mark it ready again, and would strand it as a
+draft.
 
 Under `escalation: no-change` (§ Arguments) the blocking set is not fixed, and
 no thread is annotated `already fixed in <sha>`. With `(fired)`, the implementer
