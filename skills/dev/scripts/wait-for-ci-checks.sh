@@ -31,8 +31,9 @@
 #                                  a different answer.
 #   STATUS=PENDING         exit 2  Checks still running when the budget expired. NOT
 #                                  a verdict and NOT a failure. Re-running is safe.
-#                                  Also: a run of the head still queued or awaiting
-#                                  approval, or READY_GRACE not yet over.
+#                                  Also: a workflow's newest run on the head still
+#                                  queued or awaiting approval, or READY_GRACE not
+#                                  yet over.
 #   STATUS=NOT_CONFIGURED  exit 3  No checks appeared within the discovery grace
 #                                  period — this PR has no CI configured to run on
 #                                  it. TERMINAL; do not wait out the full budget.
@@ -63,7 +64,8 @@
 #                               TERMINAL_FAIL, and NOT_CONFIGURED alike. PENDING
 #                               and ERROR are not verdicts, so they carry none.
 #   WORKFLOWS_FROM_DRAFT=<n>    only on a PR that was once a draft: workflows whose
-#                               newest run on the head predates it becoming ready.
+#                               newest run on the head, for one event, predates it
+#                               becoming ready.
 #   DRAFT_GATED_WORKFLOWS=<n>   those of them that test the draft state. Both are
 #                               followed by the workflow paths, one per line.
 #
@@ -82,11 +84,12 @@
 # discards a superseded result.
 #
 # `unknown` means the pair could not be confirmed — either read failed, or the head
-# or the draft state changed while the verdict was being read. ⛔ THE CALLER MUST DISCARD THAT VERDICT AND
-# RELAUNCH THE WAIT. Reading the head afterwards does not rescue it: a `gh pr checks`
-# response taken earlier cannot be retroactively attributed to a SHA observed later,
-# which is the exact mis-association this line exists to catch. An unconfirmed SHA is
-# not evidence — dev/references/head-discipline.md § Evidence is SHA-scoped.
+# or the draft state changed while the verdict was being read. ⛔ THE CALLER MUST
+# DISCARD THAT VERDICT AND RELAUNCH THE WAIT. Reading the head afterwards does not
+# rescue it: a `gh pr checks` response taken earlier cannot be retroactively
+# attributed to a SHA observed later, which is the exact mis-association this line
+# exists to catch. An unconfirmed SHA is not evidence —
+# dev/references/head-discipline.md § Evidence is SHA-scoped.
 #
 # gh pr checks --json fields: bucket, completedAt, description, event,
 #   link, name, startedAt, state, workflow
@@ -386,14 +389,17 @@ api_read() {
     if (( rc != 0 )); then return 1; fi
 }
 
-# Emit the pull-request workflow runs of commit `$1` as one array.
-get_pr_runs() {
+# Emit the newest run of each workflow and pull-request event on commit `$1`, as one
+# array. A run that a newer one replaced says nothing any more: left waiting for
+# approval, it would hold the verdict back forever.
+get_newest_pr_runs() {
     local out rc=0
     out=$(api_read --paginate --slurp "repos/{owner}/{repo}/actions/runs?head_sha=$1&per_page=100") || rc=$?
     if (( rc != 0 )); then return "$rc"; fi
     printf '%s' "$out" | jq -ce '
         if type == "array" and length > 0 and all(.[]; (.workflow_runs | type) == "array")
         then [.[].workflow_runs[] | select(.event == "pull_request" or .event == "pull_request_target")]
+             | group_by([.workflow_id, .event]) | map(max_by([.created_at, .id]))
         else error("not an array of run pages") end' || return 1
 }
 
@@ -410,8 +416,7 @@ get_pr_runs() {
 judge_draft_runs() {
     local path file encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '
-        group_by(.workflow_id) | map(max_by(.created_at)) | .[]
-        | select(.created_at < $ready) | .path | sub("@.*$"; "")') || return 1
+        [.[] | select(.created_at < $ready) | .path | sub("@.*$"; "")] | unique | .[]') || return 1
     draft_gated_paths=""
     while IFS= read -r path; do
         # A dynamic workflow has no file in the repository to read.
@@ -572,7 +577,7 @@ while (( SECONDS < TIMEOUT )); do
     runs=""
     if [[ -n "$ready_at" && -n "$head_before" ]] && ! in_ready_grace; then
         read_rc=0
-        runs=$(get_pr_runs "$head_before") || read_rc=$?
+        runs=$(get_newest_pr_runs "$head_before") || read_rc=$?
         if (( read_rc == 2 )); then break; fi
         if (( read_rc != 0 )); then
             echo "Error: could not read the workflow runs of ${head_before:0:7}." >&2
