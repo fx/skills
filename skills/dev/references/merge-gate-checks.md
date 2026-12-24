@@ -3,8 +3,13 @@
 Part of `dev` Step 8.1: the commands that verify its merge gates against `MERGE_HEAD`. Step numbers, and § sections this file does not hold, are `dev` SKILL.md's; `references/<x>.md` paths are relative to the `dev` skill directory.
 
 ```bash
+# 0. The PR is not a draft — MUST print false (head-discipline.md § Draft until Copilot converges)
+gh pr view [NUMBER] --json isDraft --jq '.isDraft'
+
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
-#    named rate-limit exception in Step 8.1's checklist
+#    named rate-limit exception in Step 8.1's checklist. The gate also needs Step 7.1's
+#    verdict for MERGE_HEAD: this list shows a job skipped on the draft as skipped,
+#    which reads as green, and cannot tell that it never ran.
 gh pr checks [NUMBER]
 
 # 2. Automated reviewers — MUST be settled and resolved (if not already done in Step 6.3)

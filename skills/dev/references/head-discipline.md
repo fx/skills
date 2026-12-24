@@ -18,9 +18,9 @@ Per PR, in this order:
 4. Run the verification that does not need a PR to exist — browser and programmatic test-plan items.
 5. Confirm everything else that would otherwise force a later commit **is already committed** — task-tracking docs, change-doc and index status flips, generated files, recorded test-plan results. These ride with the implementation in step 1, not in a finalizing commit of their own; this step is the check that none is outstanding, and finding one here means step 1 missed it.
 6. Push. **Record that SHA as the candidate head.**
-7. Open or update the PR, set its metadata, then start the hosted reviewers.
+7. Open the PR as a draft, or update it, set its metadata, then start Copilot (§ Draft until Copilot converges).
 8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence): then only the firing round's rules push, with no blocking finding — nothing, where that round has none — and no later round pushes at all.
-9. Once hosted review has converged, wait for CI on the current candidate head.
+9. Once Copilot has converged, mark the PR ready, wait for CI on the current candidate head, then settle CodeRabbit where it is configured (§ Draft until Copilot converges).
 10. Verify the merge gates against that same SHA, then merge.
 
 **Every push after step 6 re-enters at step 7, whatever produced it.** A hosted-review fix, a CI-remediation fix, a late verification fix, a missing tracking commit — each creates a new candidate head, and the steps after 7 are the ones whose evidence it just invalidated. Re-entering means re-covering the delta with the reviewers that do not re-review a push on their own, then reaching CI and the gates on the new SHA. Skipping back in — jumping from a CI fix straight to another CI wait, say — ships a commit no reviewer has read, and finalization then discovers a reviewed SHA that is not the head.
@@ -29,7 +29,21 @@ Per PR, in this order:
 
 **Nothing between step 9 and the merge may push.** A gate that needs a commit is a defect in an earlier step — fix it there. If one slips through anyway, it is a push like any other: re-enter at step 7 rather than merging on evidence collected for its parent — never while a no-change escalation is in force for the PR (`scope-contract.md` § Convergence).
 
-CI normally starts by itself the moment you push, and that is fine — it may well be green by the time you reach step 9. The rule is not "stop CI from running", it is **do not spend a coordinator turn, or a concurrency slot, watching a run you are about to invalidate**.
+CI that ignores draft state starts by itself the moment you push, and that is fine — it may well be green by the time you reach step 9. CI that skips drafts starts when the PR becomes ready. The rule is not "stop CI from running", it is **do not spend a coordinator turn, or a concurrency slot, watching a run you are about to invalidate**.
+
+## Draft until Copilot converges
+
+**Open every PR as a draft (`gh pr create --draft`), converge Copilot on the draft, and only then mark it ready.** A repository whose CI skips drafts then runs its full CI on settled code, not once per review fix.
+
+**The exception is a PR opened ready**: because the request explicitly asks for that, or because the repository refuses drafts (some plans do not offer them on private repositories) — then say so. Nothing below applies to it: Copilot and CodeRabbit run together, and CI is waited for once both have converged.
+
+- **A draft is a stage, never an end state or a reason to skip a step.** Every reviewer wait, feedback resolution, CI wait and merge gate still runs; drafts have been used as an excuse to skip them. A draft cannot be merged, and one whose checks are absent or skipped has not passed CI.
+- **Mark it ready** — `gh pr ready <N>` — once Copilot has converged on the current head (`fx-review` → `references/copilot.md` Step 4, all three conditions) and no blocking finding is open, not before. Confirm that `gh pr view <N> --json isDraft` says `false`. Where the command fails twice, hand back; never merge around it.
+- **Then wait for CI, then for CodeRabbit.** Becoming ready is what starts CI that skips drafts, and CodeRabbit, which skips them by default and may post a passing check on one. Take the CI verdict and CodeRabbit's findings as one batch. Some repositories also start another Copilot review at this point: one that is not clean is a late finding like any other.
+- **A fix needed on a ready PR puts it back to draft first**, whatever found it — CI, CodeRabbit, a late review, a person, a base conflict, a missing tracking update. Run `gh pr ready <N> --undo` *before* spawning the fix agent, because its push is what would start CI. After the push, converge Copilot on the new head, mark the PR ready and wait for CI again. If the agent pushed nothing, mark it ready again at once. The coordinator runs both commands, never the implementer.
+- **Without convergence, a PR leaves the draft state in one case:** the Copilot loop ended and the change still goes on — its review never arrived (the `PENDING` hand-back), or whoever decides an escalation let the change proceed without another round. Mark it ready then, and leave the review gate exactly as unmet or decided as that procedure says.
+- **A PR stays a draft only while an open escalation or a recorded block holds the change before Copilot has converged**, and the report then says that it is a draft and why. A replaced change's PR is closed as its own procedure says.
+- **Convert only a PR this run opened, or one the user asked it to carry on.** The state of anyone else's PR is theirs.
 
 ## Evidence is SHA-scoped
 
@@ -51,7 +65,7 @@ Never run `finding → fix → push`, then `next finding → fix → push`. Each
 
 Before spawning a fix agent, drain everything already on the table: local reviewer output, every hosted reviewer that has reported, browser and test-plan verification results, and CI failures already known for this head. Classify all of it in the ledger, deduplicate by fingerprint, sweep each finding's class (`scope-contract.md` § Fix the class, not the instance), then hand the whole blocking set to **one** fix agent.
 
-**Review-rule entries join the batch** (`fx-review` Step 6), and a batch holding nothing but review-rule entries is still fixed and pushed once — a rule stops the next false positive only once it is on the head branch. That push moves the head like any other and re-enters at step 7 of § The candidate head: Copilot is relaunched on the new head, CodeRabbit re-reviews it, and CI re-runs — except the push that lands an escalated round's rules, which relaunches nothing (`scope-contract.md` § Convergence). After that push, a later round's entries are held for the report: no fix agent, no push.
+**Review-rule entries join the batch** (`fx-review` Step 6), and a batch holding nothing but review-rule entries is still fixed and pushed once — a rule stops the next false positive only once it is on the head branch. That push moves the head like any other and re-enters at step 7 of § The candidate head: Copilot is relaunched on the new head, and CI and CodeRabbit follow once the PR is ready again — except the push that lands an escalated round's rules, which relaunches nothing (`scope-contract.md` § Convergence). After that push, a later round's entries are held for the report: no fix agent, no push.
 
 **Do not hold the batch open for a channel that has not reported.** Batching means "take everything currently available", not "wait for everyone". A reviewer that reports after the fix push is simply the next batch, against the new head.
 
@@ -60,11 +74,12 @@ Before spawning a fix agent, drain everything already on the table: local review
 Where a wait costs a concurrency slot (waiter children on Codex) or a coordinator wake, order the launches by what actually unblocks work:
 
 0. **Never start a hosted reviewer on a head you already know must change.** A blocking finding you are holding — from a local pass, an integration check, a failed verification — is a diff that will not survive, and every reviewer launched against it spends a full cycle reviewing it anyway. Fix and push first; that costs only the push it already needed. This orders *against* the rest of the list rather than within it: waiting is cheap to start and expensive to waste.
-1. **Hosted reviewer waiters first.** Their findings change the tree, so their results decide whether the current head survives at all.
+1. **Copilot's waiter first**, on the draft. Its findings change the tree, so its result decides whether the current head survives at all. On a PR opened ready, CodeRabbit's waiter starts with it.
 2. **Keep at least one slot for coding or fix work** while they run. A coordinator whose every slot holds a waiter cannot advance anything.
-3. **Launch the CI waiter last** — only once the current head carries no unresolved blocking review finding, or when there is genuinely nothing else to advance. Watching CI on a head a pending review is about to invalidate is a wait you pay for twice.
+3. **Launch the CI waiter once the PR is ready** (§ Draft until Copilot converges); it refuses a draft. On a PR opened ready, launch it only once the current head carries no unresolved blocking review finding, or when there is genuinely nothing else to advance. Watching CI on a head a pending review is about to invalidate is a wait you pay for twice.
+4. **CodeRabbit's waiter after the CI verdict**, so both results make one batch.
 
-This is an ordering rule, not a prohibition. CI runs from the moment of the push either way, and where waits are free background jobs an early CI waiter costs a wasted wake rather than a lost slot — order them anyway, because the wake is not free either.
+Order them even where waits are free background jobs: an early waiter then costs a wasted wake rather than a lost slot, and the wake is not free either.
 
 ## Reviewer availability is cached for the run
 
