@@ -174,7 +174,7 @@ set -o pipefail   # a failed gh read must fail the pipeline, never print an empt
 
 # The check's own explanation — a check run's output, or a commit status's description
 gh api --paginate --slurp "/repos/${REPO_NWO}/commits/${HEAD_SHA}/check-runs" \
-  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, title: .output.title, summary: .output.summary}]' \
+  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, title: .output.title, summary: .output.summary, text: .output.text}]' \
   || echo "READ FAILED: check runs — not evidence"
 gh api "/repos/${REPO_NWO}/commits/${HEAD_SHA}/status" \
   --jq '[.statuses[] | select(.context == "CodeRabbit") | {state, description}]' \
