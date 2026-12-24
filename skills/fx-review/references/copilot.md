@@ -162,14 +162,14 @@ class halfway spends a full Copilot wait to be told about the other half.
 
 ## When to Use
 
-- After creating a PR (SDLC Step 6.3)
+- After creating a PR (SDLC Step 6.3), **while it is still a draft**: requesting and reviewing work the same there, and convergence (Step 4) is what lets the PR be marked ready (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges)
 - **After every push to the PR branch** — including pushes that only fix review feedback. This is not optional and it is the step most often skipped. The one exception is Step 5's no-change escalation.
 - After settling any Copilot review that was not clean — opened threads, recommended changes, or had an unrecognised headline not judged clean (Step 2b) — push or not
 - Before merging any PR (team coordinator merge gate), against the head commit being merged
 
 ## Parallel With Other Reviewers
 
-This skill can run **in parallel** with `fx-review with coderabbit`, the only other PR-level reviewer this catalog requests.
+On a PR opened ready, this skill can run **in parallel** with `fx-review with coderabbit`, the only other PR-level reviewer this catalog requests. On a draft, Copilot runs first and CodeRabbit once the PR is ready (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 
 Launch each reviewer's waiter in the shape your host's row prescribes
 (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits) and handle whichever
@@ -239,6 +239,10 @@ on STATUS, not on prose.
 | `PENDING` | 2 | No review of the current head arrived within 900 s. **Not a failure and not a clean result.** Re-running is safe. If it still has not arrived, STOP and report — a hand-back to the user, never Step 3, and never a lever to revive it (**D6**): "Copilot review has not arrived for PR #N head `<sha>`. Cannot merge without it." **Never** record this as "no findings". |
 | `NOT_CONFIGURED` | 3 | **Never returned by this script.** Whether Copilot is "configured" has no answerable form — `requested_reviewers` does not work at all (**D1/D3**). Do not branch on it, and do not reinstate any "request again, then re-run" recovery keyed to it. |
 | `ERROR` | 4 | Bad arguments, `gh` too old, PR head unresolvable → report to the user — a hand-back, never Step 3. The wait never started. |
+
+**Before any hand-back in this reference** — `PENDING` again, `ERROR`, an unreadable
+review or thread list — mark a draft the run may convert ready, the gate still unmet
+(`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges). An escalation is not such a hand-back.
 
 On a settled review the script also prints machine-readable lines; read them rather
 than branching on STATUS alone:

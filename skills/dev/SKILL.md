@@ -151,7 +151,7 @@ duvet# During an explicitly invoked `dev` lifecycle, the coordinator MUST delega
 
 **Every push invalidates the head-scoped evidence collected before it.** That is why this lifecycle is ordered around a **candidate head** (Step 4.7) rather than pushing whenever something is ready.
 
-`references/head-discipline.md` defines the rules; they are not restated here or in the steps below, which name the section they are applying. Read all five before running this workflow: § The candidate head, § Evidence is SHA-scoped, § Batch findings, § Waiter scheduling order, § Reviewer availability is cached for the run.
+`references/head-discipline.md` defines the rules; they are not restated here or in the steps below, which name the section they are applying. Read all six before running this workflow: § The candidate head, § Draft until Copilot converges, § Evidence is SHA-scoped, § Batch findings, § Waiter scheduling order, § Reviewer availability is cached for the run.
 
 ### Waiting: settle your session shape first
 
@@ -508,9 +508,9 @@ Record the candidate head in the ledger. From here on `references/head-disciplin
 
 ### STEP 5: Pull Request Creation
 
-**MANDATORY: Create the PR yourself, in the coordinator session, with `gh pr create`.** Load `github` first (Skill tool: `skill="github"`): its **PR conventions block** is the rule set for the title and the body, and its **Mechanical body check** runs before and after creation. Do not spawn a sub-agent to push a branch or create/edit PR metadata. **ALL PRs MUST be created READY FOR REVIEW — never as drafts.**
+**MANDATORY: Create the PR yourself, in the coordinator session, with `gh pr create`.** Load `github` first (Skill tool: `skill="github"`): its **PR conventions block** is the rule set for the title and the body, and its **Mechanical body check** runs before and after creation. Do not spawn a sub-agent to push a branch or create/edit PR metadata. **Open it as a DRAFT unless the request explicitly asks for a ready PR** (`references/head-discipline.md` § Draft until Copilot converges, which says when it becomes ready).
 
-**⛔ NEVER use the `--draft` flag. NEVER create draft PRs.** Draft PRs have repeatedly been used as an excuse to skip downstream steps (reviewer waits, CI monitoring, CodeRabbit/Copilot resolution). The SDLC ALWAYS executes the full review/CI cycle from PR creation onward — opening as draft defeats this. If the work isn't ready for review, don't open the PR yet.
+**⛔ A draft is never an excuse to skip a step.** The full review/CI cycle (reviewer waits, CI monitoring, CodeRabbit/Copilot resolution) runs from PR creation onward. If the work isn't ready for review, don't open the PR yet.
 
 **Take the related contract and spec paths from the working brief** — Step 2.5 recorded them, whatever convention they follow — and link them in the body.
 
@@ -524,7 +524,8 @@ Write the body to a file, run the Mechanical body check and § No AI Credit's ag
 
 ```bash
 BODY_FILE=$(mktemp)    # write the body here — one line per prose paragraph
-gh pr create --title "<type(scope): description>" --body-file "$BODY_FILE"   # NO --draft
+# omit --draft only for a PR opened ready
+gh pr create --draft --title "<type(scope): description>" --body-file "$BODY_FILE"
 ```
 
 After creating: re-check the title against every TITLE rule, run both body checks against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
@@ -533,7 +534,7 @@ After creating: re-check the title against every TITLE rule, run both body check
 
 **Then post the local review comment** from the round notes, per `references/local-review-comment.md` — the one PR-level comment this run may leave, posted also when the review found nothing. That file lists the runs that post none.
 
-**⛔ DO NOT PROCEED until PR is created (as ready for review)**
+**⛔ DO NOT PROCEED until PR is created**
 
 ---
 
@@ -571,7 +572,7 @@ One fix agent per head for every blocking and review-rule entry from every chann
 
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
-Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Their waiters run concurrently, and each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
+Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Copilot converges on the draft, then you mark the PR ready and CodeRabbit follows (`references/head-discipline.md` § Draft until Copilot converges). Each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
 
 **⛔ DO NOT PROCEED until every required reviewer has settled. CodeRabbit is satisfied by any outcome Step 8.1's CodeRabbit gate accepts, once everything it already delivered is resolved.**
 
@@ -581,9 +582,8 @@ Wait for and settle every automated reviewer configured on the repo; Copilot and
 
 **MANDATORY: Execute ALL sub-steps. Maximum 3 fix iterations.**
 
-Because Step 5 opens the PR ready for review (NOT draft), CI workflows that
-trigger on `pull_request` start immediately. There is no draft → ready
-transition to manage in this workflow.
+The PR is ready by now (Step 6.3), which is what starts CI that skips drafts.
+One still a draft goes back there; the CI waiter refuses it.
 
 **Read `references/ci-loop.md` before entering this step.** It holds each sub-step's procedure.
 
@@ -597,7 +597,7 @@ Run the bundled CI check script as a long wait; check `PR_HEAD_SHA=` against `CA
 
 #### 7.2 Handle CI Failures and Coverage (LOOP — max 3 iterations)
 
-On every terminal verdict for `CANDIDATE_HEAD`, run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2, and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
+On every terminal verdict for `CANDIDATE_HEAD`, run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2 (a PR you marked ready goes back to draft first), and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
 
 **⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
 
@@ -621,7 +621,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 MERGE_HEAD=$(gh pr view [NUMBER] --json headRefOid --jq '.headRefOid')   # must equal CANDIDATE_HEAD
 ```
 
-**Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own. While a no-change escalation is in force for this PR, a gate that needs a commit waits for the user's decision like everything else (`references/scope-contract.md` § Convergence).
+**Nothing in Step 8 may push.** Tracking docs were committed in Step 4 and confirmed in Step 4.7 precisely so this step does not invalidate the evidence it is collecting. If a gate does force a commit anyway, put a PR you marked ready back to draft before its push (`references/head-discipline.md` § Draft until Copilot converges); that SHA is a new candidate head: re-enter at step 7 of `references/head-discipline.md` § The candidate head — apply 6.1's material-change test, re-cover the delta in Step 6.3, then Step 7 — and re-verify these gates against it rather than merging on the old evidence. Going from the commit straight to Step 7 ships a commit no hosted reviewer has read: Copilot does not re-review a push on its own. While a no-change escalation is in force for this PR, a gate that needs a commit waits for the user's decision like everything else (`references/scope-contract.md` § Convergence).
 
 <!--
 duvet= docs/specs/merge-gates/index.md#req-009-gate-evidence-covers-the-commit-being-merged
@@ -631,7 +631,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 
 **Read `references/merge-gate-checks.md` before verifying any gate.** It holds the commands that verify each one against `MERGE_HEAD`: the CI checks, the automated reviewers through `fx-review`, the unresolved-thread count read fail-closed, and Codecov.
 **Merge gate checklist (every item must pass):**
-- [ ] PR is open and mergeable
+- [ ] PR is open, not a draft, and mergeable
 - [ ] Every gate below was verified against `MERGE_HEAD`, and the head has not moved since
 - [ ] **PR title is a conventional-commit subject** (`type(scope): description`) — verify `gh pr view [NUMBER] --json title -q .title | grep -Eq '^(feat|fix|docs|refactor|chore|test|perf|build|ci|style|revert)(\(.+\))?!?: .+'`; a plain prose title FAILS — rename with `gh pr edit [NUMBER] --title "type(scope): …"` BEFORE merging (squash bakes the title into `main`). Also no stray `#<number>`/wave/phase wording.
 - [ ] No disallowed AI credit in title, body, files or merge message
@@ -677,9 +677,8 @@ duvet# The size, triviality, or follow-up status of a pull request MUST NOT be t
 
 **PR size is NEVER a reason to skip merge gates.** A 1-line fix gets the same verification as a 1000-line feature.
 
-The PR was opened ready-for-review in Step 5, so there is no draft → ready
-transition to perform here. Do NOT run `gh pr ready` — it is unnecessary and
-will fail on a non-draft PR.
+Never run `gh pr ready` here just to pass the gate: a PR still a draft has not
+been through Steps 6.3 and 7.
 
 #### 8.2 Verify Task Tracking Is Already In the Diff
 
@@ -696,7 +695,7 @@ Confirm in the diff:
 - If this PR completes the whole change document, its status field — where it has one — says so
 - Adopted only: `docs/index.yml` and `docs/index.md` agree with it
 
-**A missing tracking update here is a Step 4 defect, and fixing it costs a full re-verification cycle.** Have an implementer sub-agent (`dev`, Implementer role) write and push it anyway — the docs must not lie on `main` — unless a no-change escalation is in force for this PR, when it waits for the user's decision with everything else (`references/scope-contract.md` § Convergence); then treat the new SHA as a candidate head and re-enter exactly as Step 8.1 prescribes for a forced commit — 6.1's material-change test, Step 6.3 on the delta, then Step 7 — and re-verify Step 8.1 against it (`references/head-discipline.md` § The candidate head). Do not merge on the gates you collected for the parent commit.
+**A missing tracking update here is a Step 4 defect, and fixing it costs a full re-verification cycle.** Put a PR you marked ready back to draft and have an implementer sub-agent (`dev`, Implementer role) write and push it anyway — the docs must not lie on `main` — unless a no-change escalation is in force for this PR, when it waits for the user's decision with everything else (`references/scope-contract.md` § Convergence); then treat the new SHA as a candidate head and re-enter exactly as Step 8.1 prescribes for a forced commit — 6.1's material-change test, Step 6.3 on the delta, then Step 7 — and re-verify Step 8.1 against it (`references/head-discipline.md` § The candidate head). Do not merge on the gates you collected for the parent commit.
 
 **`(PR #N)` annotations are optional and never worth a commit.** The PR number is unknown when tracking is written in Step 4; add it only if some other batched push happens to be going out anyway. A tracking line without it is not a defect — the merge commit links the two.
 
@@ -717,6 +716,8 @@ Awaiting your approval to merge.
 ```
 
 List every review-rule entry this run landed (`fx-review` Step 6), and after the list append every `Proposed review rule (not written — no review-rules file in this repo)` block that step produced instead of writing.
+
+**If the PR is still a draft**, write that instead of `ready`, and why.
 
 **If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 

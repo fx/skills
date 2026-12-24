@@ -354,7 +354,8 @@ spawned agent cannot follow by link), plus that prompt's `NO AI CREDIT` line. It
 once, at the end (`[SKILLS_DIR]/dev/references/head-discipline.md` § Batch
 findings). Then run Step 4 with those threads annotated `already fixed in <sha>`.
 That push leaves a head no reviewer has seen, and this skill does not wait for
-one: § Step 5 names each re-request it needs.
+one: § Step 5 names each re-request it needs. For the same reason it leaves the PR's
+draft state alone (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 
 Under `escalation: no-change` (§ Arguments) the blocking set is not fixed, and
 no thread is annotated `already fixed in <sha>`. With `(fired)`, the implementer
@@ -470,7 +471,7 @@ state as it stands is the answer, and the caller's loop acts on it.
 
 | Condition on the head | Next action in the report | The caller step that acts |
 |---|---|---|
-| This round pushed `<sha>` | "re-request / re-wait on `<sha>`" for every source with head evidence: Copilot nudge and wait, CodeRabbit wait, CI wait | `dev` 6.3 per-reviewer step 4 and Step 7; `fx-review` → `references/copilot.md` Step 5; `fx-review` → `references/coderabbit.md` Step 3 |
+| This round pushed `<sha>` | "re-request / re-wait on `<sha>`" for every source with head evidence: Copilot nudge and wait, CodeRabbit wait, CI wait — on a draft, the last two once the PR is ready for review | `dev` 6.3 per-reviewer step 4 and Step 7; `fx-review` → `references/copilot.md` Step 5; `fx-review` → `references/coderabbit.md` Step 3 |
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
 | Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" — or, under `escalation: no-change` (§ Arguments), "report the escalation, gate unmet, no re-request" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
