@@ -464,9 +464,17 @@ judge_draft_runs() {
         # A dynamic workflow has no file in the repository to read.
         if [[ "$path" != .github/workflows/* ]]; then continue; fi
         encoded=$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")') || return 1
+        # A `pull_request` run takes its workflow file from the merge commit, so on a
+        # branch behind its base the file can be missing at the head. The merge ref in
+        # turn can be missing, on a PR that conflicts, say: then the head's file decides.
         rc=0
         file=$(api_read -H "Accept: application/vnd.github.raw+json" \
-            "repos/{owner}/{repo}/contents/${encoded}?ref=${head_before}") || rc=$?
+            "repos/{owner}/{repo}/contents/${encoded}?ref=refs/pull/${PR_NUMBER}/merge" 2>/dev/null) || rc=$?
+        if (( rc == 1 )); then
+            rc=0
+            file=$(api_read -H "Accept: application/vnd.github.raw+json" \
+                "repos/{owner}/{repo}/contents/${encoded}?ref=${head_before}") || rc=$?
+        fi
         if (( rc != 0 )); then return "$rc"; fi
         if grep -qi 'draft' <<< "$file"; then
             draft_gated_paths+="${path}"$'\n'
@@ -665,7 +673,7 @@ while (( SECONDS < TIMEOUT )); do
         judge_draft_runs || read_rc=$?
         if (( read_rc == 2 )); then break; fi
         if (( read_rc != 0 )); then
-            echo "Error: could not read a workflow file at ${head_before:0:7}." >&2
+            echo "Error: could not read a workflow file at the merge ref or at ${head_before:0:7}." >&2
             finish ERROR
         fi
     fi
