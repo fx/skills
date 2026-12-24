@@ -38,7 +38,8 @@
 #                                  period — this PR has no CI configured to run on
 #                                  it. TERMINAL; do not wait out the full budget.
 #                                  Also: DRAFT_GATED_WORKFLOWS is above 0 and no
-#                                  check failed — CI did not run once it was ready.
+#                                  check but CodeRabbit's failed — CI most likely
+#                                  did not run once the PR was ready.
 #                                  ⚠️ This is NOT a pass. A merge gate requiring
 #                                  green CI is NOT satisfied by the absence of CI.
 #   STATUS=ERROR           exit 4  Bad arguments, `gh` too old or unauthenticated,
@@ -66,8 +67,9 @@
 #   WORKFLOWS_FROM_DRAFT=<n>    only on a PR that was once a draft: workflows whose
 #                               newest run on the head, for one event, predates it
 #                               becoming ready.
-#   DRAFT_GATED_WORKFLOWS=<n>   those of them that test the draft state. Both are
-#                               followed by the workflow paths, one per line.
+#   DRAFT_GATED_WORKFLOWS=<n>   those of them whose file contains the word `draft`.
+#                               Both are followed by the workflow paths, one per
+#                               line.
 #
 # A PR THAT WAS ONCE A DRAFT needs more than its checks. A job gated on the draft
 # state shows as skipped, which reads as green. The draft's results stay visible
@@ -403,16 +405,55 @@ get_newest_pr_runs() {
         else error("not an array of run pages") end' || return 1
 }
 
+# On a PR that was once a draft, set `runs` to its newest runs on head_before. Call it
+# BEFORE the checks read: a run seen completed here has its results in the checks read
+# after it, never the reverse. `runs` stays empty while there is nothing to judge by.
+# Returns 2 when the budget expired; a failed read ends the run.
+runs=""
+read_runs() {
+    local rc=0
+    runs=""
+    if [[ -z "$ready_at" || -z "$head_before" ]] || in_ready_grace; then return 0; fi
+    runs=$(get_newest_pr_runs "$head_before") || rc=$?
+    if (( rc == 1 )); then
+        echo "Error: could not read the workflow runs of ${head_before:0:7}." >&2
+        finish ERROR
+    fi
+    return "$rc"
+}
+
+# Set hold_reason to why a PR that was once a draft gets no verdict yet, or to nothing.
+hold_reason=""
+set_hold_reason() {
+    local open_runs
+    hold_reason=""
+    if [[ -z "$ready_at" ]]; then return 0; fi
+    if [[ -z "$head_before" ]]; then
+        hold_reason="the PR's state could not be read"
+    elif [[ -z "$runs" ]]; then
+        hold_reason="within ${READY_GRACE}s of finding the PR ready; its new runs may not have registered"
+    else
+        open_runs=$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed" or .conclusion == "action_required")] | length')
+        if (( open_runs > 0 )); then
+            hold_reason="${open_runs} workflow run(s) queued, running or awaiting approval"
+        fi
+    fi
+}
+
 # Decide what the draft's leftover results are worth. Reads `runs`; sets
 # from_draft_paths, the workflows whose newest run predates the ready time, and
-# draft_gated_paths, those among them that test the draft state: they skip drafts
-# and did not start when the PR became ready, so nothing they report is evidence.
-# A workflow that ignores the draft state has already tested this commit.
+# draft_gated_paths, those among them that appear to skip drafts: they did not start
+# when the PR became ready, so nothing they report is evidence. A workflow that
+# ignores the draft state has already tested this commit.
+#
+# Any `draft` outside a comment counts, because the condition has many spellings and
+# missing one is a false pass, while a false hit is only a file someone reads.
 #
 # Run creation is compared, never a check's own start time: a re-run keeps its
 # created_at, and the draft-time event payload it is judged with.
 #
-# LIMIT: a draft condition inside a called reusable workflow is not seen.
+# LIMIT: a draft condition inside a called reusable workflow is not seen, nor is a
+# workflow of another event (`push`, say) that looks up the PR's draft state itself.
 judge_draft_runs() {
     local path file encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '
@@ -426,7 +467,8 @@ judge_draft_runs() {
         file=$(api_read -H "Accept: application/vnd.github.raw+json" \
             "repos/{owner}/{repo}/contents/${encoded}?ref=${head_before}") || rc=$?
         if (( rc != 0 )); then return "$rc"; fi
-        if grep -qE 'pull_request\.draft|isDraft' <<< "$file"; then
+        file=$(sed -E 's/(^|[[:space:]])#.*$//' <<< "$file") || return 1
+        if grep -qi 'draft' <<< "$file"; then
             draft_gated_paths+="${path}"$'\n'
         fi
     done <<< "$from_draft_paths"
@@ -517,9 +559,11 @@ while :; do
     fi
 
     read_rc=0
-    checks=$(get_checks) || read_rc=$?
+    read_runs || read_rc=$?
+    if (( read_rc == 0 )); then checks=$(get_checks) || read_rc=$?; fi
     if (( read_rc == 2 )); then
         echo "Budget expired before the checks could be read — nothing was observed."
+        if [[ -n "$hold_reason" ]]; then echo "Last held back because: ${hold_reason}."; fi
         finish PENDING
     fi
     if (( read_rc != 0 )); then
@@ -535,7 +579,13 @@ while :; do
     fi
 
     if (( SECONDS >= DISCOVERY_DEADLINE )); then
-        break
+        # A run that is queued or awaiting approval shows no check yet, so on a PR that
+        # was once a draft an open run means "wait", not "no CI".
+        set_hold_reason
+        if [[ -z "$hold_reason" ]] || budget_exhausted; then break; fi
+        echo "  No checks yet: ${hold_reason} (${SECONDS}s / ${TIMEOUT}s)"
+        nap_until_deadline "$TIMEOUT"
+        continue
     fi
 
     nap_until_deadline "$DISCOVERY_DEADLINE"
@@ -544,8 +594,8 @@ while :; do
     fi
 done
 
-if (( total == 0 )) && in_ready_grace; then
-    echo "Budget expired within ${READY_GRACE}s of finding PR #${PR_NUMBER} ready — nothing was observed."
+if (( total == 0 )) && [[ -n "$hold_reason" ]]; then
+    echo "Budget expired with no check on PR #${PR_NUMBER}: ${hold_reason}."
     finish PENDING
 fi
 
@@ -571,19 +621,7 @@ while (( SECONDS < TIMEOUT )); do
     # SHA that might not be the one the checks were reported for.
     observe_pr
 
-    # On a PR that was once a draft, read its runs too, and BEFORE the checks: a run
-    # seen completed here has its results in the checks read below, never the reverse.
-    # Left empty while there is nothing to judge by, which withholds the verdict below.
-    runs=""
-    if [[ -n "$ready_at" && -n "$head_before" ]] && ! in_ready_grace; then
-        read_rc=0
-        runs=$(get_newest_pr_runs "$head_before") || read_rc=$?
-        if (( read_rc == 2 )); then break; fi
-        if (( read_rc != 0 )); then
-            echo "Error: could not read the workflow runs of ${head_before:0:7}." >&2
-            finish ERROR
-        fi
-    fi
+    read_runs || break   # budget expired -> loop ends as PENDING
 
     # Branch on the RETURN CODE, exactly as Phase 1 does. `if ! ...` collapses
     # budget-expiry (2) into generic failure and would report a reachable,
@@ -617,16 +655,7 @@ while (( SECONDS < TIMEOUT )); do
     if (( pending_count == 0 )) && [[ -n "$ready_at" ]]; then
         # `gh pr checks` keeps showing the draft's result of a check until its new run
         # starts, so settled checks are not yet a verdict here.
-        if [[ -z "$head_before" ]]; then
-            hold_reason="the PR's state could not be read"
-        elif [[ -z "$runs" ]]; then
-            hold_reason="within ${READY_GRACE}s of finding the PR ready; its new runs may not have registered"
-        else
-            open_runs=$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed" or .conclusion == "action_required")] | length')
-            if (( open_runs > 0 )); then
-                hold_reason="${open_runs} workflow run(s) queued, running or awaiting approval"
-            fi
-        fi
+        set_hold_reason
         if [[ -n "$hold_reason" ]]; then
             echo "  No verdict yet: ${hold_reason}"
             nap_until_deadline "$TIMEOUT"
@@ -673,10 +702,14 @@ while (( SECONDS < TIMEOUT )); do
             if [[ -n "$draft_gated_paths" ]]; then sed 's/^/  /' <<< "${draft_gated_paths%$'\n'}"; fi
         fi
 
-        if (( not_green == 0 && draft_gated > 0 )); then
+        # CodeRabbit's check is not CI: red on its own, it must not turn CI that never
+        # ran into a failure the caller may excuse as a rate limit.
+        ci_not_green=$(printf '%s' "$checks" | jq '[.[] | select(.bucket != "pass" and .bucket != "skipping" and .name != "CodeRabbit")] | length')
+        if (( ci_not_green == 0 && draft_gated > 0 )); then
             echo ""
-            echo "The DRAFT_GATED_WORKFLOWS above skip drafts and did not run when this PR"
-            echo "became ready, so their results are not evidence. This is NOT a pass."
+            echo "The DRAFT_GATED_WORKFLOWS above mention drafts and did not run when this PR"
+            echo "became ready. Unless reading them shows that they do not skip drafts, their"
+            echo "results are not evidence. This is NOT a pass."
             finish NOT_CONFIGURED
         fi
 
