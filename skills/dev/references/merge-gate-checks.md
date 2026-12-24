@@ -5,8 +5,8 @@ Part of `dev` Step 8.1: the commands that verify its merge gates against `MERGE_
 ```bash
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
 #    named rate-limit exception in Step 8.1's checklist. The gate also needs Step 7.1's
-#    verdict for MERGE_HEAD (a NOT_CONFIGURED counts only once cleared, per
-#    ci-loop.md § 7.1): on a PR that was a draft, this list shows a job skipped on
+#    current verdict for MERGE_HEAD, per ci-loop.md § 7.1 (a NOT_CONFIGURED counts
+#    only once cleared): on a PR that was a draft, this list shows a job skipped on
 #    the draft as skipped, which reads as green, and cannot tell that it never ran.
 gh pr checks [NUMBER]
 
