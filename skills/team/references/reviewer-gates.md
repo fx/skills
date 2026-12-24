@@ -13,7 +13,7 @@ duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a p
 **Where waiters are children, they spend the same concurrency slots your implementers do.** Codex allows three live teammates, so launching Copilot, CodeRabbit, and CI together consumes every slot and leaves the coordinator unable to advance any coding or fix work. A fourth child does not fail — it queues, and a queued waiter is indistinguishable from a hung one. That slot arithmetic is the local reason to follow **`[SKILLS_DIR]/dev/references/head-discipline.md` § Waiter scheduling order** here: reviewer waiters first, one slot kept free, the CI waiter launched last and only on a head with no unresolved blocking review finding. Skip any reviewer this run has already recorded `NOT_CONFIGURED` (`[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run).
 
 ```
-# Claude Code spelling: reviewers in one message, every one run_in_background: true.
+# Claude Code spelling: every one run_in_background: true.
 # On another host, same waiters, that host's shape (host-adapters.md § Long waits) —
 # on Codex, one small-tier waiter child per script that you wait_agent on.
 # Each command creates the log dir itself: if it does not exist the REDIRECT fails
@@ -22,6 +22,9 @@ duvet# An agent acting in the `dev` Implementer role MUST NOT create or edit a p
 # earlier step having created it.
 Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-copilot-review.sh <PR_NUMBER> \
         > [AGENT_DIR]/team/waits/copilot-<PR_NUMBER>.log 2>&1
+
+# Once the PR is marked ready (head-discipline.md § Draft until Copilot converges);
+# on a PR opened ready, in one message with the Copilot waiter:
 Bash: mkdir -p [AGENT_DIR]/team/waits && bash [SKILLS_DIR]/fx-review/scripts/wait-for-coderabbit-review.sh <PR_NUMBER> \
         > [AGENT_DIR]/team/waits/rabbit-<PR_NUMBER>.log 2>&1
 
@@ -56,7 +59,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
 
 **On every wake**, record the result against the SHA it observed and apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Evidence is SHA-scoped — including stopping any CI waiter whose SHA the head has moved past, which also returns its slot to the wave.
 
-**Before spawning a fix teammate**, apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push.
+**Before spawning a fix teammate**, apply `[SKILLS_DIR]/dev/references/head-discipline.md` § Batch findings across every channel that has reported for this head: local review, Copilot, CodeRabbit, browser verification, test-plan verification, and known CI failures go into one fix teammate and one push. Put a PR you marked ready back to draft first (§ Draft until Copilot converges there).
 
 **Run every waiter in the shape your host's row prescribes** (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits) and under the discipline in `[SKILLS_DIR]/dev/references/background-waits.md`.
 

@@ -3,6 +3,9 @@
 Part of `dev` Step 8.1: the commands that verify its merge gates against `MERGE_HEAD`. Step numbers, and § sections this file does not hold, are `dev` SKILL.md's; `references/<x>.md` paths are relative to the `dev` skill directory.
 
 ```bash
+# 0. PR state — MUST be OPEN, isDraft false, MERGEABLE (UNKNOWN: read it again)
+gh pr view [NUMBER] --json state,isDraft,mergeable
+
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
 #    named rate-limit exception in Step 8.1's checklist. The gate also needs Step 7.1's
 #    current verdict for MERGE_HEAD, per ci-loop.md § 7.1 (a NOT_CONFIGURED counts

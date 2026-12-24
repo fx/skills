@@ -18,18 +18,32 @@ Per PR, in this order:
 4. Run the verification that does not need a PR to exist — browser and programmatic test-plan items.
 5. Confirm everything else that would otherwise force a later commit **is already committed** — task-tracking docs, change-doc and index status flips, generated files, recorded test-plan results. These ride with the implementation in step 1, not in a finalizing commit of their own; this step is the check that none is outstanding, and finding one here means step 1 missed it.
 6. Push. **Record that SHA as the candidate head.**
-7. Open or update the PR, set its metadata, then start the hosted reviewers.
+7. Open or update the PR, set its metadata, then start the hosted reviewers: Copilot on the draft, CodeRabbit once the PR is marked ready (§ Draft until Copilot converges).
 8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence): then only the firing round's rules push, with no blocking finding — nothing, where that round has none — and no later round pushes at all.
 9. Once hosted review has converged, wait for CI on the current candidate head.
 10. Verify the merge gates against that same SHA, then merge.
 
-**Every push after step 6 re-enters at step 7, whatever produced it.** A hosted-review fix, a CI-remediation fix, a late verification fix, a missing tracking commit — each creates a new candidate head, and the steps after 7 are the ones whose evidence it just invalidated. Re-entering means re-covering the delta with the reviewers that do not re-review a push on their own, then reaching CI and the gates on the new SHA. Skipping back in — jumping from a CI fix straight to another CI wait, say — ships a commit no reviewer has read, and finalization then discovers a reviewed SHA that is not the head.
+**Every push after step 6 re-enters at step 7, whatever produced it** — a PR already marked ready goes back to draft before it (§ Draft until Copilot converges). A hosted-review fix, a CI-remediation fix, a late verification fix, a missing tracking commit — each creates a new candidate head, and the steps after 7 are the ones whose evidence it just invalidated. Re-entering means re-covering the delta with the reviewers that do not re-review a push on their own, then reaching CI and the gates on the new SHA. Skipping back in — jumping from a CI fix straight to another CI wait, say — ships a commit no reviewer has read, and finalization then discovers a reviewed SHA that is not the head.
 
 **A no-change escalation overrides all of this** (`scope-contract.md` § Convergence): while one is in force for a PR, nothing further pushes to it and nothing re-enters at step 7 until the user decides, and a push made anyway resumes nothing. The push that lands the firing round's rules, where it has any, batches no blocking finding: a blocker stays unfixed, its thread open, until the user decides.
 
 **Nothing between step 9 and the merge may push.** A gate that needs a commit is a defect in an earlier step — fix it there. If one slips through anyway, it is a push like any other: re-enter at step 7 rather than merging on evidence collected for its parent — never while a no-change escalation is in force for the PR (`scope-contract.md` § Convergence).
 
-CI normally starts by itself the moment you push, and that is fine — it may well be green by the time you reach step 9. The rule is not "stop CI from running", it is **do not spend a coordinator turn, or a concurrency slot, watching a run you are about to invalidate**.
+CI normally starts by itself the moment you push (where it skips drafts, the moment the PR is marked ready), and that is fine — it may well be green by the time you reach step 9. The rule is not "stop CI from running", it is **do not spend a coordinator turn, or a concurrency slot, watching a run you are about to invalidate**.
+
+## Draft until Copilot converges
+
+**Open every PR as a draft (`gh pr create --draft`), converge Copilot on the draft, then mark it ready.** A repository whose CI skips drafts then runs that CI on settled code, not once per review fix.
+
+**The exception is a PR opened ready**, because the request explicitly asks for one or because the repository refuses drafts (then say so in the report). Nothing below applies to it: it is never converted, and its hosted reviewers start together.
+
+- **A draft is a stage, never an end state or a reason to skip a step.** Every reviewer wait, feedback resolution, CI wait and merge gate still runs. A draft cannot be merged, and skipped or missing checks on one are not a CI pass.
+- **Mark it ready** — `gh pr ready <N>` — as soon as Copilot has converged on the current head (`fx-review` → `references/copilot.md` Step 4) and no blocking finding is open, never sooner. Confirm that `gh pr view <N> --json isDraft` says `false`. If this command, or the one that undoes it, fails twice, hand back.
+- **Then go on as with any ready PR:** CodeRabbit where it is configured, because it skips drafts by default, then CI (§ Waiter scheduling order). Marking the PR ready is what starts CI that skips drafts. It may also start another Copilot review: one that is not clean is a finding like any other.
+- **Before any push to a PR you marked ready, put it back to draft**, whatever the push is for. Run `gh pr ready <N> --undo` before spawning the fix agent, because its push would start CI. After the push, converge Copilot on the new head, mark the PR ready and wait again. If the agent finds nothing to change, mark it ready again at once. Settling a finding without a push leaves the state alone. The coordinator runs both commands, never the implementer.
+- **Mark it ready without convergence only where the Copilot loop is over and nothing will resume it:** its review never arrived or could not be read, so you hand back, or whoever decides an escalation lets the change proceed without another round. The review gate stays exactly as unmet, or as decided, as that procedure leaves it.
+- **Otherwise it stays a draft only while an open escalation, another stop or a recorded block holds the change.** The report then says that it is a draft, and why.
+- **Convert only a PR this run opened, or one the user asked it to carry on.** `resolve-pr-feedback` run standalone converts none: it never waits, so it could not mark the PR ready again.
 
 ## Evidence is SHA-scoped
 
@@ -60,11 +74,11 @@ Before spawning a fix agent, drain everything already on the table: local review
 Where a wait costs a concurrency slot (waiter children on Codex) or a coordinator wake, order the launches by what actually unblocks work:
 
 0. **Never start a hosted reviewer on a head you already know must change.** A blocking finding you are holding — from a local pass, an integration check, a failed verification — is a diff that will not survive, and every reviewer launched against it spends a full cycle reviewing it anyway. Fix and push first; that costs only the push it already needed. This orders *against* the rest of the list rather than within it: waiting is cheap to start and expensive to waste.
-1. **Hosted reviewer waiters first.** Their findings change the tree, so their results decide whether the current head survives at all.
+1. **Hosted reviewer waiters first** — Copilot's on the draft, CodeRabbit's once the PR is ready. Their findings change the tree, so their results decide whether the current head survives at all.
 2. **Keep at least one slot for coding or fix work** while they run. A coordinator whose every slot holds a waiter cannot advance anything.
-3. **Launch the CI waiter last** — only once the current head carries no unresolved blocking review finding, or when there is genuinely nothing else to advance. Watching CI on a head a pending review is about to invalidate is a wait you pay for twice.
+3. **Launch the CI waiter last** — only once the current head carries no unresolved blocking review finding, or when there is genuinely nothing else to advance. Watching CI on a head a pending review is about to invalidate is a wait you pay for twice. It refuses a draft, so there is no early start on one.
 
-This is an ordering rule, not a prohibition. CI runs from the moment of the push either way, and where waits are free background jobs an early CI waiter costs a wasted wake rather than a lost slot — order them anyway, because the wake is not free either.
+This is an ordering rule, not a prohibition. CI runs without you either way, and where waits are free background jobs an early CI waiter costs a wasted wake rather than a lost slot — order them anyway, because the wake is not free either.
 
 ## Reviewer availability is cached for the run
 

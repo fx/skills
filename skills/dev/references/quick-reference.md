@@ -12,8 +12,8 @@ All sub-agents are launched via the Agent tool. Each loads its skill via the Ski
 | 4,4.6.4,6.2 | Implementer | `dev`, in its **Implementer** role (Step 4 also writes the task-tracking update; Step 6.2 is ONE batched fix pass, not one per finding) |
 | 4.5 | Pre-PR Self-Review | `fx-review with local` (`codex` or `claude` by host, the ONLY local reviewer) — initial pass complete, then one batched fix; blocking findings resolved, latest affected delta verified |
 | 4.6.2 | Browser Verification | `verify-web-change` (pre-PR, against the branch) |
-| 6.3 | Copilot Review | `fx-review with copilot` (waiter backgrounded, concurrent with CodeRabbit) |
-| 6.3 | CodeRabbit Review | `fx-review with coderabbit` (PR-level only, waiter backgrounded, concurrent with Copilot; classify/deduplicate feedback and verify only affected deltas within bounds) |
+| 6.3 | Copilot Review | `fx-review with copilot` (waiter backgrounded, on the draft PR — `references/head-discipline.md` § Draft until Copilot converges) |
+| 6.3 | CodeRabbit Review | `fx-review with coderabbit` (PR-level only, waiter backgrounded, once the PR is ready — same section; classify/deduplicate feedback and verify only affected deltas within bounds) |
 | 6.3, 7.2 | PR Feedback Resolver | `resolve-pr-feedback` (coordinator session; scoped by `sources:` — `fx-review`'s Copilot and CodeRabbit references call it for their own source, Step 7.2 for `ci,codecov`; one round — it returns each source's next wait or re-request for you to run) |
 
 **Pattern for every sub-agent call:**
@@ -37,6 +37,7 @@ Workflow complete when ALL true:
 - ✅ Browser and programmatic test-plan verification done BEFORE the PR was opened
 - ✅ Candidate head frozen and recorded before hosted review and CI (Step 4.7)
 - ✅ PR created with description (including links to related specs/changes and the verified test plan)
+- ✅ PR no longer a draft, or the report says why it still is (`references/head-discipline.md` § Draft until Copilot converges)
 - ✅ Local review comment posted or updated, or the reason it was not is in the report
 - ✅ ALL test plan items settled: browser-verified, programmatically verified, user-confirmed manual verification, or explicitly accepted by the user as a known failure or as knowingly unverified (NEVER silently skipped, and never shipped past the gates merely annotated)
 - ✅ PR test plan items checked off or annotated with verification results in the PR description
