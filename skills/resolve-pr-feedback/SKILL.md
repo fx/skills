@@ -283,8 +283,9 @@ Report every source as one of: `present` (naming which kind — `threads`, `head
 or both); `clean on head <sha>` (requested, configured, reported, nothing to do);
 `configured, no report on head <sha>` (with `last seen on <sha>` where it reported
 earlier); `not configured`; `stale: last seen on <sha>` (unrequested only);
-`absent` (unrequested only); or `not requested`. **Only `present` with nothing
-left, `clean`, and `not configured` are settled states**: absent, stale and
+`absent` (unrequested only); `skipped, not reviewed` (CodeRabbit only); or `not
+requested`. **Only `present` with nothing left, `clean`, `not configured`, and
+`skipped, not reviewed` on a ready PR are settled states**: absent, stale and
 "no report on head" each mean the source has not spoken about this head.
 
 ## Step 2: Triage
@@ -472,6 +473,7 @@ state as it stands is the answer, and the caller's loop acts on it.
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
 | Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" — or, under `escalation: no-change` (§ Arguments), "report the escalation, gate unmet, no re-request" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
+| CodeRabbit `skipped, not reviewed` | none on a ready PR; on a draft: "wait on CodeRabbit for `<sha>` once the PR is ready for review" | `fx-review` → `references/coderabbit.md` Step 1 |
 | CI `configured, no report on head` (checks pending, or draft results) | "wait on CI for `<sha>`" | `dev` 7.1 |
 | CI `configured, no report on head` (PR is a draft) | "wait on CI for `<sha>` once the PR is ready for review" | `dev` 7.1, its `ERROR` row |
 | Codecov `configured, no report on head` | after a `TERMINAL_*` CI verdict: "re-run the CI wait once for `<sha>`, then re-invoke with `codecov`"; on a head with no CI (a `NOT_CONFIGURED` the caller did not clear): the "did not report on head" hand-back at once | `dev` 7.2 |
@@ -499,7 +501,7 @@ re-review due after that review.
 
 ### Detection
 - copilot: present (head review; 2 unresolved threads) | clean on head <sha> | configured, no report on head <sha> | stale: last seen on <sha> | absent | not requested
-- coderabbit: present (head check <state>; 3 unresolved threads) | clean on head <sha> | configured, no report on head <sha> | not configured | stale | absent | not requested
+- coderabbit: present (head check <state>; 3 unresolved threads) | clean on head <sha> | skipped, not reviewed | configured, no report on head <sha> | not configured | stale | absent | not requested
 - codecov: present (head: patch 65%, threshold 80% from codecov.yml) | configured, no report on head <sha> (last seen on <sha>) | not configured | stale | absent | not requested
 - ci: present (2 failed checks) | clean on head <sha> | configured, no report on head <sha> (checks pending) | not configured | absent | not requested
 - Failing checks owned by another source: <check> → <source> (<present | not requested>) | none

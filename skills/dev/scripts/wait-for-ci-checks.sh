@@ -40,7 +40,7 @@
 #                                  it. TERMINAL; do not wait out the full budget.
 #                                  Also: DRAFT_GATED_WORKFLOWS is above 0 and no
 #                                  check but CodeRabbit's failed — CI most likely
-#                                  did not run once the PR was ready.
+#                                  did not run to a result once the PR was ready.
 #                                  ⚠️ This is NOT a pass. A merge gate requiring
 #                                  green CI is NOT satisfied by the absence of CI.
 #   STATUS=ERROR           exit 4  Bad arguments, `gh` too old or unauthenticated,
@@ -71,7 +71,8 @@
 #                               on the same SHA.
 #   WORKFLOWS_FROM_DRAFT=<n>    only on a PR that was once a draft: workflows whose
 #                               newest run on the head, for one event, was created
-#                               no later than PR_READY_AT.
+#                               no later than PR_READY_AT, or ended without a result
+#                               (cancelled, say).
 #   DRAFT_GATED_WORKFLOWS=<n>   those of them whose file contains the word `draft`.
 #                               Both are followed by the workflow paths, one per
 #                               line.
@@ -461,22 +462,23 @@ set_hold_reason() {
     fi
 }
 
-# Emit the workflow file at URL-encoded path `$1` as of ref `$2`. RETURN CODES are
-# api_read's, and 3 for a file that does not exist there.
+# Emit the workflow file at URL-encoded path `$1` as of ref `$2`, or on the default
+# branch if that is empty. RETURN CODES are api_read's, and 3 for a file that does not
+# exist there.
 read_workflow_file() {
     local out rc=0
     out=$(api_read -H "Accept: application/vnd.github.raw+json" \
-        "repos/${pr_owner}/${pr_repo}/contents/$1?ref=$2" 2>&1) || rc=$?
+        "repos/${pr_owner}/${pr_repo}/contents/$1${2:+?ref=$2}" 2>&1) || rc=$?
     if (( rc == 1 )) && grep -q 'HTTP 404' <<< "$out"; then return 3; fi
     if (( rc != 0 )); then return "$rc"; fi
     printf '%s' "$out"
 }
 
 # Decide what the draft's leftover results are worth. Reads `runs`; sets
-# from_draft_paths, the workflows whose newest run is no later than the ready time, and
-# draft_gated_paths, those among them that appear to skip drafts: they did not start
-# when the PR became ready, so nothing they report is evidence. A workflow that
-# ignores the draft state has already tested this commit.
+# from_draft_paths, the workflows whose newest run is no later than the ready time or
+# reached no result, and draft_gated_paths, those among them that appear to skip drafts:
+# they did not run to a result after the PR became ready, so nothing they report is
+# evidence. A workflow that ignores the draft state has already tested this commit.
 #
 # Any `draft` in the file counts, comments included: the condition has many spellings,
 # a `#` may sit inside a string, and missing one is a false pass, while a false hit is
@@ -484,28 +486,30 @@ read_workflow_file() {
 #
 # Run creation is compared, never a check's own start time: a re-run keeps its
 # created_at, and the draft-time event payload it is judged with. Times have whole
-# seconds, so a tie is ambiguous and counts as the draft's.
+# seconds, so a tie is ambiguous and counts as the draft's. A run cancelled while queued,
+# or failed at startup, leaves no checks of its own: the draft's are still shown.
 #
-# LIMIT: a draft condition inside a called reusable workflow is not seen, nor one that
-# the PR deletes from a `pull_request_target` workflow (that event uses the base
-# branch's file), nor a workflow of another event (`push`, say) that looks up the PR's
-# draft state itself. And runs from a fork name no PR, so where two PRs share one fork
-# commit, the other's run can stand in for this one's.
+# LIMIT: a draft condition inside a called reusable workflow is not seen, nor is a
+# workflow of another event (`push`, say) that looks up the PR's draft state itself.
+# And runs from a fork name no PR, so where two PRs share one fork commit, the other's run can stand in for this one's.
 judge_draft_runs() {
     local path ref file found files encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '
-        [.[] | select(.created_at <= $ready) | .path | sub("@.*$"; "")] | unique | .[]') || return 1
+        [.[] | select(.created_at <= $ready
+                      or (.conclusion | IN("success", "failure", "neutral", "skipped", "timed_out") | not))
+             | .path | sub("@.*$"; "")] | unique | .[]') || return 1
     draft_gated_paths=""
     while IFS= read -r path; do
         # A dynamic workflow has no file in the repository to read.
         if [[ "$path" != .github/workflows/* ]]; then continue; fi
         encoded=$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")') || return 1
         # Which revision a run took its file from is not recorded: normally the merge
-        # commit, but that moves with the base. So a `draft` at the merge ref or at the
-        # head counts. Either may lack the file (a PR that conflicts may have no merge
-        # ref); both lacking it leaves nothing to judge by.
+        # commit, but that moves with the base, and `pull_request_target` uses the
+        # default branch. So a `draft` at the merge ref, at the head or on the default
+        # branch counts. Any may lack the file (a PR that conflicts may have no merge
+        # ref); all lacking it leaves nothing to judge by.
         files="" found=0
-        for ref in "refs/pull/${PR_NUMBER}/merge" "$head_before"; do
+        for ref in "refs/pull/${PR_NUMBER}/merge" "$head_before" ""; do
             rc=0
             file=$(read_workflow_file "$encoded" "$ref") || rc=$?
             if (( rc == 3 )); then continue; fi
@@ -712,7 +716,7 @@ while (( SECONDS < TIMEOUT )); do
         judge_draft_runs || read_rc=$?
         if (( read_rc == 2 )); then break; fi
         if (( read_rc != 0 )); then
-            echo "Error: could not read a workflow file at the merge ref and at ${head_before:0:7}." >&2
+            echo "Error: could not read a workflow file at the merge ref, ${head_before:0:7} and the default branch." >&2
             finish ERROR
         fi
     fi
@@ -754,9 +758,9 @@ while (( SECONDS < TIMEOUT )); do
         ci_not_green=$(printf '%s' "$checks" | jq '[.[] | select(.bucket != "pass" and .bucket != "skipping" and .name != "CodeRabbit")] | length')
         if (( ci_not_green == 0 && draft_gated > 0 )); then
             echo ""
-            echo "The DRAFT_GATED_WORKFLOWS above mention drafts and did not run when this PR"
-            echo "became ready. Unless reading them shows that they do not skip drafts, their"
-            echo "results are not evidence. This is NOT a pass."
+            echo "The DRAFT_GATED_WORKFLOWS above mention drafts and did not run to a result"
+            echo "after this PR became ready. Unless reading them shows that they do not skip"
+            echo "drafts, their results are not evidence. This is NOT a pass."
             finish NOT_CONFIGURED
         fi
 

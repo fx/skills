@@ -130,7 +130,12 @@ exactly one, for `resolve-pr-feedback` Step 5:
 - **`clean on head <sha>`** — the most recent `CodeRabbit` check on the head is
   terminal with `success` (or `skipped` / `neutral` where the repo configures
   that), and zero unresolved CodeRabbit threads remain (`fx-review` → `references/coderabbit.md`
-  Step 3, conditions 1–2; the ledger condition is `fx-review` Step 7).
+  Step 3, conditions 1–2; the ledger condition is `fx-review` Step 7). On a PR that is
+  or was a draft (`references/ci.md` § Configured's two reads), first read the check's
+  own explanation as `fx-review` → `references/coderabbit.md` Step 1 says.
+- **`skipped, not reviewed`** — that explanation says the review was skipped because of
+  the draft. Never `clean`. On a ready PR, report it; no next action. On a draft: "wait
+  on CodeRabbit for `<sha>` once the PR is ready for review".
 - **Threads settled, re-review due** — this round pushed `<sha>`: next action
   "wait on CodeRabbit for `<sha>`" (`fx-review` → `references/coderabbit.md` Step 3; `dev` 6.3).
 - **Check pending on the head** — next action "wait on CodeRabbit for `<sha>`".
