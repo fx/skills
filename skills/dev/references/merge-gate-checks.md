@@ -8,7 +8,8 @@ gh pr view [NUMBER] --json isDraft --jq '.isDraft'
 
 # 1. CI checks — ALL must be green, the CodeRabbit check included, except the one
 #    named rate-limit exception in Step 8.1's checklist. The gate also needs Step 7.1's
-#    verdict for MERGE_HEAD: this list shows a job skipped on the draft as skipped,
+#    verdict for MERGE_HEAD (a NOT_CONFIGURED counts only once cleared, per
+#    ci-loop.md § 7.1): this list shows a job skipped on the draft as skipped,
 #    which reads as green, and cannot tell that it never ran.
 gh pr checks [NUMBER]
 

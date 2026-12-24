@@ -155,7 +155,8 @@ Base-branch conflict: yes | no
 Report CI as exactly one, for `resolve-pr-feedback` Step 5:
 
 - **`clean on head <sha>`** — the PR is not a draft, every check completed, none failed,
-  and the caller's waiter, where it ran one, did not say `NOT_CONFIGURED` (§ Input);
+  and the caller's waiter, where it ran one, did not say `NOT_CONFIGURED`, or the
+  caller cleared it (§ Input);
   where it ran none, the PR was never a draft (§ Configured).
 - **Failures returned** — the § Hand-off set went to the caller's batched fix, or
   the standalone implementer pushed `<sha>`. Either way the next CI verdict is a
