@@ -12,8 +12,8 @@ All sub-agents are launched via the Agent tool. Each loads its skill via the Ski
 | 4,4.6.4,6.2 | Implementer | `dev`, in its **Implementer** role (Step 4 also writes the task-tracking update; Step 6.2 is ONE batched fix pass, not one per finding) |
 | 4.5 | Pre-PR Self-Review | `fx-review with local` (`codex` or `claude` by host, the ONLY local reviewer) — initial pass complete, then one batched fix; blocking findings resolved, latest affected delta verified |
 | 4.6.2 | Browser Verification | `verify-web-change` (pre-PR, against the branch) |
-| 6.3 | Copilot Review | `fx-review with copilot` (waiter backgrounded, on the draft PR) |
-| 6.3 | CodeRabbit Review | `fx-review with coderabbit` (PR-level only, waiter backgrounded, after Step 7.1's verdict on the ready PR; classify/deduplicate feedback and verify only affected deltas within bounds) |
+| 6.3 | Copilot Review | `fx-review with copilot` (waiter backgrounded, on the draft PR; together with CodeRabbit on a PR opened ready) |
+| 6.3 | CodeRabbit Review | `fx-review with coderabbit` (PR-level only, waiter backgrounded, after Step 7.1's verdict on the ready PR, or together with Copilot on a PR opened ready; classify/deduplicate feedback and verify only affected deltas within bounds) |
 | 6.3, 7.2 | PR Feedback Resolver | `resolve-pr-feedback` (coordinator session; scoped by `sources:` — `fx-review`'s Copilot and CodeRabbit references call it for their own source, Step 7.2 for `ci,codecov`; one round — it returns each source's next wait or re-request for you to run) |
 
 **Pattern for every sub-agent call:**

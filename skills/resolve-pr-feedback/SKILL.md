@@ -474,7 +474,7 @@ state as it stands is the answer, and the caller's loop acts on it.
 | Copilot absent, stale or `configured, no report on head` | "request and wait for Copilot on `<sha>`" — Copilot review is mandatory | `fx-review` → `references/copilot.md` Steps 1–2; `dev` 6.3 |
 | Copilot's newest head review was not clean — opened threads, Changes recommended, or an unrecognised headline not judged clean per `references/copilot.md` Step 2b (no push) | "re-request Copilot on `<sha>` after review `<id>`" — or, under `escalation: no-change` (§ Arguments), "report the escalation, gate unmet, no re-request" | `fx-review` → `references/copilot.md` Step 5 |
 | CodeRabbit check pending, or `configured, no report on head` | "wait on CodeRabbit for `<sha>`" | `fx-review` → `references/coderabbit.md` Step 1; `dev` 6.3 |
-| CI `configured, no report on head` (checks pending) | "wait on CI for `<sha>`" | `dev` 7.1 |
+| CI `configured, no report on head` (checks pending, or draft results) | "wait on CI for `<sha>`" | `dev` 7.1 |
 | Codecov `configured, no report on head` | after a `TERMINAL_*` CI verdict: "re-run the CI wait once for `<sha>`, then re-invoke with `codecov`"; on a head with no CI (`NOT_CONFIGURED`): the "did not report on head" hand-back at once | `dev` 7.2 |
 | A reference's hand-back | "hand-back: `<reason>`" — the user's decision | the caller, then the user |
 

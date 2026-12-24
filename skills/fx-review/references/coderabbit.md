@@ -64,11 +64,8 @@ CodeRabbit alone; it does not relax Copilot, CI, tests, or other merge gates.
 - CodeRabbit **re-reviews on every push** that changes the head SHA — unlike
   Copilot, it needs no nudge. After you push, the check goes pending again.
 - CodeRabbit **skips drafts by default** and may post a passing check that says so,
-  which the waiter reads as `TERMINAL_PASS`. Run it only on a ready PR, after the CI
-  verdict (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
-- Where the check on the ready PR itself says the review was skipped, record
-  `CodeRabbit: skipped, not reviewed` and report it. It does not block, and it is
-  never reported as a clean review.
+  which the waiter reads as `TERMINAL_PASS`. Run it only on a ready PR, and on one
+  that was a draft only after the CI verdict (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 - **NEVER use raw `gh api repos/.../reviews` or `gh pr view --json reviews` to
   make merge decisions about CodeRabbit.** Use this skill's bundled script.
 
@@ -94,7 +91,7 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. Go to Step 1b only if you still need to read findings. |
+| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that was a draft, first read the check's own explanation** (Step 1c's first two reads): one that says the review was skipped is not a review. Record `skipped, not reviewed` and report it, never as a clean review; it does not block. A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
 | `TERMINAL_FAIL` | 1 | Settled with a failing conclusion, or unresolved threads remain → **Step 1b**; where Step 1b finds no unresolved CodeRabbit thread, **Step 1c**. Do not re-run for a better answer. |
 | `PENDING` | 2 | Still running at budget expiry. **Not a verdict, not a failure.** Re-running once is safe and correct if you still need it; `PENDING` again on that re-run is a hand-back: "CodeRabbit check still pending on head `<sha>`." Never record it as "no findings". |
 | `NOT_CONFIGURED` | 3 | The App is not installed for this repo. **Terminal — report once and proceed without the PR-level gate. Never retry, never wait.** A CodeRabbit thread already on the PR — from before the App was removed — is still settled: Step 1b, then Step 2 (`resolve-pr-feedback`, `sources: coderabbit`, which reports it `not configured` with the threads settled). A coordinator running several PRs also caches it per `[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run, rather than re-establishing it on each PR. |
@@ -328,6 +325,8 @@ blocker is not settlement.
 
 Or CodeRabbit rate-limited, **every thread it had already delivered is settled**,
 and the gate recorded `skipped (rate-limited)`. Throttling alone never blocks merge.
+
+Or recorded `skipped, not reviewed` (Step 1), with zero unresolved CodeRabbit threads.
 
 Or `STATUS=NOT_CONFIGURED` — the App is not installed for this repo. Report once and
 proceed; there is no PR-level CodeRabbit gate to satisfy.

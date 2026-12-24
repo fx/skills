@@ -304,7 +304,7 @@ Change working directory to `$UPSTREAM_DIR` and run the normal lifecycle:
 Skill tool: skill="dev"
 ```
 
-Steps 0–4 of `dev` (auth, branch, requirements, implementation) are already done. Run Step 4.5 onward inside the upstream repo — the local pre-PR review (4.5), PR creation (5), hosted review (6) and CI (7). The PR opens as a draft like any other, and is ready for review before you report it: an upstream maintainer may not look at a draft (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
+Steps 0–4 of `dev` (auth, branch, requirements, implementation) are already done. Run Step 4.5 onward inside the upstream repo — the local pre-PR review (4.5), PR creation (5), hosted review (6) and CI (7). The PR opens as a draft like any other, and is ready for review before you report it, because an upstream maintainer may not look at a draft, unless an open escalation holds it (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-019-no-new-pull-request-comments-or-reviews
@@ -334,6 +334,8 @@ Changes:
 
 ⚠️ Do not merge the consumer PR until this one merges and a version is released.
 ```
+
+Where an open escalation keeps the PR a draft, write `is a draft, blocked on <what>` in place of `ready`.
 
 <!--
 duvet= docs/specs/outward-actions/index.md#req-023-an-upstream-contribution-stops-at-the-upstream-pull-request

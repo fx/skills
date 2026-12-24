@@ -571,9 +571,9 @@ One fix agent per head for every blocking and review-rule entry from every chann
 
 #### 6.3 Automated Reviewer Wait (Copilot + CodeRabbit)
 
-Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Copilot converges on the draft; then mark the PR ready, and CodeRabbit follows Step 7.1's verdict. Each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
+Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Copilot converges on the draft; then mark the PR ready, and CodeRabbit follows Step 7.1's verdict (both together if opened ready). Each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
 
-**⛔ DO NOT PROCEED to Step 7 until Copilot has converged and the PR is ready, or to Step 8 until every required reviewer has settled. CodeRabbit is satisfied by a passing result, or by an explicit `skipped (rate-limited)` degradation once everything it already delivered is resolved.**
+**⛔ DO NOT PROCEED to Step 7 until Copilot has converged and the PR is ready, or to Step 8 until every required reviewer has settled. CodeRabbit is satisfied by any outcome Step 8.1's CodeRabbit gate accepts, its threads resolved.**
 
 ---
 
@@ -595,7 +595,7 @@ Run the bundled CI check script as a long wait; check `PR_HEAD_SHA=` against `CA
 
 #### 7.2 Handle CI Failures and Coverage (LOOP — max 3 iterations)
 
-On every terminal verdict for `CANDIDATE_HEAD`, settle CodeRabbit (6.3), run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2, and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
+On every terminal verdict for `CANDIDATE_HEAD`, collect CodeRabbit (6.3), run `resolve-pr-feedback` with `sources: ci,codecov`, route failures by owner, fix through Step 6.2, and re-cover the new head through 6.1's material-change test and Step 6.3 before Step 7.0: `references/ci-loop.md` § 7.2. Still failing after 3 fix iterations: STOP and report to the user.
 
 **⛔ DO NOT PROCEED until all checks pass — the rate-limited `CodeRabbit` check Step 8.1 names is the only exception — and Step 7.2 returns nothing to fix, or max iterations reached**
 
@@ -640,7 +640,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
   duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
   -->
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
-- [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge — but a red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
+- [ ] CodeRabbit is passing with all received threads resolved, not configured, or recorded as `skipped (rate-limited)` or `skipped, not reviewed` (`fx-review` → `references/coderabbit.md` Step 1). A red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
 - [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
   <!--
@@ -715,7 +715,7 @@ Awaiting your approval to merge.
 
 List every review-rule entry this run landed (`fx-review` Step 6), and after the list append every `Proposed review rule (not written — no review-rules file in this repo)` block that step produced instead of writing.
 
-**If the PR is still a draft**, say so and why.
+**If the PR is still a draft**, say that instead of `ready`, and why.
 
 **If an unresolved human review thread left Step 8.1's thread gate unmet**, replace the last line with `Blocked on human review — not merge-ready:` followed by each open thread's URL. The PR stays unmerged until the user settles those threads; you neither reply to nor resolve them.
 
