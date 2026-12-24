@@ -88,7 +88,7 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. Go to Step 1b only if you still need to read findings. |
+| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that was a draft, first read the check's own explanation** (Step 1c's first two reads): CodeRabbit skips drafts by default and may post a passing check that says so. A review skipped because of the draft is not a review: record `skipped, not reviewed` and report it, never as a clean review; it does not block. A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
 | `TERMINAL_FAIL` | 1 | Settled with a failing conclusion, or unresolved threads remain → **Step 1b**; where Step 1b finds no unresolved CodeRabbit thread, **Step 1c**. Do not re-run for a better answer. |
 | `PENDING` | 2 | Still running at budget expiry. **Not a verdict, not a failure.** Re-running once is safe and correct if you still need it; `PENDING` again on that re-run is a hand-back: "CodeRabbit check still pending on head `<sha>`." Never record it as "no findings". |
 | `NOT_CONFIGURED` | 3 | The App is not installed for this repo. **Terminal — report once and proceed without the PR-level gate. Never retry, never wait.** A CodeRabbit thread already on the PR — from before the App was removed — is still settled: Step 1b, then Step 2 (`resolve-pr-feedback`, `sources: coderabbit`, which reports it `not configured` with the threads settled). A coordinator running several PRs also caches it per `[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run, rather than re-establishing it on each PR. |
@@ -171,7 +171,7 @@ set -o pipefail   # a failed gh read must fail the pipeline, never print an empt
 
 # The check's own explanation — a check run's output, or a commit status's description
 gh api --paginate --slurp "/repos/${REPO_NWO}/commits/${HEAD_SHA}/check-runs" \
-  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, title: .output.title, summary: .output.summary}]' \
+  | jq '[.[].check_runs[] | select(.name == "CodeRabbit") | {conclusion, title: .output.title, summary: .output.summary, text: .output.text}]' \
   || echo "READ FAILED: check runs — not evidence"
 gh api "/repos/${REPO_NWO}/commits/${HEAD_SHA}/status" \
   --jq '[.statuses[] | select(.context == "CodeRabbit") | {state, description}]' \
@@ -320,6 +320,8 @@ blocker is not settlement.
 
 Or CodeRabbit rate-limited, **every thread it had already delivered is settled**,
 and the gate recorded `skipped (rate-limited)`. Throttling alone never blocks merge.
+
+Or recorded `skipped, not reviewed` (Step 1), with zero unresolved CodeRabbit threads.
 
 Or `STATUS=NOT_CONFIGURED` — the App is not installed for this repo. Report once and
 proceed; there is no PR-level CodeRabbit gate to satisfy.

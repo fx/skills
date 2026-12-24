@@ -573,7 +573,7 @@ One fix agent per head for every blocking and review-rule entry from every chann
 
 Wait for and settle every automated reviewer configured on the repo; Copilot and CodeRabbit are the only two requested. Their waiters run concurrently, and each wake goes through the per-reviewer steps 1–5, the bounded delta review and the skip rules: `references/review-loop.md` § 6.3.
 
-**⛔ DO NOT PROCEED until every required reviewer has settled. CodeRabbit is satisfied by a passing result, or by an explicit `skipped (rate-limited)` degradation once everything it already delivered is resolved.**
+**⛔ DO NOT PROCEED until every required reviewer has settled. CodeRabbit is satisfied by any outcome Step 8.1's CodeRabbit gate accepts, once everything it already delivered is resolved.**
 
 ---
 
@@ -642,7 +642,7 @@ duvet# A pull request MUST be merged only on evidence about the exact commit bei
   duvet# A pull request MUST NOT be merged while any required check on it is failing or has not completed, except a `CodeRabbit` check whose own result on the commit being merged names a rate limit as its only failure, once that degradation is recorded and everything CodeRabbit already delivered is settled.
   -->
 - [ ] Copilot review RECEIVED, its newest review of `MERGE_HEAD` clean (opened no threads; Approval recommended or Needs a closer look, or an unrecognised headline judged clean per `fx-review` → `references/copilot.md` Step 2b), and ALL threads resolved (via `fx-review with copilot` — NEVER raw `gh api`)
-- [ ] CodeRabbit is passing with all received threads resolved, not configured, or explicitly recorded as `skipped (rate-limited)`. CodeRabbit throttling is optional and never blocks merge — but a red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
+- [ ] CodeRabbit is passing with all received threads resolved, not configured, or recorded as `skipped (rate-limited)` or `skipped, not reviewed` (`fx-review` → `references/coderabbit.md` Step 1). A red `CodeRabbit` check passes the CI gate above only under that gate's exception, confirmed on `MERGE_HEAD`.
 - [ ] Zero unresolved **blocking** ledger entries (`references/scope-contract.md` § Blocking) — `required-by-contract`, `regression-caused-by-change`, and any entry blocking by tier; the latest affected delta is verified within the stopping bounds
 - [ ] Every test plan item **settled** (Step 5.5): verified, user-confirmed as a manual pass, or explicitly accepted by the user — as a known failure, or as knowingly unverified. An unanswered `— requires manual testing` is pending, not settled, and blocks
   <!--
