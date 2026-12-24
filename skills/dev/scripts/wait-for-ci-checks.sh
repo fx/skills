@@ -491,7 +491,8 @@ read_workflow_file() {
 #
 # LIMIT: a draft condition inside a called reusable workflow is not seen, nor is a
 # workflow of another event (`push`, say) that looks up the PR's draft state itself.
-# And runs from a fork name no PR, so where two PRs share one fork commit, the other's run can stand in for this one's.
+# And runs from a fork name no PR, so where two PRs share one fork commit, the
+# other's run can stand in for this one's.
 judge_draft_runs() {
     local path ref file found files encoded rc
     from_draft_paths=$(printf '%s' "$runs" | jq -r --arg ready "$ready_at" '
