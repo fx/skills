@@ -14,10 +14,19 @@ CI is not a reviewer: it posts no threads, so nothing here settles one.
 Loaded on request with no failing check on the head, read the head's checks
 (§ Select the failing checks, without the failure filter) and report exactly one:
 
-- **Every check completed, none failed** → `clean on head <sha>`. Nothing to
-  diagnose.
+- **Every check completed, none failed** → `clean on head <sha>`, where § State on
+  head's three conditions hold; the two draft cases below, and a `NOT_CONFIGURED`
+  verdict (§ Input), are where they do not. Nothing to diagnose.
 - **Checks still running** → `configured, no report on head <sha> (checks
   pending)`. The CI wait is the caller's (`dev` Step 7.1); this skill runs none.
+- **The PR is a draft** (`gh pr view <N> --json isDraft`; treat a failed read as if it
+  were) → never `clean`: its skipped checks are jobs that did not run. Report
+  `configured, no report on head <sha> (PR is a draft)`.
+- **The PR was ever a draft, and no waiter verdict covers this head** → never `clean`:
+  the checks may still show the draft's results. Report `configured, no report on head
+  <sha> (draft results)`. It was one if this prints a line, and treat a failed read as
+  if it did: `gh api --paginate "repos/{owner}/{repo}/issues/<N>/events" --jq '.[] |
+  select(.event == "ready_for_review") | .created_at'`.
 - **No check at all** → § Conflict check first; with no conflict, `not
   configured` — and "no CI ran on head `<sha>`" is never a pass (§ State on head).
 
@@ -29,7 +38,10 @@ wait of its own. Act only on `STATUS=TERMINAL_FAIL` whose
 `PR_HEAD_SHA=` equals the caller's candidate head (`dev`'s
 `references/head-discipline.md` § Evidence is SHA-scoped) — a verdict for an
 older head is superseded, not this head's failure. A `NOT_CONFIGURED` verdict
-goes to § Conflict check first.
+goes to § Conflict check first, and is never `clean on head`, whatever checks are
+listed: with no conflict it is "no CI ran on head `<sha>`", naming the workflows the
+waiter listed under `DRAFT_GATED_WORKFLOWS=`. The exception is a caller that cleared
+every listed file (`dev` 7.1): the checks' own results are then the verdict.
 
 ## Conflict check first
 
@@ -142,12 +154,19 @@ Base-branch conflict: yes | no
 
 Report CI as exactly one, for `resolve-pr-feedback` Step 5:
 
-- **`clean on head <sha>`** — every check completed, none failed.
+- **`clean on head <sha>`** — only when all three hold:
+  1. the PR is not a draft;
+  2. every check completed, none failed;
+  3. the caller's waiter verdict for this head was not `NOT_CONFIGURED`, or was one the
+     caller cleared (§ Input); where no waiter ran, the PR was never a draft
+     (§ Configured). Clearing a verdict satisfies this condition alone, never 1 or 2.
 - **Failures returned** — the § Hand-off set went to the caller's batched fix, or
   the standalone implementer pushed `<sha>`. Either way the next CI verdict is a
   wait on the new head: next action "wait on CI for `<sha>`" (`dev` 7.1).
-- **`configured, no report on head <sha> (checks pending)`** — next action "wait
-  on CI for `<sha>`" (`dev` 7.1).
+- **`configured, no report on head <sha> (checks pending)`** or **`(draft results)`** —
+  next action "wait on CI for `<sha>`" (`dev` 7.1).
+- **`configured, no report on head <sha> (PR is a draft)`** — next action "wait on CI
+  for `<sha>` once the PR is ready for review" (`dev` 7.1, its `ERROR` row).
 - **Hand-back** — report the reason; nothing here or in a further wait changes it:
   - every failure flaky or infrastructure (§ Categorise), or owned by another
     source (§ Select the failing checks), with the evidence;

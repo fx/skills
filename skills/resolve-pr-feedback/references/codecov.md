@@ -180,7 +180,8 @@ uploads coverage; every open Codecov thread is settled either way.
 - **`configured, no report on head <sha>`** (§ Configured) — first report after a
   `TERMINAL_PASS` or `TERMINAL_FAIL` CI verdict: next action "re-run the CI wait
   once for `<sha>`, then invoke with `codecov`" (`dev` 7.2). After
-  `NOT_CONFIGURED` there is no CI to re-wait, so it is the hand-back below at once.
+  `NOT_CONFIGURED` the caller did not clear (`dev` 7.1) there is no CI to re-wait, so
+  it is the hand-back below at once.
 - **`not configured`** — absent; gates nothing.
 - **Hand-back**, the user's decision:
   - **§ Configured read `unknown`** — a GitHub read failed; name it.
