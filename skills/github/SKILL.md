@@ -101,7 +101,7 @@ duvet# Feedback an automated reviewer already delivered MUST be settled before m
 
 | Gate | Verification | Blocking? |
 |------|-------------|-----------|
-| CI checks green | `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
+| CI checks green | The PR is not a draft (`gh pr view <NUMBER> --json isDraft`); where `dev`'s CI waiter ran, its verdict for this head is `TERMINAL_PASS`, or a `TERMINAL_FAIL` that is only the exception below (`gh pr checks` alone shows a job skipped on the draft as skipped, which reads as green); and `gh pr checks <NUMBER>` — every check passes, except the rate-limited `CodeRabbit` check `dev` Step 8.1 names as its one exception; its conditions are stated there, not here | ⛔ YES |
 | Copilot review RECEIVED **for the commit being merged** | A Copilot review whose `commit_id` equals the PR's current `headRefOid` — see the scoped command below. A review of ANY older commit does NOT satisfy this gate. One that never arrives is a hand-back to the user, below | ⛔ YES |
 | Copilot verdict READ | The newest reviewed body's verdict headline. *Approval recommended* and *Needs a closer look* both pass when that review opened no threads and none are open; an unrecognised headline passes only once its body is judged clean (`fx-review` → `references/copilot.md` Step 2b); *Changes recommended* never passes: settle it, then re-request until the newest review of the head is clean. A suppressed-comments block is ignored by default and gates nothing | ⛔ YES |
 | Copilot comments RESOLVED | All **Copilot-authored** review threads resolved (0 unresolved). Filter on the Copilot login — a human thread is never part of this gate | ⛔ YES |
@@ -260,6 +260,7 @@ A convention that lives only in this skill does not survive delegation: an agent
 - TITLE: three more rules the floor regex cannot express. Two are checkable against the title (`printf '%s' "<title>" | grep -Eq '^[a-z]+(\(.+\))?!?: [a-z]'` must match — lowercase after the colon; `printf '%s' "<title>" | grep -Eq '\.$'` must NOT match — no trailing period). The third, **imperative mood** ("add", not "adds" or "added"), has no mechanical check: read the title and confirm it by eye.
 - TITLE: no `#<number>` unless it references a real existing PR/issue, and no wave/phase/step/batch or change-doc number. Squash-merge bakes the title into the default branch, where `#N` auto-links permanently.
 - TITLE: pick `type` from the dominant change — `feat` for a new capability, `fix` for a bug fix, otherwise `docs`, `refactor`, `chore`, `test`, … When the PR bundles several kinds, use the highest-order one (`feat` > `fix` > everything else) and cover the rest in the body. A title handed to you — by a caller, a workflow brief, an issue or a branch name — is reformed to every TITLE rule here, never passed through as given.
+- STATE: create it with `--draft` unless the request explicitly asks for a ready PR. Never run `gh pr ready` yourself: whoever gave you this job does, once review has converged.
 - BODY: say **why** the change was made. Then, as they apply: `Closes #N` for each issue it resolves; links to the spec and change documents that drove it, as repo-relative paths; breaking changes and migration steps; non-obvious decisions and trade-offs. End with a `## Test plan` of specific, observable checkbox items ("open /settings and see the Notifications tab"), never "works correctly".
 - BODY: nothing GitHub already shows or the diff already says — no list of changed files, no line, file or test counts, no commit list. No review findings or review summary either; at most a link to the local review comment. Keep it short; a few sentences is often enough.
 - BODY: **never hard-wrapped.** GitHub reflows markdown to the reader's viewport, so write each paragraph as ONE long line and let it soft-wrap. Lists, tables and fenced code blocks keep their own line structure. This applies however the body is authored — heredoc, `--body-file`, or `gh api -F body=@file`.
@@ -501,25 +502,24 @@ gh repo create my-repo --private --clone
 
 ### Create Pull Requests
 
-**CRITICAL — NEVER create draft PRs:**
-
-ALL pull requests MUST be created READY FOR REVIEW. **Never use `--draft`.** Never include "draft" / "WIP" / "for review" language in the title or body. The full review/CI cycle (CI checks, Copilot, CodeRabbit, codecov) runs from the moment the PR opens — drafting it has been used repeatedly as an excuse to skip those steps.
+**Create every PR as a draft, and mark it ready once Copilot has converged on it** — `[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges, which also names the exceptions. A draft never excuses skipping a review or CI step. Never put "draft" / "WIP" / "for review" in the title or body.
 
 **Workflow:**
-1. Create the PR ready for review (no `--draft` flag)
-2. Run the full review/CI cycle (handled by `dev` Steps 6 and 7)
-3. Merge once all gates pass, under the merge-approval rule of the workflow that invoked this skill — `dev` Step 8.4, or `team` § What `team` adds to `dev`. This skill sets no approval rule of its own: restating one here contradicts whichever workflow it does not match. With no workflow active, merge only when the user asks for it.
+1. Create the PR with `--draft`
+2. Converge Copilot on the draft (`fx-review with copilot`; `dev` Step 6 in a lifecycle)
+3. `gh pr ready <NUMBER>`, then wait for CI (`dev` Step 7)
+4. Merge once all gates pass, under the merge-approval rule of the workflow that invoked this skill — `dev` Step 8.4, or `team` § What `team` adds to `dev`. This skill sets no approval rule of its own: restating one here contradicts whichever workflow it does not match. With no workflow active, merge only when the user asks for it.
 
 **Correct approach:**
 ```bash
-gh pr create --title "feat: add feature" --body "$(cat <<'EOF'
+gh pr create --draft --title "feat: add feature" --body "$(cat <<'EOF'
 ## Summary
 ...
 EOF
 )"
 ```
 
-**Never use `--draft`. Never run `gh pr ready` as a workaround for having opened a draft.** If the work isn't ready for review, don't open the PR yet — finish it first.
+If the work isn't ready for review, don't open the PR yet — finish it first.
 
 ### Update PR Description
 
