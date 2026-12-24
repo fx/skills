@@ -63,6 +63,8 @@ CodeRabbit alone; it does not relax Copilot, CI, tests, or other merge gates.
   nothing to do with CodeRabbit.
 - CodeRabbit **re-reviews on every push** that changes the head SHA — unlike
   Copilot, it needs no nudge. After you push, the check goes pending again.
+- CodeRabbit **skips drafts by default**: run this skill once the PR is ready
+  (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
 - **NEVER use raw `gh api repos/.../reviews` or `gh pr view --json reviews` to
   make merge decisions about CodeRabbit.** Use this skill's bundled script.
 
@@ -88,7 +90,7 @@ on STATUS, not on prose.
 
 | STATUS | Exit | What to do |
 |---|---|---|
-| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that is or was a draft, first read the check's own explanation** (Step 1c's first two reads): CodeRabbit skips drafts by default and may post a passing check that says so. A review skipped because of the draft is not a review: record `skipped, not reviewed` and report it, never as a clean review; it does not block. A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
+| `TERMINAL_PASS` | 0 | Check settled clean, zero unresolved threads → the gate is met. **On a PR that is or was a draft, first read the check's own explanation** (Step 1c's first two reads): CodeRabbit skips drafts by default and may post a passing check that says so. A review skipped because of the draft is not a review: record `skipped, not reviewed` and report it, never as a clean review; it does not block. On a PR just marked ready that explanation may be the draft's, with the real review about to start: read the check again before the merge gate, and return to Step 1 if it has changed. A failed read → Step 1c's retry and hand-back. Go to Step 1b only if you still need to read findings. |
 | `TERMINAL_FAIL` | 1 | Settled with a failing conclusion, or unresolved threads remain → **Step 1b**; where Step 1b finds no unresolved CodeRabbit thread, **Step 1c**. Do not re-run for a better answer. |
 | `PENDING` | 2 | Still running at budget expiry. **Not a verdict, not a failure.** Re-running once is safe and correct if you still need it; `PENDING` again on that re-run is a hand-back: "CodeRabbit check still pending on head `<sha>`." Never record it as "no findings". |
 | `NOT_CONFIGURED` | 3 | The App is not installed for this repo. **Terminal — report once and proceed without the PR-level gate. Never retry, never wait.** A CodeRabbit thread already on the PR — from before the App was removed — is still settled: Step 1b, then Step 2 (`resolve-pr-feedback`, `sources: coderabbit`, which reports it `not configured` with the threads settled). A coordinator running several PRs also caches it per `[SKILLS_DIR]/dev/references/head-discipline.md` § Reviewer availability is cached for the run, rather than re-establishing it on each PR. |
@@ -247,8 +249,8 @@ the escalation.
 
 ## Step 3: Loop until settled
 
-CodeRabbit re-reviews after every push, so once a fix is pushed the check goes
-pending again — go back to Step 1. Per `fx-review` Step 7, repeat Steps
+CodeRabbit re-reviews after every push, so once a fix is pushed and the PR is ready
+again the check goes pending again — go back to Step 1. Per `fx-review` Step 7, repeat Steps
 1 → 1b (→ 1c) → 2 until **all three** hold, or a step hands back — Step 1's
 `PENDING`-again or unreadable-threads case, or Step 1c:
 
@@ -299,8 +301,9 @@ jq '[.[] | select(.isResolved == false
 
 ## Concurrency with other reviewers
 
-This skill runs **in parallel** with `fx-review with copilot`. That parallelism needs no
-mode selection: launch each reviewer's waiter in the shape your host's row
+On a PR opened ready, this skill runs **in parallel** with `fx-review with copilot`; on
+one that was a draft, after Copilot has converged (`[SKILLS_DIR]/dev/references/head-discipline.md` § Draft until Copilot converges).
+That needs no mode selection: launch each reviewer's waiter in the shape your host's row
 prescribes (`[SKILLS_DIR]/dev/references/host-adapters.md` § Long waits), then
 handle whichever wake arrives first.
 
