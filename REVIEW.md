@@ -60,8 +60,8 @@ about, or one that owns a list to check against; do not copy that list here.
 
 ### Gap Between a Check and Its Action
 
-- Some read is always the last one, and an action always runs after its check. Do not flag that state could change in that gap when the action directly follows its check and changing these steps would only move or shorten the gap, not prevent the failure. Recording ownership before the action may come between.
-- Still flag any other read or slow step in the gap, and any failure these steps could prevent, for example with an existing lock, an operation that checks and acts in one step (such as a no-clobber create), or by acting on the exact value checked instead of a name that can move.
+- Some read is always the last one, and an action always runs after its check. Do not flag that state could change after the check's last read when the action follows directly and changing these steps would only move or shorten the gap, not prevent the failure. Recording ownership, logging and building the action's input may come between.
+- Still flag another request or a slow step in the gap, and any failure these steps could prevent, for example with an existing lock, an operation that checks and acts in one step (such as a no-clobber create), or by acting on the exact value checked instead of a name that can move.
 - Also flag a race between processes the change itself runs in parallel, a destructive step with no check of what it acts on, a gap that someone without the user's access could exploit, and text that promises more than the check can give.
 
 ### Instruction File Layout
