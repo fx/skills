@@ -394,10 +394,9 @@ review.**
   duvet= type=implication
   duvet# A skill MUST NOT adopt the fx docs or instruction-file layout into a repository, or migrate a repository's files to it, unless the user explicitly asked for `fx-setup` or `fx-upgrade`.
   -->
-- **Keep `REVIEW.md`'s top section under 4000 characters.** Copilot reads roughly
-  the first 4000 when reviewing, and every reviewer takes the file verbatim, where
-  length dilutes the rules that matter. Put the most important rules in a
-  `## PR Review Checklist (CRITICAL)` section at the top.
+- **Keep `REVIEW.md` focused, with the most important rules first**, in a
+  `## PR Review Checklist (CRITICAL)` section at the top. Every reviewer takes the
+  file verbatim, and length dilutes the rules that matter.
 - **`REVIEW.md` is pasted verbatim**, and so is every review-rules file: `@` imports
   are not expanded and referenced files are not read. Write the rule out in full;
   never write `See docs/…`.
