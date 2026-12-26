@@ -60,8 +60,8 @@ reference another file.
 
 ### Gap Between a Check and Its Action
 
-- Some read is always the last one, and an action always runs after its check. Do not flag that state could change in between when the action directly follows its check. Several checks in a row count as one when the action depends on each of them, so a change between them is not a finding either. Recording ownership before the action may come between.
-- Still flag: any other read or slow step in the gap; an available operation that checks and acts in one step but is not used, such as a no-clobber create; a destructive step with neither a check of what it acts on nor an ownership record written after one; a gap that someone without the user's access could exploit; and text that promises more than the check can give.
+- Some read is always the last one, and an action always runs after its check. Do not flag that state could change in between when the action directly follows its check. Several checks in a row count as one, however long they take, when the action depends on each of them, so a change between them is not a finding either. Recording ownership before the action may come between.
+- Still flag: any other read or slow step in the gap; an existing lock, or an operation that checks and acts in one step, left unused, such as a no-clobber create; a race between processes the change itself runs in parallel; a destructive step with no check of what it acts on; a gap that someone without the user's access could exploit; and text that promises more than the check can give.
 
 ### Instruction File Layout
 
