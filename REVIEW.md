@@ -61,6 +61,7 @@ about, or one that owns a list to check against; do not copy that list here.
 ### Gap Between a Check and Its Action
 
 - Some read is always the last one, and an action always runs after its check. Do not flag that state could change after the check's last read when the action follows directly and changing these steps would only move or shorten the gap, not prevent the failure. Recording ownership, logging and building the action's input may come between. Do not ask for a new lock or other new coordination between separate runs either.
+- An action may need several re-checks, and one of them is still last. Re-checks made in a row right before the action count as part of the check, even slow ones: do not flag a change between them, unless these steps could prevent the failure and not only move it, for example in another order, or the last rule below applies. A re-check only confirms that something read earlier has not changed. A read that collects new evidence is not one, and must come before them.
 - Still flag another request or a slow step in the gap, and any failure these steps could prevent, for example with an existing lock, an operation that checks and acts in one step (such as a no-clobber create), or by acting on the exact value checked instead of a name that can move.
 - Also flag a race between processes the change itself runs in parallel, a destructive step with no check of what it acts on, a gap that someone without the user's access could exploit, and text that promises more than the check can give.
 
