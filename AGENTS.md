@@ -173,4 +173,6 @@ grep -rn '<renamed-skill>' skills/ docs/   # no dangling cross-references
 bash -n skills/*/scripts/*.sh    # scripts parse
 ```
 
+**A changed rule is changed everywhere it is stated.** When a PR changes a rule, a state, a default or an exception, search `skills/`, `docs/`, `README.md`, `AGENTS.md` and `REVIEW.md` for the words that state the old one, before the first review. Update each hit, or replace it with a pointer to the place that owns the rule. A copy left behind is still followed by whoever loads that file, and reviewers find such copies one round at a time. Look especially where copies were missed before: the same step in `dev` and `team`, tables of states and next actions, a reference that a skill loads when it runs on its own, and the specs.
+
 Then invoke the changed skill by name in a real session and check it does what the diff claims. Structural validation does not catch a workflow that reads correctly and behaves wrong.

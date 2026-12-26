@@ -9,11 +9,11 @@ not review this repository; the catalog's CodeRabbit support is for the
 repositories that use it.
 
 Rules here improve review quality and suppress known false positives. This file
-is pasted verbatim into reviewer prompts — write rules out in full, never
-reference another file.
+is pasted verbatim into reviewer prompts — write every rule out in full, so it
+can be applied from this file alone. Name another file only as something to
+check against, such as a list it owns; never copy that list here.
 
 ## PR Review Checklist (CRITICAL)
-<!-- KEEP THIS SECTION UNDER 4000 CHARS - Copilot only reads the first ~4000 -->
 
 ### Security and Privacy
 
