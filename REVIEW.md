@@ -58,6 +58,11 @@ reference another file.
 
 - `jq`'s `group_by(f)` sorts its input by `f` internally before grouping — that is documented behaviour, not incidental. A missing `sort` before `group_by` is NOT a defect and MUST NOT be flagged; `group_by` does not require pre-sorted input and does not only group adjacent elements.
 
+### Gap Between a Check and Its Action
+
+- Some read is always the last one, and an action always runs after its check. Do not flag that state could change in between when the action directly follows its check. Several checks in a row count as one when the action depends on each of them, so a change between them is not a finding either. Recording ownership before the action may come between.
+- Still flag: any other read or slow step in the gap; an available operation that checks and acts in one step but is not used, such as a no-clobber create; a destructive step with neither a check of what it acts on nor an ownership record written after one; a gap that someone without the user's access could exploit; and text that promises more than the check can give.
+
 ### Instruction File Layout
 
 - `AGENTS.md` holds project conventions; `REVIEW.md` holds review conventions. Do not suggest moving rules between them or reviving `CLAUDE.md` as a conventions file.
