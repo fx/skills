@@ -48,15 +48,15 @@ Check everything you publish — PR title and body, comment, reply, issue — be
 
 ## Merge
 
-For every merge, by a workflow or on a user's "merge it". A forge may build the squash message from the branch's commit messages, so write it yourself.
+For every merge, by a workflow or on a user's "merge it". A forge may build the squash body from the branch's commit messages, so write that yourself. The subject stays the forge's default, `<title> (#<N>)`: its number leads from the commit back to the PR, and the forge adds it only to its own default.
 
 1. **List what the branch carries:** `git fetch origin "pull/<N>/head"`, then the commit check with `$MERGE_HEAD`, the head the gates were verified on, in place of `HEAD`. Keep its `BASE` for step 4. Credit still in a file is fixed on the branch first.
-2. **Squash with your own message where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write it in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above, then:
+2. **Squash with your own body where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write the body in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above.
+
+   Then judge the default subject: the PR title or, on a one-commit PR, possibly that commit's title, so there judge both. It passes if it carries no credit and meets the `github` skill's PR title rules. If it does not pass, add `--subject "<PR title> (#<N>)"` to the command below, `<N>` being this PR's own number, which never goes in the PR title. If it passes, merge without `--subject`:
 
    ```bash
-   gh pr merge <N> --squash --match-head-commit "$MERGE_HEAD" --subject "<PR title> (#<N>)" --body-file "$MESSAGE_FILE"
+   gh pr merge <N> --squash --match-head-commit "$MERGE_HEAD" --body-file "$MESSAGE_FILE"
    ```
-
-   `(#<N>)` is this PR's own number: the forge adds it only to its default subject. It never goes in the title.
 3. **Otherwise**, the branch's own commits and messages land. If step 1 listed credit in any of them, even in a line a later commit removed, do not merge: report it to the user. If it listed none, merge the way the repository prescribes, still with `--match-head-commit "$MERGE_HEAD"`, and report a person's trailer that could be lost rather than guess.
-4. **Check what landed** once `gh pr view <N> --json state,mergeCommit` says `MERGED`; a queued PR is still open. Fetch the base, then list `"$BASE..<merged oid>"` with step 1's `BASE`. Other pull requests' commits may show up and are not yours to judge; the forge as committer is not credit. Report credit that landed; never rewrite the base branch.
+4. **Check what landed** once `gh pr view <N> --json state,mergeCommit` says `MERGED`; a queued PR is still open. Fetch the base, then list `"$BASE..<merged oid>"` with step 1's `BASE`. Other pull requests' commits may show up and are not yours to judge; the forge as committer is not credit. After a squash, also check that `git log -1 --format=%s <merged oid>` ends in ` (#<N>)`, this PR's own number. Report credit that landed or a missing number; never rewrite the base branch.

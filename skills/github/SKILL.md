@@ -81,6 +81,8 @@ duvet# An agent following the `github` or `fx-review` skill MUST NOT create a ne
 
 **NEVER run `gh pr merge` without verifying ALL of the following gates. No exceptions for PR size, urgency, or any other reason.**
 
+When you squash-merge, keep GitHub's default subject: pass no `--subject`, so the commit carries the PR's number. The one exception, and the check after the merge, are in `[SKILLS_DIR]/dev/references/no-ai-credit.md` § Merge.
+
 <!--
 duvet= docs/specs/merge-gates/index.md#merge-gates-apply-regardless-of-change-size
 duvet= type=implication
@@ -329,13 +331,13 @@ Do not substitute `awk '{print length}' | sort -rn | head -3`. The three longest
 
 ### ⛔ The `#<number>` PR-Title Rule (CRITICAL — BLOCKING)
 
-**A `#` immediately followed by a number — `#4`, `(#4)`, `#123` — in a PR title is a latent reference to PR/issue #N in the target repo.** The title bar itself renders it as plain text, so it looks harmless — but on **squash merge with GitHub's default commit-message setting, the PR title becomes the merge commit's subject line**, and `#N` in a *commit message* DOES auto-link and create a hard cross-reference to PR/issue #N. So a title saying `(#4)` to mean "implementation wave 4" ends up permanently cross-linking your merged commit (and the PR) to whatever PR/issue #4 happens to be. This has repeatedly created messy, wrong cross-links on `main`.
+**A `#` immediately followed by a number — `#4`, `(#4)`, `#123` — in a PR title is a latent reference to PR/issue #N in the target repo.** The title bar itself renders it as plain text, so it looks harmless — but on **squash merge, GitHub's default commit subject is the PR title (or, on a one-commit PR, possibly that commit's title) plus the PR's own number**, and `#N` in a *commit message* DOES auto-link and create a hard cross-reference to PR/issue #N. So a title saying `(#4)` to mean "implementation wave 4" ends up permanently cross-linking your merged commit (and the PR) to whatever PR/issue #4 happens to be. This has repeatedly created messy, wrong cross-links on `main`.
 
 **Rules — no exceptions:**
 
 1. **NEVER put `#<number>` in a PR title to mean anything other than a real PR/issue reference.** Implementation waves, phases, steps, parts, iterations, change-doc numbers (`0004`), and task numbers are FORBIDDEN as `#N` in titles.
 2. **A `#<number>` is allowed in a title ONLY if N is a genuine, existing PR or issue in the target repo that this PR is actually about** — and even then, prefer putting the reference in the body (`Closes #123`). If you're not certain the number maps to a real PR/issue on this exact repo, do NOT write it.
-3. **Do NOT pre-add a `(#N)` suffix.** When squash-merging with the default commit-message setting, GitHub appends `(#<real-PR-number>)` to the commit subject for you — a hand-added `(#4)` either duplicates or contradicts it. Leave your title clean and let GitHub add the real number at merge time.
+3. **Do NOT pre-add a `(#N)` suffix.** GitHub appends `(#<real-PR-number>)` to its default squash subject for you, which is why the merge passes no `--subject` — a hand-added `(#4)` either duplicates or contradicts it. Leave your title clean and let GitHub add the real number at merge time.
 4. To reference a change document or wave in the body, link the file (FILE LINKS in the PR conventions block) or use plain words ("the second batch of tasks") — never `#0004`, `#4`, or `(#4)`.
 
 **Examples:**
