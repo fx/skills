@@ -516,11 +516,11 @@ Record the candidate head in the ledger. From here on `references/head-disciplin
 
 **Before `gh pr create`, confirm every item** — this is the checklist the old preparer prompt carried:
 - **The head.** The branch is already pushed at its candidate head (Step 4.7). Commit or amend nothing; the PR is created on that exact SHA.
-- **The title** follows the PR conventions block: a conventional-commit subject whose type comes from the dominant change; lowercase after the colon, imperative, no trailing period; no `#<number>` unless N is a real PR or issue on this repo that the PR references, and never a `(#N)` suffix; no wave, phase, step, or change-doc number, slug or path — even when the PR finalizes a change doc, reference the doc by path in the body only (`github` § The `#<number>` PR-Title Rule). A title taken from the task, an issue or the branch name is reformed, never passed through.
-- **The body** follows the block: why; `Closes #N` for the issue this run started from, if any; the contract and spec paths Step 2.5 recorded, as repo-relative paths; breaking changes and non-obvious decisions; and the Step 4.6 **Test plan with its recorded results** — verified items `- [x]`, failures the user accepted `- [ ] … — FAILED: <reason> (accepted by user)`, manual-only items `- [ ] … — requires manual testing`. An unaccepted failure never reaches here; Step 4.6.4 escalates it instead.
+- **The title** follows the PR conventions block: a conventional-commit subject whose type comes from the dominant change; lowercase after the colon, imperative, no trailing period; no `#<number>` unless N is a real PR or issue on this repo that the PR references, and never a `(#N)` suffix; no wave, phase, step, or change-doc number, slug or path — even when the PR finalizes a change doc, link the doc in the body only (`github` § The `#<number>` PR-Title Rule). A title taken from the task, an issue or the branch name is reformed, never passed through.
+- **The body** follows the block: why; `Closes #N` for the issue this run started from, if any; links to the contract and spec files Step 2.5 recorded; breaking changes and non-obvious decisions; and the Step 4.6 **Test plan with its recorded results** — verified items `- [x]`, failures the user accepted `- [ ] … — FAILED: <reason> (accepted by user)`, manual-only items `- [ ] … — requires manual testing`. An unaccepted failure never reaches here; Step 4.6.4 escalates it instead.
 - **No draft language** — no "draft", "WIP" or "for review" anywhere in the title or body.
 
-Write the body to a file, run the Mechanical body check and § No AI Credit's against that file, then create the PR:
+Write the body to a file, run the block's Mechanical body and FILE LINKS checks and § No AI Credit's against that file, then create the PR:
 
 ```bash
 BODY_FILE=$(mktemp)    # write the body here — one line per prose paragraph
@@ -528,7 +528,7 @@ BODY_FILE=$(mktemp)    # write the body here — one line per prose paragraph
 gh pr create --draft --title "<type(scope): description>" --body-file "$BODY_FILE"
 ```
 
-After creating: re-check the title against every TITLE rule, run both body checks against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
+After creating: re-check the title against every TITLE rule, run all three body checks against the live body, fix with `gh pr edit`, and confirm `gh pr view <N> --json headRefOid` equals the candidate head.
 
 **Capture the PR number for remaining steps.**
 
