@@ -51,18 +51,9 @@ Check everything you publish — PR title and body, comment, reply, issue — be
 For every merge, by a workflow or on a user's "merge it". A forge may build the squash body from the branch's commit messages, so write that yourself. The subject stays the forge's default, `<title> (#<N>)`: its number leads from the commit back to the PR, and the forge adds it only to its own default.
 
 1. **List what the branch carries:** `git fetch origin "pull/<N>/head"`, then the commit check with `$MERGE_HEAD`, the head the gates were verified on, in place of `HEAD`. Keep its `BASE` for step 4. Credit still in a file is fixed on the branch first.
-2. **Squash with your own body where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write the body in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above, then read the default subject, because on a one-commit PR it can be that commit's title instead of the PR title:
+2. **Squash with your own body where all three hold:** the repository allows squash on that branch, nothing prescribes another method, and no merge queue writes the message. Write the body in a file: what changed and why, never empty. **Carry over every human co-author and sign-off trailer**, and add a `Co-authored-by:` for each human commit author other than the PR's author; the squash drops them. Check the file as above.
 
-   ```bash
-   gh api graphql -F owner='{owner}' -F repo='{repo}' -F number=<N> --jq '.data.repository.pullRequest.viewerMergeHeadlineText' -f query='
-     query($owner: String!, $repo: String!, $number: Int!) {
-       repository(owner: $owner, name: $repo) {
-         pullRequest(number: $number) { viewerMergeHeadlineText(mergeType: SQUASH) }
-       }
-     }' > "$OUT" && cat "$OUT" && grep -anEi "$CREDIT" "$OUT"
-   ```
-
-   It passes if it carries no credit and, apart from its own ` (#<N>)` ending, meets the `github` skill's PR title rules. If it cannot be read, judge the PR title and, on a one-commit PR, the commit's title from step 1 instead. If it does not pass, add `--subject "<PR title> (#<N>)"` to the command below, `<N>` being this PR's own number, which never goes in the PR title. If it passes, merge without `--subject`:
+   Then judge the default subject: the PR title or, on a one-commit PR, possibly that commit's title, so there judge both. It passes if it carries no credit and meets the `github` skill's PR title rules. If it does not pass, add `--subject "<PR title> (#<N>)"` to the command below, `<N>` being this PR's own number, which never goes in the PR title. If it passes, merge without `--subject`:
 
    ```bash
    gh pr merge <N> --squash --match-head-commit "$MERGE_HEAD" --body-file "$MESSAGE_FILE"
