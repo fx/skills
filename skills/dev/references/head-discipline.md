@@ -18,7 +18,7 @@ Per PR, in this order:
 4. Run the verification that does not need a PR to exist — browser and programmatic test-plan items.
 5. Confirm everything else that would otherwise force a later commit **is already committed** — task-tracking docs, change-doc and index status flips, generated files, recorded test-plan results. These ride with the implementation in step 1, not in a finalizing commit of their own; this step is the check that none is outstanding, and finding one here means step 1 missed it.
 6. Push. **Record that SHA as the candidate head.**
-7. Open or update the PR, set its metadata, then start the hosted reviewers: Copilot on the draft, CodeRabbit once the PR is marked ready (§ Draft until Copilot converges).
+7. Open or update the PR, set its metadata, run the FILE LINKS check (`github` § PR conventions block) on its live body, on a re-entry too, and fix what fails, then start the hosted reviewers: Copilot on the draft, CodeRabbit once the PR is marked ready (§ Draft until Copilot converges).
 8. Batch every hosted blocking finding, and every review-rule entry (`fx-review` Step 6), into **one** fix push. That push creates a new candidate head — return to step 7 for the delta only, unless a no-change escalation is in force for the PR (`scope-contract.md` § Convergence): then only the firing round's rules push, with no blocking finding — nothing, where that round has none — and no later round pushes at all.
 9. Once hosted review has converged, wait for CI on the current candidate head.
 10. Verify the merge gates against that same SHA, then merge.
