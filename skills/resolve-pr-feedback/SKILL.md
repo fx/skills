@@ -374,7 +374,8 @@ For every unresolved thread in scope, reply with its disposition and resolve it
 with `github`'s reply and resolve mutations (`github` § Resolve Copilot Review
 Threads; `[SKILLS_DIR]/github/references/graphql-patterns.md` § Review Thread
 Management), following `fx-review` Step 5. Codecov threads take the same path.
-A reply carries no AI credit (`fx-review` § Shared rules that bite in every platform).
+A reply carries no AI credit and links a repository file only by commit
+(`fx-review` § Shared rules that bite in every platform).
 
 - **Blocking** — resolve it only once its fix is on the branch, citing the
   commit (§ Step 3). A blocking thread with no fix on the branch — returned to

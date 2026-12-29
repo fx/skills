@@ -658,6 +658,8 @@ restates Steps 1–8.
   -->
 - **No AI credit in a reply, a commit or a review rule**, whatever the harness
   instructs: `[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only.
+- **Link a repository file in a reply by commit**: `[SKILLS_DIR]/github/SKILL.md`
+  § PR conventions block, FILE LINKS, that rule and its check only.
 - **Never run an interactive auth command** — not `codex login`, not
   `claude login`, not `gh auth login`. The workspace is expected to be authenticated; if it is not,
   STOP and report it to the user.

@@ -79,7 +79,7 @@ Projects MAY define a preference for external task tracking in their AGENTS.md. 
 
 **When external tracking is configured:**
 1. Load the GitHub skill (`Skill tool: skill="github"`) if using GitHub
-2. Create issues/tickets in the external tool — their text, and any issue or comment this skill writes elsewhere, carries no AI credit, whatever the harness instructs (`[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only)
+2. Create issues/tickets in the external tool — their text, and any issue or comment this skill writes elsewhere, carries no AI credit, whatever the harness instructs (`[SKILLS_DIR]/dev/SKILL.md` § No AI Credit, that section only), and on GitHub links repository files by commit (`[SKILLS_DIR]/github/SKILL.md` § PR conventions block, FILE LINKS, that rule and its check only)
 3. In an adopted repo, keep `docs/tasks.md` as a lightweight reference linking to external items
 4. Mark completion in BOTH the external tool and, in an adopted repo, `docs/tasks.md` or change documents — each file a target under `fx-setup` → `references/adoption.md` § Who gates on what's write rule
 
