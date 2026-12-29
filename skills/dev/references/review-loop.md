@@ -30,7 +30,7 @@ If a wake arrives while nothing else is outstanding and its channel is the only 
    git rev-parse HEAD
    gh pr view [NUMBER] --json headRefOid --jq '.headRefOid'   # must equal the candidate head
    ```
-2. **PR metadata is accurate** — title, body, linked spec/change docs, and the test plan describe what the diff does. After a rebase or force-push, the body's file links are moved to the new head (`github` § PR conventions block, FILE LINKS).
+2. **PR metadata is accurate** — title, body, linked spec/change docs, and the test plan describe what the diff does. Its file links pass the `github` skill's FILE LINKS check on this head.
 3. **No integration-only issue appeared** — conflicts with `main` merged since the branch started, cross-PR interactions in a multi-PR change, or anything only visible with the change in its target context.
 
 Where the diff changed **materially** since Step 4.5 converged — a fix push that touched new files or new behaviour, not a one-line correction — re-enter **Step 4.5's local review pass on the delta** before any hosted waiter starts, and count that invocation against `references/scope-contract.md` § The iteration bound. The trigger is a material change to the diff, **not** a head move: a head that moved without changing what the reviewed code does needs no re-run, and there is no other local reviewer to reach for. A delta that only appends review-rules entries (`fx-review` Step 6) changes no reviewed behaviour, so it is never material.
