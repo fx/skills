@@ -62,12 +62,10 @@ For every merge, by a workflow or on a user's "merge it". A forge may build the 
      }' > "$OUT" && cat "$OUT" && grep -anEi "$CREDIT" "$OUT"
    ```
 
-   It passes if it carries no credit and, apart from its own ` (#<N>)` ending, meets the `github` skill's PR title rules. If it cannot be read, judge the PR title and, on a one-commit PR, the commit's title from step 1 instead. Then merge without `--subject`:
+   It passes if it carries no credit and, apart from its own ` (#<N>)` ending, meets the `github` skill's PR title rules. If it cannot be read, judge the PR title and, on a one-commit PR, the commit's title from step 1 instead. If it does not pass, add `--subject "<PR title> (#<N>)"` to the command below, `<N>` being this PR's own number, which never goes in the PR title. If it passes, merge without `--subject`:
 
    ```bash
    gh pr merge <N> --squash --match-head-commit "$MERGE_HEAD" --body-file "$MESSAGE_FILE"
    ```
-
-   Only if it does not pass, add `--subject "<PR title> (#<N>)"`, `<N>` being this PR's own number. Never put that number in the PR title.
 3. **Otherwise**, the branch's own commits and messages land. If step 1 listed credit in any of them, even in a line a later commit removed, do not merge: report it to the user. If it listed none, merge the way the repository prescribes, still with `--match-head-commit "$MERGE_HEAD"`, and report a person's trailer that could be lost rather than guess.
 4. **Check what landed** once `gh pr view <N> --json state,mergeCommit` says `MERGED`; a queued PR is still open. Fetch the base, then list `"$BASE..<merged oid>"` with step 1's `BASE`. Other pull requests' commits may show up and are not yours to judge; the forge as committer is not credit. After a squash, also check that `git log -1 --format=%s <merged oid>` ends in ` (#<N>)`, this PR's own number. Report credit that landed or a missing number; never rewrite the base branch.
